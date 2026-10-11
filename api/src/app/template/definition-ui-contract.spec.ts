@@ -93,6 +93,14 @@ function uiDto(): DefineTemplateDto {
         role: 'inspectorSignature',
       },
       {
+        token: '{{supervisorSignature}}',
+        label: 'Supervisor Signature',
+        type: 'text',
+        required: false,
+        scope: 'header',
+        role: 'supervisorSignature',
+      },
+      {
         token: '{{sn}}',
         label: 'Serial Number',
         type: 'text',
@@ -144,6 +152,7 @@ describe('describe-screen DTO ⇄ 2a gate contract', () => {
       '{{approvedBy}}',
       '{{reportDate}}',
       '{{inspectorSignature}}',
+      '{{supervisorSignature}}',
       '{{sn}}',
       '{{b_od}}',
       '{{emi}}',

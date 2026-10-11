@@ -32,6 +32,7 @@ const TOKENS: ReadonlySet<string> = new Set([
   '{{apprBy}}',
   '{{inspDate}}',
   '{{inspSig}}',
+  '{{supSig}}',
   '{{grade}}',
   '{{emi}}',
 ]);
@@ -107,6 +108,14 @@ function validDto(): DefineTemplateDto {
         required: false,
         scope: 'header',
         role: 'inspectorSignature',
+      },
+      {
+        token: '{{supSig}}',
+        label: 'Supervisor Signature',
+        type: 'text',
+        required: false,
+        scope: 'header',
+        role: 'supervisorSignature',
       },
       {
         token: '{{sn}}',

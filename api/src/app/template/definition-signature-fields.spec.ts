@@ -22,6 +22,7 @@ const TOKENS: ReadonlySet<string> = new Set([
   '{{apprBy}}',
   '{{inspDate}}',
   '{{inspSig}}',
+  '{{supSig}}',
   '{{custSig}}',
   '{{emi}}',
 ]);
@@ -95,6 +96,14 @@ function dto(extra: Partial<OpsTokenField>[] = []): DefineTemplateDto {
         required: false,
         scope: 'header',
         role: 'inspectorSignature',
+      },
+      {
+        token: '{{supSig}}',
+        label: 'Supervisor Signature',
+        type: 'text',
+        required: false,
+        scope: 'header',
+        role: 'supervisorSignature',
       },
       {
         token: '{{sn}}',

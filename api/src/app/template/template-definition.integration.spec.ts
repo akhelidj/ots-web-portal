@@ -114,6 +114,14 @@ function baseDto(): DefineTemplateDto {
         role: 'inspectorSignature',
       },
       {
+        token: '{{supervisorSignature}}',
+        label: 'Supervisor Signature',
+        type: 'text',
+        required: false,
+        scope: 'header',
+        role: 'supervisorSignature',
+      },
+      {
         token: '{{sn}}',
         label: 'Serial Number',
         type: 'text',
