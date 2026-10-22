@@ -734,10 +734,36 @@
           }
         </div>
 
-        @if (serialCandidateRows().length === 0) {
-          <div
-            role="alert"
-            class="page-section border-l-4 border-error bg-error-light/20 p-4 text-sm text-error-dark"
+      <!-- Export layout — one file per serial, OFF by default -->
+      <div class="page-section p-5 sm:p-6 space-y-2">
+        <label class="flex items-center gap-3 cursor-pointer">
+          <input
+            type="checkbox"
+            [(ngModel)]="singleSerial"
+            data-testid="single-serial"
+            class="h-4 w-4"
+          />
+          <span class="text-sm font-semibold text-gray-700"
+            >This template holds a single serial</span
+          >
+        </label>
+        <p class="text-sm text-neutral-500">
+          When a report has several serials, export one file per serial, each named
+          with the serial number as a suffix (e.g. <span class="code-text">…_SN123</span>).
+        </p>
+      </div>
+
+      <!-- Rework trigger rule — optional, OFF by default -->
+      <div class="page-section p-5 sm:p-6 space-y-4">
+        <label class="flex items-center gap-3 cursor-pointer">
+          <input
+            type="checkbox"
+            [(ngModel)]="reworkEnabled"
+            data-testid="rework-enabled"
+            class="h-4 w-4"
+          />
+          <span class="text-sm font-semibold text-gray-700"
+            >Add a rework trigger rule?</span
           >
             Every token is claimed by the Metadata step. Uncheck at least one
             there — a template needs at least one serial field.
@@ -1094,12 +1120,83 @@
      from the same rows() signal + scalar fields, hydrated from the STORED definition in
      read-only mode. `heading` labels it per caller. -->
 <ng-template #recapSummary let-heading="heading">
-  <div class="page-section p-5 sm:p-6">
-    <h2 class="text-lg text-neutral-900 mb-3">{{ heading }}</h2>
-    <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
-      <div>
-        <dt class="font-semibold text-gray-500">Display Name</dt>
-        <dd class="text-neutral-900">{{ displayName.trim() || '—' }}</dd>
+      <div class="page-section p-5 sm:p-6">
+        <h2 class="text-lg text-neutral-900 mb-3">{{ heading }}</h2>
+        <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
+          <div>
+            <dt class="font-semibold text-gray-500">Display Name</dt>
+            <dd class="text-neutral-900">{{ displayName.trim() || '—' }}</dd>
+          </div>
+          <div>
+            <dt class="font-semibold text-gray-500">Export</dt>
+            <dd class="text-neutral-900" data-testid="recap-single-serial">
+              {{ singleSerial ? 'One file per serial' : 'All serials in one file' }}
+            </dd>
+          </div>
+          <div>
+            <dt class="font-semibold text-gray-500">Serial Number Token</dt>
+            <dd class="text-neutral-900 code-text">
+              {{ serialMarkerRow()?.token || '—' }}
+            </dd>
+          </div>
+          <div>
+            <dt class="font-semibold text-gray-500">
+              Metadata Fields ({{ headerRows().length }})
+            </dt>
+            <dd class="text-neutral-900">
+              @if (headerRows().length === 0) {
+                <span class="text-gray-400">None</span>
+              } @else {
+                <ul class="mt-1 flex flex-wrap gap-1.5">
+                  @for (r of headerRows(); track r.token) {
+                    <li
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-gray-100 text-xs"
+                    >
+                      <span class="font-medium">{{ r.label.trim() || r.token }}</span>
+                      <span class="text-gray-400"
+                        >· {{ r.role || r.type }}{{ r.signer ? ' (' + r.signer.toLowerCase() + ')' : '' }}</span
+                      >
+                    </li>
+                  }
+                </ul>
+              }
+            </dd>
+          </div>
+          <div>
+            <dt class="font-semibold text-gray-500">
+              Serial Fields ({{ serialRows().length }})
+            </dt>
+            <dd class="text-neutral-900">
+              @if (serialRows().length === 0) {
+                <span class="text-gray-400">None yet</span>
+              } @else {
+                <ul class="mt-1 flex flex-wrap gap-1.5">
+                  @for (r of serialRows(); track r.token) {
+                    <li
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-gray-100 text-xs"
+                    >
+                      <span class="font-medium">{{ r.label.trim() || r.token }}</span>
+                      <span class="text-gray-400">· {{ r.role || r.type }}</span>
+                    </li>
+                  }
+                </ul>
+              }
+            </dd>
+          </div>
+          <div class="sm:col-span-2">
+            <dt class="font-semibold text-gray-500">Rework Rule</dt>
+            <dd class="text-neutral-900">
+              @if (reworkEnabled) {
+                {{ reworkField || '(field?)' }} equals
+                “{{ reworkEquals.trim() || '(value?)' }}” →
+                {{ reworkChildType
+                }}{{ reworkSuffix.trim() ? ' (' + reworkSuffix.trim() + ')' : '' }}
+              } @else {
+                <span class="text-gray-400">None</span>
+              }
+            </dd>
+          </div>
+        </dl>
       </div>
       <div>
         <dt class="font-semibold text-gray-500">Serial Number Token</dt>
