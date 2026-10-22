@@ -1,12 +1,15 @@
 name: CI
 
+# PRs and pushes to develop run this directly. `master` gets the same checks through
+# deploy.yml (which calls this workflow), so master is not listed here — it would run twice.
 on:
-  push:
-    branches: [master, develop]
   pull_request:
+  push:
+    branches: [develop]
+  workflow_call:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:

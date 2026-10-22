@@ -46,7 +46,7 @@ Flow: optimistic local write (IndexedDB) → **outbox** enqueue → **SyncOrches
 ## Testing / CI Reality
 
 - **Tests + CI exist.** Unit (`*.spec.ts`) and integration (`*.integration.spec.ts`) suites run via `npm run test` / `test:api` / `test:portal`; API integration tests need the test Postgres (`npm run test:db:up`, then `test:api:integration`, via `docker-compose.test.yml`). Coverage is partial — concentrated on the audited, high-risk paths (revision snapshots, export, workflow transitions, offline-sync).
-- **Gates.** `.github/workflows/ci.yml` runs format check, lint, typecheck (app **and** specs), unit tests, builds, and the API integration suite on every push/PR. Locally, `simple-git-hooks` runs prettier on staged files (pre-commit), conventional-commit linting (commit-msg) and affected typecheck/lint/tests (pre-push). `npm run typecheck` / `npm run lint` / `npm run format:check` mirror CI. Unit tests (swc) do not typecheck — use `typecheck`.
+- **CI/CD.** See [`docs/operations/ci-cd.md`](docs/operations/ci-cd.md): a push to `master` runs CI (`ci.yml` via `workflow_call`) and then deploys. **Gates.** `.github/workflows/ci.yml` runs format check, lint, typecheck (app **and** specs), unit tests, builds, and the API integration suite on every push/PR. Locally, `simple-git-hooks` runs prettier on staged files (pre-commit), conventional-commit linting (commit-msg) and affected typecheck/lint/tests (pre-push). `npm run typecheck` / `npm run lint` / `npm run format:check` mirror CI. Unit tests (swc) do not typecheck — use `typecheck`.
 - **Still be conservative** around sync, audited workflows and migrations: coverage is partial and CI cannot catch behavioural regressions in untested paths.
 - **Toolchain notes.** TypeScript is `5.9.x` on purpose: Angular 21's builder peers `<6.0`. The tsconfigs are already TS 6-ready (no `baseUrl`, no `node10` resolution). Type-aware lint rules (`no-floating-promises`, `no-misused-promises`, `await-thenable`) and `no-console` are errors in both apps.
 
@@ -63,6 +63,7 @@ Authoritative docs live under `docs/`:
 - [`docs/adr/`](docs/adr/README.md) — standing architecture decisions and their tradeoffs.
 - [`docs/api/`](docs/api/README.md) — HTTP endpoint contracts (can drift from the controllers — no shared DTO package, see ADR-0008; verify against code when it matters).
 - [`docs/KNOWN-ISSUES.md`](docs/KNOWN-ISSUES.md) — verified standing defects and constraints.
+- [`docs/operations/ci-cd.md`](docs/operations/ci-cd.md) — GitHub Actions CI and the deploy-on-push-to-master pipeline.
 - [`docs/operations/logging.md`](docs/operations/logging.md) — production logging, request ids, reading logs on the host, and the manual API deploy flow.
 
 ## graphify
