@@ -554,7 +554,8 @@ export class TemplateDefineComponent implements OnInit {
    *  server forbids a `signature`-typed field from carrying a role — check
    *  `signature-no-role`), but they place a signature picture, so they read as "signature". */
   public roledTypeLabel(row: DescribeRow): string {
-    return row.role === 'inspectorSignature' || row.role === 'supervisorSignature'
+    return row.role === 'inspectorSignature' ||
+      row.role === 'supervisorSignature'
       ? 'signature'
       : row.type;
   }

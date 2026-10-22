@@ -127,7 +127,11 @@ describe('supervisorSignature system role at approval [integration]', () => {
         ...(signatureKey
           ? {
               signature: {
-                create: { tenantId, storageKey: signatureKey, hash: `h-${signatureKey}` },
+                create: {
+                  tenantId,
+                  storageKey: signatureKey,
+                  hash: `h-${signatureKey}`,
+                },
               },
             }
           : {}),
@@ -143,7 +147,11 @@ describe('supervisorSignature system role at approval [integration]', () => {
 
   it('freezes the approver’s current account signature on approval', async () => {
     const { tenant, report } = await seedPending(withRole());
-    const sup = await seedUser(tenant.id, UserRole.SUPERVISOR, `${tenant.id}/sup/1`);
+    const sup = await seedUser(
+      tenant.id,
+      UserRole.SUPERVISOR,
+      `${tenant.id}/sup/1`,
+    );
 
     await workflow.transition(
       actor(sup, UserRole.SUPERVISOR),
@@ -189,9 +197,21 @@ describe('supervisorSignature system role at approval [integration]', () => {
 
   it('a re-approval after a reopen freezes the NEW approver’s signature', async () => {
     const { tenant, report } = await seedPending(withRole());
-    const supA = await seedUser(tenant.id, UserRole.SUPERVISOR, `${tenant.id}/a/1`);
-    const supB = await seedUser(tenant.id, UserRole.SUPERVISOR, `${tenant.id}/b/1`);
-    const insp = await seedUser(tenant.id, UserRole.INSPECTOR, `${tenant.id}/i/1`);
+    const supA = await seedUser(
+      tenant.id,
+      UserRole.SUPERVISOR,
+      `${tenant.id}/a/1`,
+    );
+    const supB = await seedUser(
+      tenant.id,
+      UserRole.SUPERVISOR,
+      `${tenant.id}/b/1`,
+    );
+    const insp = await seedUser(
+      tenant.id,
+      UserRole.INSPECTOR,
+      `${tenant.id}/i/1`,
+    );
 
     let r = await workflow.transition(
       actor(supA, UserRole.SUPERVISOR),
@@ -241,7 +261,10 @@ describe('supervisorSignature system role at approval [integration]', () => {
     expect(res.status).toBe(InspectionReportStatus.APPROVED);
     expect(
       await prisma.reportSignature.count({
-        where: { inspectionReportId: report.id, slot: SUPERVISOR_SIGNATURE_SLOT },
+        where: {
+          inspectionReportId: report.id,
+          slot: SUPERVISOR_SIGNATURE_SLOT,
+        },
       }),
     ).toBe(0);
   });

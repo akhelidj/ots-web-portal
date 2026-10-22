@@ -45,7 +45,11 @@ describe('Export mirrors the app inspector after reinspection [integration]', ()
       new LocalAttachmentStorage(),
     );
     workflow = new InspectionReportWorkflowService(prisma, revisionService);
-    reports = new InspectionReportsService(prisma, makeFilesServiceStub());
+    reports = new InspectionReportsService(
+      prisma,
+      makeFilesServiceStub(),
+      revisionService,
+    );
   });
 
   afterAll(async () => {
@@ -124,30 +128,54 @@ describe('Export mirrors the app inspector after reinspection [integration]', ()
     });
 
     let v = created.version;
-    for (const to of [S.RECEIVED, S.READY_FOR_CLEANING, S.READY_FOR_INSPECTION, S.IN_INSPECTION]) {
+    for (const to of [
+      S.RECEIVED,
+      S.READY_FOR_CLEANING,
+      S.READY_FOR_INSPECTION,
+      S.IN_INSPECTION,
+    ]) {
       v = (await workflow.transition(actor(alice), reportId, to, v)).version;
       await tick();
     }
     await seedApprovableSerial(prisma, tenant.id, reportId, 'SN-001');
     await work(alice.id, reportId);
     await tick();
-    v = (await workflow.transition(actor(alice), reportId, S.PENDING_APPROVAL, v)).version;
-    v = (await workflow.transition(actor(alice), reportId, S.APPROVED, v)).version;
+    v = (
+      await workflow.transition(actor(alice), reportId, S.PENDING_APPROVAL, v)
+    ).version;
+    v = (await workflow.transition(actor(alice), reportId, S.APPROVED, v))
+      .version;
 
-    const exporter = { tenantId: tenant.id, role: UserRole.ADMIN, customerId: null };
-    const first = await exportService.exportInspectionReport(exporter, reportId);
+    const exporter = {
+      tenantId: tenant.id,
+      role: UserRole.ADMIN,
+      customerId: null,
+    };
+    const first = await exportService.exportInspectionReport(
+      exporter,
+      reportId,
+    );
     const firstCells = await cellTexts(first.buffer);
-    expect(firstCells.some((c) => c.includes('Alice Firstinspector'))).toBe(true);
+    expect(firstCells.some((c) => c.includes('Alice Firstinspector'))).toBe(
+      true,
+    );
 
     // Reopen, then a DIFFERENT inspector reinspects and the report is approved again.
     await tick();
     v = (
-      await workflow.transition(actor(alice), reportId, S.IN_INSPECTION, v, 'rework needed')
+      await workflow.transition(
+        actor(alice),
+        reportId,
+        S.IN_INSPECTION,
+        v,
+        'rework needed',
+      )
     ).version;
     await tick();
     await work(bob.id, reportId);
     await tick();
-    v = (await workflow.transition(actor(bob), reportId, S.PENDING_APPROVAL, v)).version;
+    v = (await workflow.transition(actor(bob), reportId, S.PENDING_APPROVAL, v))
+      .version;
     await workflow.transition(actor(bob), reportId, S.APPROVED, v);
 
     // What the app shows.
@@ -158,12 +186,22 @@ describe('Export mirrors the app inspector after reinspection [integration]', ()
     const now = await exportService.exportInspectionReport(exporter, reportId);
     const nowCells = await cellTexts(now.buffer);
     expect(nowCells.some((c) => c.includes('Bob Secondinspector'))).toBe(true);
-    expect(nowCells.some((c) => c.includes('Alice Firstinspector'))).toBe(false);
+    expect(nowCells.some((c) => c.includes('Alice Firstinspector'))).toBe(
+      false,
+    );
 
     // Revision 1 (taken at first approval) is history: still Alice.
-    const rev1 = await exportService.exportInspectionReport(exporter, reportId, 1);
+    const rev1 = await exportService.exportInspectionReport(
+      exporter,
+      reportId,
+      1,
+    );
     const rev1Cells = await cellTexts(rev1.buffer);
-    expect(rev1Cells.some((c) => c.includes('Alice Firstinspector'))).toBe(true);
-    expect(rev1Cells.some((c) => c.includes('Bob Secondinspector'))).toBe(false);
+    expect(rev1Cells.some((c) => c.includes('Alice Firstinspector'))).toBe(
+      true,
+    );
+    expect(rev1Cells.some((c) => c.includes('Bob Secondinspector'))).toBe(
+      false,
+    );
   });
 });

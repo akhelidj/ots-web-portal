@@ -70,7 +70,9 @@ describe('approvalSigningFor', () => {
         }),
       },
     };
-    expect((await approvalSigningFor(db as never, report)).roleBound).toBe(true);
+    expect((await approvalSigningFor(db as never, report)).roleBound).toBe(
+      true,
+    );
   });
 
   it('is empty when the template is missing', async () => {
@@ -107,7 +109,11 @@ describe('assertApproverCanSign', () => {
 
   it('passes when the approver has a signature', async () => {
     await expect(
-      assertApproverCanSign(db(1) as never, signing([field('a', true)], true), 'u1'),
+      assertApproverCanSign(
+        db(1) as never,
+        signing([field('a', true)], true),
+        'u1',
+      ),
     ).resolves.toBeUndefined();
   });
 
@@ -169,7 +175,10 @@ describe('applySupervisorSignatures', () => {
   it('writes nothing when the approver has no signature', async () => {
     const t = tx();
     t.userSignature.findUnique.mockResolvedValue(null);
-    await applySupervisorSignatures(t as never, args(signing([field('a', false)])));
+    await applySupervisorSignatures(
+      t as never,
+      args(signing([field('a', false)])),
+    );
     expect(t.reportSignature.create).not.toHaveBeenCalled();
   });
 });

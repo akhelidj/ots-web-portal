@@ -680,7 +680,8 @@ export class InspectionReportsService {
         tenantId,
         inspectionReportId: reportId,
         slot: INSPECTOR_SIGNATURE_SLOT,
-        userId: (await resolveInspectorUserId(tx, tenantId, reportId)) ?? userId,
+        userId:
+          (await resolveInspectorUserId(tx, tenantId, reportId)) ?? userId,
       });
 
       // 4. Update Serial Statuses

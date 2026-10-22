@@ -691,7 +691,13 @@ export class ExportService {
           templateBuffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
         );
         try {
-          await this.applyMapping(workbook, snapshot, [sn], definition, signatureImages);
+          await this.applyMapping(
+            workbook,
+            snapshot,
+            [sn],
+            definition,
+            signatureImages,
+          );
         } catch (err: unknown) {
           const message = err instanceof Error ? err.message : undefined;
           throw new BadRequestException(
@@ -712,7 +718,10 @@ export class ExportService {
           used.add(candidate.toLowerCase());
           name = `${baseFilename}_${candidate}`;
         }
-        files.push({ buffer: Buffer.from(outBuffer), filename: `${name}.xlsx` });
+        files.push({
+          buffer: Buffer.from(outBuffer),
+          filename: `${name}.xlsx`,
+        });
       }
       return files;
     }

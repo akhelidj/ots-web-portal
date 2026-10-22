@@ -2,13 +2,13 @@
 
 Two workflows in `.github/workflows/`, plus the production definition in `deploy/`.
 
-| What | Where |
-|---|---|
-| Checks on PRs and pushes to `develop` | `ci.yml` |
+| What                                                               | Where                         |
+| ------------------------------------------------------------------ | ----------------------------- |
+| Checks on PRs and pushes to `develop`                              | `ci.yml`                      |
 | Checks + deploy on every push to `master` (also manually runnable) | `deploy.yml` (calls `ci.yml`) |
-| API image (Dockerfile, `app` + `migrate` targets) | `deploy/Dockerfile.api` |
-| Production compose file | `deploy/docker-compose.yml` |
-| Server-side deploy / rollback script | `deploy/remote-deploy.sh` |
+| API image (Dockerfile, `app` + `migrate` targets)                  | `deploy/Dockerfile.api`       |
+| Production compose file                                            | `deploy/docker-compose.yml`   |
+| Server-side deploy / rollback script                               | `deploy/remote-deploy.sh`     |
 
 ## What CI runs
 
@@ -92,6 +92,7 @@ dedicated key — never reuse a personal one. The private half goes only into th
   deploy `api_dist/` held only `Dockerfile`, `assets/`, `main.js(.map)`, `package(-lock).json`,
   `prisma/` and `scripts/`, so nothing else is lost. It also recreates the API container once,
   because the image gets a name (`ots_api:latest`) and a build target (a short API blip).
+
 - `Caddyfile`, `.env`, `caddy/` and `portal_dist/` are not touched except `portal_dist/`
   contents (replaced by each deploy).
 
@@ -117,13 +118,13 @@ not available on this repo/plan, so there is no required-reviewer gate: every me
 `master` deploys. (On a paid plan, add `environment: production` to the deploy job and move
 the secrets there to get an approval gate.)
 
-| Kind | Name | Value |
-|---|---|---|
-| Secret | `DEPLOY_HOST` | the instance's static public IP |
-| Secret | `DEPLOY_USER` | the SSH user (`ubuntu`) |
-| Secret | `DEPLOY_SSH_KEY` | the full contents of the private key `ots-deploy` |
-| Secret | `DEPLOY_KNOWN_HOSTS` | the host-key line from step 2 |
-| Variable | `PROD_API_URL` | `https://api.oilfield-tubular-services.com` |
+| Kind     | Name                 | Value                                             |
+| -------- | -------------------- | ------------------------------------------------- |
+| Secret   | `DEPLOY_HOST`        | the instance's static public IP                   |
+| Secret   | `DEPLOY_USER`        | the SSH user (`ubuntu`)                           |
+| Secret   | `DEPLOY_SSH_KEY`     | the full contents of the private key `ots-deploy` |
+| Secret   | `DEPLOY_KNOWN_HOSTS` | the host-key line from step 2                     |
+| Variable | `PROD_API_URL`       | `https://api.oilfield-tubular-services.com`       |
 
 Branch protection on `master`/`develop` (require a PR and the CI checks `Lint, typecheck, unit
 tests, build` and `API integration tests (Postgres)`) is not enforceable on the free plan for
@@ -138,7 +139,7 @@ login off and key-only on, and use only the dedicated key.
 1. Work on `develop`; CI runs on every push and PR (`ci.yml`).
 2. Open a pull request `develop` → `master` on GitHub, wait for the checks to go green, merge
    (regular merge commit).
-3. The merge starts **Deploy** (`deploy.yml`): Actions tab → *Deploy* → `ci`, then `deploy`
+3. The merge starts **Deploy** (`deploy.yml`): Actions tab → _Deploy_ → `ci`, then `deploy`
    (build, upload, deploy on the server, smoke test). About 8–10 minutes the first time.
 4. Verify: the smoke-test step is green; optionally `docker ps` on the server shows `ots_api`
    `healthy`, and `journalctl CONTAINER_NAME=ots_api --since "10 min ago" -o cat | tail` shows the
@@ -152,7 +153,7 @@ run fails; read the failing step's log in Actions. Nothing else is needed to und
 - **`ci` fails** — nothing was deployed. Fix and push; same as a failing local run.
 - **Upload / SSH step fails** — check the secrets, that the public key is in
   `authorized_keys`, and that `DEPLOY_KNOWN_HOSTS` matches the host (`Host key verification
-  failed` means the line or the IP is wrong).
+failed` means the line or the IP is wrong).
 - **`remote-deploy.sh` fails at migrations** — the log shows the Prisma error; the old API is
   still running. Fix with a corrective migration; do not edit applied ones.
 - **Fails at "never became healthy"** — the script prints the last API log lines and rolls
@@ -174,6 +175,7 @@ run fails; read the failing step's log in Actions. Nothing else is needed to und
   `ots_api:previous` is the image that ran just before the latest deploy. Then revert the
   change on `master` and let the pipeline redeploy. Migrations are not undone (see the
   migration rules).
+
 - Portal: the previous releases are kept under `/opt/ots/releases/`; re-run
   `rsync -a --delete <release>/portal/ /opt/ots/portal_dist/` from the one you want.
 

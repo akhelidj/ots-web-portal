@@ -11,7 +11,9 @@ import { canon, frozenSnapshot, makeSerial } from './flat-proof.testutil';
 
 const def = (singleSerial: boolean): ExportDefinition => ({
   transforms: {},
-  regions: [{ id: 'pipes', chunkSize: null, ...(singleSerial ? { singleSerial } : {}) }],
+  regions: [
+    { id: 'pipes', chunkSize: null, ...(singleSerial ? { singleSerial } : {}) },
+  ],
   export: {
     global: [{ token: '{{grade}}', field: 'grade', whenEmpty: 'N/A' }],
     regions: {
@@ -38,9 +40,17 @@ async function generate(singleSerial: boolean, serialNames: string[]) {
   const svc = new ExportService(null as never, null as never, null as never);
   return (
     svc as unknown as {
-      generateExcelFiles: (...a: unknown[]) => Promise<{ buffer: Buffer; filename: string }[]>;
+      generateExcelFiles: (
+        ...a: unknown[]
+      ) => Promise<{ buffer: Buffer; filename: string }[]>;
     }
-  ).generateExcelFiles(await template(), snapshot, serials, 'OTS_PO_R1', def(singleSerial));
+  ).generateExcelFiles(
+    await template(),
+    snapshot,
+    serials,
+    'OTS_PO_R1',
+    def(singleSerial),
+  );
 }
 
 describe('singleSerial export', () => {

@@ -153,7 +153,14 @@ describe('TemplateDefineComponent — read-only recap for a defined template', (
   it('hydrates singleSerial from the stored region and shows it in the recap', async () => {
     const f = await render({
       ...STORED,
-      regions: [{ id: 'serials', label: 'Serials', chunkSize: null, singleSerial: true }],
+      regions: [
+        {
+          id: 'serials',
+          label: 'Serials',
+          chunkSize: null,
+          singleSerial: true,
+        },
+      ],
     });
     expect(f.componentInstance.singleSerial).toBe(true);
     expect(q(f, '[data-testid="recap-single-serial"]')?.textContent).toContain(

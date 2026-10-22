@@ -107,7 +107,12 @@ export async function resolveInspectorUserId(
   reportId: string,
   until?: Date,
 ): Promise<string | null> {
-  const userId = await findLastInspectorUserId(prisma, tenantId, reportId, until);
+  const userId = await findLastInspectorUserId(
+    prisma,
+    tenantId,
+    reportId,
+    until,
+  );
   if (userId) return userId;
   const starter = await prisma.inspectionReportTransitionLog.findFirst({
     where: {
@@ -135,7 +140,12 @@ export async function resolveInspector(
   reportId: string,
   until?: Date,
 ): Promise<{ userId: string | null; name: string | null }> {
-  const userId = await resolveInspectorUserId(prisma, tenantId, reportId, until);
+  const userId = await resolveInspectorUserId(
+    prisma,
+    tenantId,
+    reportId,
+    until,
+  );
   if (!userId) return { userId: null, name: null };
   const user = await prisma.user.findFirst({
     where: { id: userId, tenantId },

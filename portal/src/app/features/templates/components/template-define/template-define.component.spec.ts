@@ -302,7 +302,10 @@ describe('TemplateDefineComponent — assembly + submit', () => {
     await describeValid(c);
     expect(c.buildDto().region).not.toHaveProperty('singleSerial');
     c.singleSerial = true;
-    expect(c.buildDto().region).toEqual({ ...EXPECTED_DTO.region, singleSerial: true });
+    expect(c.buildDto().region).toEqual({
+      ...EXPECTED_DTO.region,
+      singleSerial: true,
+    });
   });
 
   it('assembles the gate-accepted DTO (derived scope, serialNumber → marker) and submits it', async () => {
