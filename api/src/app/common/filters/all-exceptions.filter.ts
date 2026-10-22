@@ -16,15 +16,18 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     // Expected client errors (401/403/404/409/400…) are one line, not a stack dump;
     // only a genuine server fault (5xx) gets the full exception.
+    const req = ctx.getRequest();
+    const requestId: string | undefined = req?.id;
     if (status < 500) {
-      const req = ctx.getRequest();
       console.warn(
-        `[${status}] ${req?.method} ${req?.url} — ${
+        `[${status}] ${req?.method} ${req?.url}${requestId ? ` [${requestId}]` : ''} — ${
           exception instanceof Error ? exception.message : 'error'
         }`,
       );
     } else {
-      console.error('===== FATAL SERVER ERROR =====');
+      console.error(
+        `===== FATAL SERVER ERROR${requestId ? ` [${requestId}]` : ''} =====`,
+      );
       console.error(exception);
     }
 
@@ -52,6 +55,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
           : 'Internal server error',
       stack:
         !isProd && exception instanceof Error ? exception.stack : undefined,
+      // Lets a user quote an id that matches the access-log line.
+      requestId,
     });
   }
 }

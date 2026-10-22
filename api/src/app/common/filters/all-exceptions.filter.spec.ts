@@ -15,6 +15,19 @@
  * pinned here as current fact and is deliberately not fixed here — a separate change
  * owns that fix.
  */
+jest.mock('@nestjs/core', () => ({
+  ...jest.requireActual('@nestjs/core'),
+  NestFactory: {
+    create: jest.fn().mockResolvedValue({
+      use: jest.fn(),
+      useGlobalFilters: jest.fn(),
+      useGlobalPipes: jest.fn(),
+      enableCors: jest.fn(),
+      listen: jest.fn().mockResolvedValue(undefined),
+    }),
+  },
+}));
+
 import {
   ArgumentsHost,
   HttpException,

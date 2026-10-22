@@ -9,6 +9,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { AllExceptionsFilter } from './app/common/filters/all-exceptions.filter';
 import { AppModule } from './app/app.module';
+import { requestLogger } from './app/common/logging/request-logging.middleware';
 
 /**
  * Nest's own bootstrap chatter (one line per module, per route mapping) buries the
@@ -52,6 +53,7 @@ async function bootstrap() {
   // are governed by CORS below.
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 
+  app.use(requestLogger);
   app.useGlobalFilters(new AllExceptionsFilter());
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
 
@@ -64,7 +66,7 @@ async function bootstrap() {
     origin: origins,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,
-    exposedHeaders: 'Content-Disposition',
+    exposedHeaders: 'Content-Disposition, X-Request-Id',
   });
 
   await app.listen(port);
