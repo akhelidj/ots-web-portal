@@ -135,6 +135,13 @@ export const appRoutes: Route[] = [
                 (m) => m.AdminMetricsComponent,
               ),
           },
+          {
+            path: 'equipment',
+            loadComponent: () =>
+              import('@portal/features/equipment/components/admin-equipment/admin-equipment.component').then(
+                (m) => m.AdminEquipmentComponent,
+              ),
+          },
           { path: 'templates', loadComponent: adminTemplates },
           { path: 'templates/:id/define', loadComponent: templateDefine },
         ],
@@ -185,6 +192,13 @@ export const appRoutes: Route[] = [
           { path: 'reports/create', loadComponent: createReport },
           { path: 'reports/:id', loadComponent: reportDetail },
           { path: 'reports/:id/child', loadComponent: childReportDetail },
+          {
+            path: 'equipment',
+            loadComponent: () =>
+              import('@portal/features/equipment/components/admin-equipment/admin-equipment.component').then(
+                (m) => m.AdminEquipmentComponent,
+              ),
+          },
           { path: 'templates', loadComponent: adminTemplates },
           { path: 'templates/:id/define', loadComponent: templateDefine },
         ],

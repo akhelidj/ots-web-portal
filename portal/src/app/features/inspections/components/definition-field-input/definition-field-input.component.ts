@@ -1,4 +1,4 @@
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   AbstractControl,
@@ -9,7 +9,14 @@ import {
   ReactiveFormsModule,
 } from '@angular/forms';
 import { FieldSchema } from '@portal/features/templates/schemas/drill-pipe-v1.schema';
-import { toObjectListRow } from '@portal/features/templates/schemas/object-list-field';
+import {
+  toObjectListRow,
+  isObjectListRowEmpty,
+} from '@portal/features/templates/schemas/object-list-field';
+import {
+  EquipmentService,
+  Tool,
+} from '@portal/features/equipment/services/equipment.service';
 
 /**
  * The ONE definition-field renderer — the single type-dispatch primitive shared by the
@@ -31,6 +38,9 @@ import { toObjectListRow } from '@portal/features/templates/schemas/object-list-
  * Every single-control editor is associated with a real `<label for>` + `id`; only the
  * object-list (which labels a GROUP, not one control) uses a caption `<span>` — the sole
  * legitimate exception.
+ *
+ * An object-list also offers "Add from inventory" (ADR-0014): the picked tool's
+ * `{ name, number }` is COPIED into a row — free-text rows stay available.
  */
 @Component({
   selector: 'app-definition-field-input',
@@ -38,7 +48,7 @@ import { toObjectListRow } from '@portal/features/templates/schemas/object-list-
   imports: [CommonModule, ReactiveFormsModule],
   templateUrl: './definition-field-input.component.html',
 })
-export class DefinitionFieldInputComponent {
+export class DefinitionFieldInputComponent implements OnInit {
   /** The field to render (type drives the editor). */
   @Input({ required: true }) field!: FieldSchema;
   /** The bound control: a `FormControl` for scalars, a `FormArray` for object-list. */
@@ -54,6 +64,16 @@ export class DefinitionFieldInputComponent {
   @Input() testidPrefix = '';
 
   private fb = inject(FormBuilder);
+  private equipment = inject(EquipmentService);
+
+  /** Active inventory tools grouped by category, for the object-list picker. */
+  readonly toolGroups = this.equipment.pickerGroups;
+
+  ngOnInit(): void {
+    if (this.field.inputType === 'object-list' && !this.equipment.loaded()) {
+      void this.equipment.load();
+    }
+  }
 
   /** DOM id / label `for`, matching the item form's dot→underscore internal key. */
   get inputId(): string {
@@ -77,6 +97,39 @@ export class DefinitionFieldInputComponent {
 
   addRow(): void {
     this.rows.push(this.fb.group(toObjectListRow(undefined)));
+  }
+
+  /**
+   * Copies an inventory tool into the list: into the first blank row if there is one
+   * (so an empty seed row isn't left behind), else a new row. A tool already listed
+   * is not added twice.
+   */
+  addFromInventory(toolId: string): void {
+    const tool = this.findTool(toolId);
+    if (!tool) return;
+    const already = this.rows.controls.some((row) => {
+      const value = toObjectListRow(row.value);
+      return value.name === tool.name && value.number === tool.number;
+    });
+    if (already) return;
+    const blank = this.rows.controls.find((row) =>
+      isObjectListRowEmpty(toObjectListRow(row.value)),
+    );
+    if (blank) {
+      blank.patchValue({ name: tool.name, number: tool.number });
+      blank.markAsDirty();
+    } else {
+      this.rows.push(this.fb.group({ name: tool.name, number: tool.number }));
+      this.rows.markAsDirty();
+    }
+  }
+
+  private findTool(toolId: string): Tool | undefined {
+    for (const group of this.toolGroups()) {
+      const tool = group.tools.find((t) => t.id === toolId);
+      if (tool) return tool;
+    }
+    return undefined;
   }
 
   removeRow(index: number): void {
