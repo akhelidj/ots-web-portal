@@ -17,6 +17,15 @@ import { fieldSignatureSlot } from '../signatures/signature-slots';
  */
 const REGION_ID = 'serials';
 
+/** Name of the join transform the builder emits for `object-list` header fields. */
+const OBJECT_LIST_TRANSFORM = 'objectList';
+const OBJECT_LIST_JOIN = {
+  kind: 'objectListJoin',
+  itemFormat: '{name}',
+  suffixFormat: ' #{number}',
+  separator: ', ',
+};
+
 /**
  * Phase D step 2a — ops description → engine-shaped candidate definition.
  *
@@ -36,8 +45,9 @@ const REGION_ID = 'serials';
  * header→global / item→region token bindings, the single region + its serial
  * token, an optional disposition source, computed token bindings (5-key set), and
  * (slice A) an optional single `reworkRule` — the one `upsertChildReport` trigger shape
- * the interpreter consumes. It does NOT author: value transforms (drill-pipe's
- * boolFlag/boolCheckbox/range/list joins), extra rework operators/multi-rule, or
+ * the interpreter consumes. It does NOT author value transforms (drill-pipe's
+ * boolFlag/boolCheckbox/range joins) — the one exception is the `objectList` join it emits
+ * for an `object-list` header field — extra rework operators/multi-rule, or
  * multi-path coalesce/compose export entries. A definition it produces is engine-VALID;
  * it reproduces drill-pipe only on the transform-free, single-path fields.
  */
@@ -76,6 +86,15 @@ export function buildDefinition(
       throw new BadRequestException(`Duplicate token in fields: ${f.token}`);
     }
     seen.add(f.token);
+  }
+
+  const misplaced = dto.fields.find(
+    (f) => f.type === 'object-list' && f.scope !== 'header',
+  );
+  if (misplaced) {
+    throw new BadRequestException(
+      `A list field (${misplaced.token}) must be a header field; per-serial lists are not supported.`,
+    );
   }
 
   const headerFields = dto.fields.filter((f) => f.scope === 'header');
@@ -152,6 +171,10 @@ export function buildDefinition(
         : {
             token: f.token,
             field: strip(f.token),
+            // A repeated `{ name, number }` list exports as one joined string.
+            ...(f.type === 'object-list'
+              ? { transform: OBJECT_LIST_TRANSFORM }
+              : {}),
             ...(dto.region ? {} : { source: 'record' }),
           };
     }),
@@ -222,7 +245,11 @@ export function buildDefinition(
     templateVersion: meta.templateVersion,
     displayName: dto.displayName ?? meta.templateKey,
     sections,
-    transforms: {},
+    // The one transform ops can reach, and only through an `object-list` header field:
+    // "name #number, name #number" (the same join the drill-pipe equipment list uses).
+    transforms: headerFields.some((f) => f.type === 'object-list')
+      ? { [OBJECT_LIST_TRANSFORM]: OBJECT_LIST_JOIN }
+      : {},
     regions,
     ...(dto.disposition
       ? {

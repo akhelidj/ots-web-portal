@@ -66,6 +66,12 @@ describe('TemplateDefineComponent — signature field', () => {
     expect(c.fieldTypes).not.toContain('signature');
   });
 
+  it('offers object-list (the tool list) only as a header type', () => {
+    const c = make();
+    expect(c.headerFieldTypes).toContain('object-list');
+    expect(c.fieldTypes).not.toContain('object-list');
+  });
+
   it('choosing signature fixes the customer signer and forces required', async () => {
     const { c, r } = await withSignatureRow();
     r.type = 'signature';
