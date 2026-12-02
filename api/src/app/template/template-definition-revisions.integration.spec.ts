@@ -105,6 +105,22 @@ function dto(
       role: 'supervisorSignature',
     },
     {
+      token: '{{inspSigDate}}',
+      label: 'Inspector Signature Date',
+      type: 'text',
+      required: false,
+      scope: 'header',
+      role: 'inspectorSignatureDate',
+    },
+    {
+      token: '{{supSigDate}}',
+      label: 'Supervisor Signature Date',
+      type: 'text',
+      required: false,
+      scope: 'header',
+      role: 'supervisorSignatureDate',
+    },
+    {
       token: '{{sn}}',
       label: 'Serial Number',
       type: 'text',

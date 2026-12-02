@@ -4,6 +4,7 @@ import { expandRegionAndSubstitute } from './mappings/xlsx-token-engine';
 import {
   deriveReportDate,
   deriveActors,
+  deriveSignatureDates,
 } from './mappings/computed-token-helpers';
 
 /**
@@ -82,6 +83,8 @@ const COMPUTED: Record<string, (snapshot: Snapshot) => unknown> = {
   reportDate: (s) => deriveReportDate(s.header),
   inspectedBy: (s) => deriveActors(s).inspectedBy,
   approvedBy: (s) => deriveActors(s).approvedBy,
+  inspectorSignatureDate: (s) => deriveSignatureDates(s).inspector,
+  supervisorSignatureDate: (s) => deriveSignatureDates(s).supervisor,
 };
 
 /**

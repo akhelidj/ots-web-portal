@@ -28,6 +28,8 @@ export type FieldRole =
   | 'poNumber'
   | 'inspectorSignature'
   | 'supervisorSignature'
+  | 'inspectorSignatureDate'
+  | 'supervisorSignatureDate'
   | 'serialNumber';
 
 export interface FieldSchema {

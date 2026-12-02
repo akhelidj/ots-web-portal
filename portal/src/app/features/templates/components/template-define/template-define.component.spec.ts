@@ -24,7 +24,7 @@ import {
 
 /**
  * The fixture's tokens. `{{sn}}` is first so the default serialNumber marker lands on it;
- * the eight header-role tokens follow (so `headerRows()` emits them in that order), then the
+ * the ten header-role tokens follow (so `headerRows()` emits them in that order), then the
  * two plain serial fields, then a stray `{{grade}}` we leave out of the description.
  */
 const FIXTURE_TOKENS: ExtractedToken[] = [
@@ -37,6 +37,8 @@ const FIXTURE_TOKENS: ExtractedToken[] = [
   { token: '{{reportDate}}', cell: 'G1', row: 1 },
   { token: '{{inspectorSignature}}', cell: 'I1', row: 1 },
   { token: '{{supervisorSignature}}', cell: 'J1', row: 1 },
+  { token: '{{inspSigDate}}', cell: 'K1', row: 1 },
+  { token: '{{supSigDate}}', cell: 'L1', row: 1 },
   { token: '{{b_od}}', cell: 'D2', row: 2 },
   { token: '{{emi}}', cell: 'E2', row: 2 },
   { token: '{{grade}}', cell: 'H1', row: 1 },
@@ -47,7 +49,7 @@ const FIXTURE_TOKENS: ExtractedToken[] = [
  * `definition-ui-contract.spec.ts` `uiDto`). Keep the two in lockstep. Every template is a
  * serial region now: `region` is always present, scope is DERIVED (Header step → `header`,
  * Serial step → `item`), and the serial's own token carries the `serialNumber` role and is
- * echoed as `region.marker`. All EIGHT header roles are mapped (the mandatory gate) plus the
+ * echoed as `region.marker`. All TEN header roles are mapped (the mandatory gate) plus the
  * item serialNumber. Field order = header rows first, then serial rows in row order.
  */
 const EXPECTED_DTO: DefineTemplateDto = {
@@ -116,6 +118,22 @@ const EXPECTED_DTO: DefineTemplateDto = {
       required: false,
       scope: 'header',
       role: 'supervisorSignature',
+    },
+    {
+      token: '{{inspSigDate}}',
+      label: 'Inspector Signature Date',
+      type: 'text',
+      required: false,
+      scope: 'header',
+      role: 'inspectorSignatureDate',
+    },
+    {
+      token: '{{supSigDate}}',
+      label: 'Supervisor Signature Date',
+      type: 'text',
+      required: false,
+      scope: 'header',
+      role: 'supervisorSignatureDate',
     },
     {
       token: '{{sn}}',
@@ -197,8 +215,8 @@ describe('TemplateDefineComponent — assembly + submit', () => {
     await c.load();
     c.displayName = 'Casing Report';
 
-    // Header claims the eight mandatory-role tokens (scope derived from inclusion); every one
-    // of the eight system header roles is mapped, so the mandatory gate is satisfied.
+    // Header claims the ten mandatory-role tokens (scope derived from inclusion); every one
+    // of the ten system header roles is mapped, so the mandatory gate is satisfied.
     set(c, '{{customer}}', {
       header: true,
       serial: false,
@@ -254,6 +272,20 @@ describe('TemplateDefineComponent — assembly + submit', () => {
       label: 'Supervisor Signature',
       type: 'text',
       role: 'supervisorSignature',
+    });
+    set(c, '{{inspSigDate}}', {
+      header: true,
+      serial: false,
+      label: 'Inspector Signature Date',
+      type: 'text',
+      role: 'inspectorSignatureDate',
+    });
+    set(c, '{{supSigDate}}', {
+      header: true,
+      serial: false,
+      label: 'Supervisor Signature Date',
+      type: 'text',
+      role: 'supervisorSignatureDate',
     });
 
     // Serial fields — {{sn}} is the default serialNumber marker (rows[0]); the rest describe.
@@ -364,7 +396,7 @@ describe('TemplateDefineComponent — assembly + submit', () => {
     expect(c.submitError()).toContain('Serial Number');
   });
 
-  it('mandatory gate: blocks Save until every one of the eight header roles is mapped (names the gap)', async () => {
+  it('mandatory gate: blocks Save until every one of the ten header roles is mapped (names the gap)', async () => {
     const c = make();
     await describeValid(c);
     // A fully-described definition clears the gate…

@@ -1335,6 +1335,24 @@ export class InspectionReportDetailComponent
     // computed (inspector/approver names) plus the report's updatedAt for the date. No
     // second derivation: a roled field's row reads straight from this map. 'N/A' (the
     // no-actor sentinel above) → a neutral pending state naming what it waits on.
+    const latestTransitionDate = (statuses: string[]): string => {
+      let best = -Infinity;
+      for (const l of logs) {
+        if (!statuses.includes(String(l.toStatus)) || !l.timestamp) continue;
+        const t = new Date(l.timestamp).getTime();
+        if (!Number.isNaN(t) && t > best) best = t;
+      }
+      return Number.isFinite(best)
+        ? formatDate(best, 'mediumDate', 'en-US')
+        : '';
+    };
+    const inspectorSignedOn = latestTransitionDate([
+      REPORT_STATUSES.PENDING_APPROVAL,
+    ]);
+    const supervisorSignedOn = latestTransitionDate([
+      REPORT_STATUSES.APPROVED,
+      REPORT_STATUSES.CLOSED,
+    ]);
     const dateValue = r?.updatedAt
       ? formatDate(r.updatedAt, 'mediumDate', 'en-US')
       : '';
@@ -1394,6 +1412,19 @@ export class InspectionReportDetailComponent
         pending: true,
         pendingLabel: 'Applied at export',
         source: "From the approver's account signature",
+      },
+      // Dates beside the two signatures: read from the transition log, never typed.
+      inspectorSignatureDate: {
+        value: inspectorSignedOn,
+        pending: !inspectorSignedOn,
+        pendingLabel: 'Set when submitted',
+        source: 'Set at submission',
+      },
+      supervisorSignatureDate: {
+        value: supervisorSignedOn,
+        pending: !supervisorSignedOn,
+        pendingLabel: 'Set when approved',
+        source: 'Set at approval',
       },
     };
 

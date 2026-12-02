@@ -217,7 +217,7 @@ export function validateDefinition(
   // whole-definition presence gate: a NEW/edited definition that leaves any role unassigned
   // is refused. It runs ONLY here (validateDefinition → applyDefinition, the save path), so
   // pre-mandate stored definitions still load and export untouched — nothing re-validates on
-  // read. VALID_ROLES is the nine-role universe (keys(ROLE_TO_COMPUTED) ∪ ITEM_ROLES).
+  // read. VALID_ROLES is the eleven-role universe (keys(ROLE_TO_COMPUTED) ∪ ITEM_ROLES).
   const missingRoles = [...VALID_ROLES].filter((r) => !seenRoles.has(r));
   if (missingRoles.length > 0) {
     return {

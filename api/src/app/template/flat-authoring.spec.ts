@@ -111,6 +111,22 @@ function flatDto(): DefineTemplateDto {
         role: 'supervisorSignature',
       },
       {
+        token: '{{inspSigDate}}',
+        label: 'Inspector Signature Date',
+        type: 'text',
+        required: false,
+        scope: 'header',
+        role: 'inspectorSignatureDate',
+      },
+      {
+        token: '{{supSigDate}}',
+        label: 'Supervisor Signature Date',
+        type: 'text',
+        required: false,
+        scope: 'header',
+        role: 'supervisorSignatureDate',
+      },
+      {
         token: '{{siteName}}',
         label: 'Site Name',
         type: 'text',
@@ -149,6 +165,8 @@ const FLAT_TOKENS: ReadonlySet<string> = new Set([
   '{{inspDate}}',
   '{{inspSig}}',
   '{{supSig}}',
+  '{{inspSigDate}}',
+  '{{supSigDate}}',
   '{{siteName}}',
   '{{casingWeight}}',
 ]);
