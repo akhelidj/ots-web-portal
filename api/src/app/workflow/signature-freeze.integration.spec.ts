@@ -45,11 +45,9 @@ describe('inspector signature freeze at submission [integration]', () => {
     );
   });
 
-  // Users FK-block `resetInspectionDomain`'s tenant delete, and every integration spec
-  // shares one database — so clear them on the way in AND out so later suites stay clean.
+  // Every integration spec shares one database — clear it on the way in AND out so later
+  // suites stay clean (`resetInspectionDomain` removes users and signatures in FK order).
   const clearAll = async () => {
-    await prisma.userSignature.deleteMany();
-    await prisma.user.deleteMany();
     await resetInspectionDomain(prisma);
   };
 

@@ -56,10 +56,8 @@ describe('supervisorSignature system role at approval [integration]', () => {
     );
   });
 
-  // Users FK-block the tenant reset and every integration spec shares one database.
+  // Every integration spec shares one database; the helper clears it in FK-safe order.
   const clearAll = async () => {
-    await prisma.userSignature.deleteMany();
-    await prisma.user.deleteMany();
     await resetInspectionDomain(prisma);
   };
   afterAll(async () => {

@@ -90,8 +90,6 @@ describe('template signature fields [integration]', () => {
   });
 
   const clearAll = async () => {
-    await prisma.userSignature.deleteMany();
-    await prisma.user.deleteMany();
     await resetInspectionDomain(prisma);
   };
 

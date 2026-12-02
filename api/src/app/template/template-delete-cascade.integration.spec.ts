@@ -55,7 +55,6 @@ describe('Template delete with cascade [integration]', () => {
   });
 
   beforeEach(async () => {
-    await prisma.user.deleteMany();
     await resetInspectionDomain(prisma);
   });
 

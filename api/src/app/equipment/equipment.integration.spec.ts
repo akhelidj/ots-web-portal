@@ -23,9 +23,8 @@ describe('EquipmentService [integration]', () => {
     service = new EquipmentService(prisma);
   });
 
-  // Users FK-block the tenant reset and every integration spec shares one database.
+  // Every integration spec shares one database; the helper clears it in FK-safe order.
   const clearAll = async () => {
-    await prisma.user.deleteMany();
     await resetInspectionDomain(prisma);
   };
   afterAll(async () => {

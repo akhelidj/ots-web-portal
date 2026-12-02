@@ -101,6 +101,7 @@ export async function resetInspectionDomain(prisma: PrismaService) {
   await prisma.tool.deleteMany();
   await prisma.toolCategory.deleteMany();
   await prisma.customer.deleteMany();
+  await prisma.userSignature.deleteMany();
   await prisma.user.deleteMany();
   await prisma.tenant.deleteMany();
 }
