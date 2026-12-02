@@ -32,6 +32,9 @@ services:
     environment:
       - NODE_ENV=production
       - TZ=America/New_York
+      # One reverse proxy (Caddy) in front: without this the rate limiter sees every client as
+      # Caddy's address and the shared per-IP limits (login: 20/min) lock real users out.
+      - TRUST_PROXY=1
       # Overrides any PDF_CONVERTER_URL in .env: inside the compose network Gotenberg is
       # reached by service name, not localhost.
       - PDF_CONVERTER_URL=http://gotenberg:3000
