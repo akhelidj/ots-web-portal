@@ -19,6 +19,7 @@ record — verify against the controllers, since the two can drift.
 - [Child Reports](child-reports.md) — rework / child-report endpoints.
 - [Signatures](signatures-endpoints.md) — account signatures, the inspector gate, per-report field signatures.
 - [Customers](customers-endpoints.md) — customer management.
+- [Equipment](equipment-endpoints.md) — the tool inventory (categories and tools) behind the header `object-list` picker.
 - [Templates](template-endpoints.md) — template upload, definition and version endpoints.
 - [Export](export.md) — xlsx / zip export endpoint.
 

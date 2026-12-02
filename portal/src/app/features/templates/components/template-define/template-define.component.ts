@@ -62,9 +62,15 @@ const FIELD_TYPES: OpsFieldType[] = [
   'date',
 ];
 
-/** A HEADER field may also be a `signature` (a per-report signer's picture); a serial field
- *  may not — a signature is per report, never per serial (server check `signature-header-scope`). */
-const HEADER_FIELD_TYPES: OpsFieldType[] = [...FIELD_TYPES, 'signature'];
+/** A HEADER field may also be a `signature` (a per-report signer's picture) or an
+ *  `object-list` (a repeated name/number list — the tools; the report header offers the
+ *  equipment inventory on it, ADR-0014). A serial field may be neither: a signature is per
+ *  report (server check `signature-header-scope`) and lists are header-only (builder). */
+const HEADER_FIELD_TYPES: OpsFieldType[] = [
+  ...FIELD_TYPES,
+  'object-list',
+  'signature',
+];
 
 /** The child report types a rework rule may upsert (mirrors the API's ChildReportType). */
 const CHILD_REPORT_TYPES: ChildReportTypeChoice[] = ['REWORK', 'SCRAP', 'HOLD'];

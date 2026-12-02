@@ -84,8 +84,6 @@ describe('supervisorSignature role in the export [integration]', () => {
   });
 
   const clearAll = async () => {
-    await prisma.userSignature.deleteMany();
-    await prisma.user.deleteMany();
     await resetInspectionDomain(prisma);
     objects.clear();
   };

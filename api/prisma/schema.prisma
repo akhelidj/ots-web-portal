@@ -19,6 +19,8 @@ model Tenant {
   SerialNumber      SerialNumber[]
   users             User[]
   approvalBatches   InspectionApprovalBatch[]
+  toolCategories    ToolCategory[]
+  tools             Tool[]
 }
 
 model RefreshToken {
@@ -511,4 +513,41 @@ model IdempotencyKey {
 
   @@unique([tenantId, userId, key])
   @@index([createdAt])
+}
+
+/// Equipment inventory (ADR-0014): the tenant's list of measuring tools, grouped into flat
+/// categories. Reference data for the report header's `object-list` pickers — a report
+/// COPIES the picked `{ name, number }` into `headerData`, it never points back here.
+model ToolCategory {
+  id        String   @id @default(uuid())
+  tenantId  String
+  name      String
+  isActive  Boolean  @default(true)
+  version   Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  tools     Tool[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+}
+
+model Tool {
+  id         String        @id @default(uuid())
+  tenantId   String
+  categoryId String?
+  name       String
+  /// The tool's own identifier (serial / asset tag). '' when it has none.
+  number     String        @default("")
+  isActive   Boolean       @default(true)
+  version    Int           @default(1)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  tenant     Tenant        @relation(fields: [tenantId], references: [id])
+  category   ToolCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, name, number])
+  @@index([tenantId])
+  @@index([categoryId])
 }

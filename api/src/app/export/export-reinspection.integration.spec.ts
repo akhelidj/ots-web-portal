@@ -59,7 +59,6 @@ describe('Export mirrors the app inspector after reinspection [integration]', ()
   });
 
   beforeEach(async () => {
-    await prisma.user.deleteMany();
     await resetInspectionDomain(prisma);
   });
 

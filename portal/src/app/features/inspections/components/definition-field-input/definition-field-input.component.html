@@ -38,6 +38,27 @@
     >
       + Add
     </button>
+    @if (toolGroups().length > 0) {
+      <!-- Equipment inventory (ADR-0014): copies { name, number } into a row. -->
+      <select
+        class="field-control text-sm"
+        aria-label="Add from inventory"
+        #picker
+        (change)="addFromInventory(picker.value); picker.value = ''"
+        [attr.data-testid]="testid(field.key + '-inventory')"
+      >
+        <option value="">Add from inventory…</option>
+        @for (group of toolGroups(); track group.label) {
+          <optgroup [label]="group.label">
+            @for (tool of group.tools; track tool.id) {
+              <option [value]="tool.id">
+                {{ tool.name }}{{ tool.number ? ' #' + tool.number : '' }}
+              </option>
+            }
+          </optgroup>
+        }
+      </select>
+    }
   </div>
 } @else {
   <label [for]="inputId" class="field-label-compact">
