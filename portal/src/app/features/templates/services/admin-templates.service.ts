@@ -58,9 +58,16 @@ export interface ExtractedToken {
 
 /** Portal-side mirror of the API's ops field type. `date` is renderable (Phase D 2b).
  *  `signature` marks where a signer's picture is placed at export — a header field that is
- *  never a form input (it names its signer instead). */
+ *  never a form input (it names its signer instead). `object-list` is a repeated
+ *  name/number list (the tools; header-only), offered the equipment inventory in reports. */
 export type OpsFieldType =
-  'text' | 'number' | 'boolean' | 'select' | 'date' | 'signature';
+  | 'text'
+  | 'number'
+  | 'boolean'
+  | 'select'
+  | 'date'
+  | 'object-list'
+  | 'signature';
 
 /** Who provides a `signature` field's picture (mirrors the API's SignatureSigner). A CUSTOMER
  *  draws it per report once approved; a SUPERVISOR's account signature is applied at approval. */
