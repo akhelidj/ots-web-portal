@@ -1,4 +1,5 @@
 import type { SignatureSigner } from '../signatures/signature-slots';
+import type { StatisticDefinition } from '../statistics/statistic-rules';
 
 /**
  * Phase D step 2a — the ops-authored template description accepted by
@@ -31,7 +32,8 @@ export type OpsFieldType =
   | 'select'
   | 'date'
   | 'object-list'
-  | 'signature';
+  | 'signature'
+  | 'statistic';
 
 /**
  * A `signature` field is not a form input: it marks WHERE a signature picture lands in the
@@ -41,6 +43,15 @@ export type OpsFieldType =
  * role. `required` means export is blocked until it is signed; otherwise the cell stays blank.
  */
 export type { SignatureSigner } from '../signatures/signature-slots';
+
+/**
+ * A `statistic` field is not a form input either: it is a HEADER field whose value is
+ * COMPUTED from the report's serials by the rule in `DefineTemplateDto.statistics` that
+ * names it (count / percentage / sum / avg / min / max over the serials matching a list
+ * of conditions). It is shown as a card in the report, exported at its token, and never
+ * typed. See ADR-0015.
+ */
+export type { StatisticDefinition } from '../statistics/statistic-rules';
 
 /**
  * A HEADER field's SYSTEM role. A roled header field is not user-writable: its value is
@@ -197,6 +208,12 @@ export interface DefineTemplateDto {
    * unread knob is the authored-but-unconsumed trap slice A avoids.
    */
   reworkRule?: OpsReworkRule;
+  /**
+   * One rule per `statistic`-typed header field (ADR-0015): optional, and a template with
+   * no statistic fields simply omits it. `field` is the header field's KEY (token stripped
+   * of its braces); each statistic field needs exactly one rule and vice versa.
+   */
+  statistics?: StatisticDefinition[];
 }
 
 /** The ops-authorable slice of an `upsertChildReport` rule (the supported shape only). */
@@ -225,6 +242,8 @@ export interface CandidateExportEntry {
   whenEmpty?: string;
   /** Signature slot whose picture goes here (a template `signature` field). */
   signature?: string;
+  /** Key of the `statistic` field whose computed value goes here (ADR-0015). */
+  statistic?: string;
 }
 
 /** The engine-shaped definition the builder produces and the validator/engine read. */
@@ -262,4 +281,6 @@ export interface CandidateDefinition {
     regions: Record<string, CandidateExportEntry[]>;
   };
   rules: unknown[];
+  /** The statistic rules, present only when the template defines any (ADR-0015). */
+  statistics?: StatisticDefinition[];
 }

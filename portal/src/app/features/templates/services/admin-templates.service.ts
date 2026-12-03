@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { signal } from '@angular/core';
 import { environment } from '@app-env/environment';
+import type { StatisticDefinition } from '@portal/features/inspections/statistics/statistic-rules';
 import { APP_ROLES } from '@portal/core/constants/app.constants';
 import {
   DataHydrationContext,
@@ -67,7 +68,8 @@ export type OpsFieldType =
   | 'select'
   | 'date'
   | 'object-list'
-  | 'signature';
+  | 'signature'
+  | 'statistic';
 
 /** Who provides a `signature` field's picture (mirrors the API's SignatureSigner). A CUSTOMER
  *  draws it per report once approved; a SUPERVISOR's account signature is applied at approval. */
@@ -145,6 +147,8 @@ export interface DefineTemplateDto {
   /** Optional single rework trigger (slice A). Omitted → no rule. Mirrors the API's
    *  optional `reworkRule`. */
   reworkRule?: OpsReworkRule;
+  /** One rule per `statistic` header field (ADR-0015); omitted when there are none. */
+  statistics?: StatisticDefinition[];
 }
 
 /**
@@ -193,6 +197,8 @@ export interface StoredDefinition {
     regions?: Record<string, StoredExportEntry[]>;
   };
   rules?: unknown[];
+  /** The stored statistic rules (ADR-0015). */
+  statistics?: StatisticDefinition[];
   /** Stored disposition slice — the recap/authoring UI reads `source[0]` as the default
    *  disposition field. */
   disposition?: { source?: string[]; requiredForApproval?: boolean };

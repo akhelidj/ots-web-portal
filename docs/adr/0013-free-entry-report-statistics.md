@@ -1,6 +1,6 @@
 # ADR-0013 — Report statistics are free-entry, not computed
 
-**Status:** Accepted (standing decision)
+**Status:** Superseded in part by [ADR-0015](0015-template-defined-statistics.md) — statistics are now defined in the template and computed from the serials. Free-entry statistics already on reports are kept as read-only history; the validation/normalisation below still applies to them.
 
 ## Context
 

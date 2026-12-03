@@ -5,6 +5,7 @@ import {
   FieldInputType,
   FieldRole,
 } from './drill-pipe-v1.schema';
+import type { StatisticDefinition } from '@portal/features/inspections/statistics/statistic-rules';
 
 /**
  * A resolved value for a system-owned (roled) header field, derived once in the detail
@@ -76,6 +77,11 @@ export interface TemplateFormDefinition {
   fields: DefinitionField[];
   /** Template rules — only the `upsertChildReport` (rework trigger) rule is read here. */
   rules?: unknown[];
+  /**
+   * One rule per `statistic` header field (ADR-0015): how that field's value is COMPUTED
+   * from the report's serials. Absent -> the template defines no statistics.
+   */
+  statistics?: StatisticDefinition[];
   /**
    * Where a serial's disposition lives, mirrored from the backend definition and the
    * server approval gate. `source` is an ordered first-truthy coalesce of dotted paths
@@ -216,7 +222,10 @@ export function definitionToFormSchema(
     // A `signature` field marks where a signer's picture lands at export; it is provided by
     // the customer (post-approval) or applied from the supervisor's account, never typed into
     // a form. Excluded from every slice so it can't render as an input or gate submission.
-    .filter((f) => (f.type as string) !== 'signature');
+    .filter((f) => (f.type as string) !== 'signature')
+    // A `statistic` field is COMPUTED from the serials (ADR-0015) and shown as a card, never
+    // an input. Excluded from every slice so it can't render in a form or gate submission.
+    .filter((f) => (f.type as string) !== 'statistic');
 
   const bySection = new Map<string, FieldSchema[]>();
   for (const f of formFields) {

@@ -97,6 +97,15 @@ export function buildDefinition(
     );
   }
 
+  const misplacedStatistic = dto.fields.find(
+    (f) => f.type === 'statistic' && f.scope !== 'header',
+  );
+  if (misplacedStatistic) {
+    throw new BadRequestException(
+      `A statistic field (${misplacedStatistic.token}) must be a header field; it summarises the report's serials.`,
+    );
+  }
+
   const headerFields = dto.fields.filter((f) => f.scope === 'header');
   // Item fields for the FORM/EXPORT — excludes the `serialNumber`-roled field. That field
   // marks the serial's own token (emitted ONCE as the region's `rowSerial` from
@@ -158,6 +167,10 @@ export function buildDefinition(
           token: f.token,
           signature: fieldSignatureSlot(strip(f.token)),
         };
+      }
+      // A statistic is computed from the serials, never read from a stored value.
+      if (f.type === 'statistic') {
+        return { token: f.token, statistic: strip(f.token) };
       }
       // Only the HEADER roles map to a computed token. `ROLE_TO_COMPUTED` is keyed by
       // HeaderFieldRole, so an item role (serialNumber) mistakenly on a header field
@@ -265,5 +278,9 @@ export function buildDefinition(
       regions: exportRegions,
     },
     rules,
+    // Emitted only when authored, so definitions without statistics stay byte-identical.
+    ...(dto.statistics && dto.statistics.length > 0
+      ? { statistics: dto.statistics }
+      : {}),
   };
 }

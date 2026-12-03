@@ -86,6 +86,7 @@ import {
   resolveDisposition,
   SystemRoleValues,
 } from '@portal/features/templates/schemas/definition-to-form-schema';
+import { computeStatistics } from '@portal/features/inspections/statistics/computed-statistics';
 import { SectionSchema } from '@portal/features/templates/schemas/drill-pipe-v1.schema';
 import { eventLabel } from '@portal/features/metrics/report-timeline';
 import { InspectionReportHeaderComponent } from './sections/inspection-report-header/inspection-report-header.component';
@@ -550,18 +551,16 @@ export class InspectionReportDetailComponent
    */
   public systemRoleValues: SystemRoleValues = {};
 
-  // Statistics — free-entry, typed by the inspector (never computed). Read straight off
-  // the report; the cache write in `persistStatistics` is what makes edits show through.
-  public statistics = computed<ReportStatistic[]>(
-    () => this.report()?.statistics ?? [],
-  );
-
-  /** Same gate as the Specs edit: inspector-capable roles while the report is editable. */
-  public canEditStatistics = computed(
-    () =>
-      this.isInspectorCapable() &&
-      !!this.uiState?.actions?.['IR_EDIT_META']?.visible,
-  );
+  // Statistics (ADR-0015): COMPUTED from the report's serials by the template's statistic
+  // rules, so they follow every serial edit. Statistics typed under ADR-0013 (free entry)
+  // stay on reports that have them, as read-only history after the computed ones.
+  public statistics = computed<ReportStatistic[]>(() => [
+    ...computeStatistics(
+      this.report()?.definitionJson as TemplateFormDefinition | null,
+      this.serials(),
+    ),
+    ...(this.report()?.statistics ?? []),
+  ]);
 
   // Serials modal — opened by clicking a statistic that lists serials.
   public activeStatistic = signal<ReportStatistic | null>(null);
@@ -1978,23 +1977,6 @@ export class InspectionReportDetailComponent
     this.activeStatistic.set(null);
     this.modalEquipmentList = [];
   }
-
-  /**
-   * Persist the whole statistics list through the report-update path (same offline outbox
-   * as the header edit). An arrow property so it can be handed to the editor as a callback;
-   * resolves to an error message, or null on success.
-   */
-  public persistStatistics = async (
-    statistics: ReportStatistic[],
-  ): Promise<string | null> => {
-    try {
-      await this.irService.saveReportUpdates(this.reportId, { statistics });
-      await this.refreshData();
-      return null;
-    } catch (error) {
-      return (error as Error).message || 'Failed to save statistics.';
-    }
-  };
 
   public get isAllEligibleSelected(): boolean {
     const eligible = this.filteredSerials().filter(

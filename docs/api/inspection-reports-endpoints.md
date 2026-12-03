@@ -63,7 +63,7 @@ Optimistic concurrency: the body must carry the last-known `version`. Accepted f
 
 - `poNumber`
 - `headerData` — the template's header-scope values. Values for **roled** header fields (inspector, supervisor, inspection date) are system-derived and silently dropped.
-- `statistics` — free-entry report statistics, see below. Replaces the whole list; `null` or `[]` clears it; omitting it leaves it untouched.
+- `statistics` — **legacy** free-entry report statistics (ADR-0013), see below. No client sends it any more (statistics are template-defined and computed, [ADR-0015](../adr/0015-template-defined-statistics.md)); still accepted so a change queued offline before the upgrade syncs. Replaces the whole list; `null` or `[]` clears it; omitting it leaves it untouched.
 - `status` — in practice status changes go through the workflow endpoint; see [transitions](inspection-report-transitions.md).
 
 Errors: `409` on version mismatch, `400` when the report is `APPROVED` or `CLOSED` ("Cannot mutate an Approved or Closed report. Admin revision required."), `404`.
