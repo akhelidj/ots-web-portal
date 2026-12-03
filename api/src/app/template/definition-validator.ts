@@ -8,6 +8,7 @@ import {
 } from '../export/export-engine';
 import { engineGate, GateDefinition } from '../workflow/approval-gate';
 import { AUTHORABLE_SIGNERS } from '../signatures/signature-slots';
+import { validateStatistics } from './definition-statistics.validator';
 import { selectUpsertRule } from '../child-reports/rework-rules.interpreter';
 import { Snapshot } from '../common/inspection-data.types';
 import { InspectionReportStatus } from '@prisma/client';
@@ -55,6 +56,8 @@ const RENDERABLE_TYPES = new Set([
   'object-list',
   // Not a form input — the forms skip it; it marks a signature picture's cell (see 4e).
   'signature',
+  // Not a form input either — computed from the serials by a rule (ADR-0015).
+  'statistic',
 ]);
 
 /**
@@ -146,7 +149,7 @@ export function validateDefinition(
       return {
         ok: false,
         check: 'types-renderable',
-        reason: `Field "${f.key}" has unsupported type "${f.type}". Allowed: text, number, boolean, select, date, object-list, signature.`,
+        reason: `Field "${f.key}" has unsupported type "${f.type}". Allowed: text, number, boolean, select, date, object-list, signature, statistic.`,
       };
     }
     // 3 — required is a boolean.
@@ -265,6 +268,11 @@ export function validateDefinition(
       };
     }
   }
+
+  // 4f — statistics: each `statistic` field has exactly one well-formed rule over fields the
+  // template really has (ADR-0015). Absent on a template with no statistic fields.
+  const statistics = validateStatistics(candidate);
+  if (!statistics.ok) return statistics;
 
   // 5 — every computed export entry names one of the engine's implemented computed keys.
   const allowedComputed = new Set(COMPUTED_NAMES);

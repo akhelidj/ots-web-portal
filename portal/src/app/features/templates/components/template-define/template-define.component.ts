@@ -1,7 +1,6 @@
 import {
   afterNextRender,
   Component,
-  computed,
   ElementRef,
   inject,
   Injector,
@@ -25,6 +24,25 @@ import {
 } from '@portal/features/templates/services/admin-templates.service';
 import {} from '@portal/features/templates/schemas/definition-to-form-schema';
 import { ToastService } from '@portal/shared/toast/toast.service';
+import {
+  AGGREGATE_OPTIONS,
+  canCompareToField,
+  compareFieldChoices,
+  ConditionDraft,
+  describeDraft,
+  draftComplete,
+  draftFromRule,
+  emptyDraft,
+  isUnary,
+  newCondition,
+  NUMERIC_AGGREGATE_VALUES,
+  OP_LABELS,
+  opsFor,
+  ruleFromDraft,
+  StatFieldInfo,
+  StatisticDraft,
+} from './statistic-drafts';
+import type { ConditionOp } from '@portal/features/inspections/statistics/statistic-rules';
 
 /**
  * Phase D — the Define-Template wizard, reshaped to a fixed FOUR-step flow that mirrors
@@ -70,6 +88,8 @@ const HEADER_FIELD_TYPES: OpsFieldType[] = [
   ...FIELD_TYPES,
   'object-list',
   'signature',
+  // Computed from the serials by a rule defined in the Statistics step (ADR-0015).
+  'statistic',
 ];
 
 /** The child report types a rework rule may upsert (mirrors the API's ChildReportType). */
@@ -125,20 +145,24 @@ export interface DescribeRow {
   signer: SignatureSigner | '';
 }
 
-export type WizardStepKey = 'detect' | 'header' | 'serial' | 'review';
+export type WizardStepKey =
+  'detect' | 'header' | 'serial' | 'statistics' | 'review';
 
 export interface WizardStep {
   key: WizardStepKey;
   label: string;
 }
 
-/** The fixed four-step sequence — no dynamic/optional steps any more. */
-const STEPS: WizardStep[] = [
+/** The base four-step sequence. A fifth, Statistics, is spliced in before Review only when
+ *  a metadata field has type `statistic` (see `steps`), so templates without them are
+ *  unchanged. */
+const BASE_STEPS: WizardStep[] = [
   { key: 'detect', label: 'Detect Tokens' },
   { key: 'header', label: 'Metadata' },
   { key: 'serial', label: 'Serial' },
   { key: 'review', label: 'Review & Save' },
 ];
+const STATISTICS_STEP: WizardStep = { key: 'statistics', label: 'Statistics' };
 
 @Component({
   selector: 'app-template-define',
@@ -158,7 +182,8 @@ export class TemplateDefineComponent implements OnInit {
   public readonly headerFieldTypes = HEADER_FIELD_TYPES;
   public readonly childReportTypes = CHILD_REPORT_TYPES;
   public readonly headerRoleOptions = HEADER_ROLE_OPTIONS;
-  public readonly steps = STEPS;
+  public readonly aggregateOptions = AGGREGATE_OPTIONS;
+  public readonly opLabels = OP_LABELS;
 
   public templateId = '';
 
@@ -209,17 +234,30 @@ export class TemplateDefineComponent implements OnInit {
 
   public readonly currentStep = signal(0);
 
-  public readonly activeStep = computed<WizardStep>(() => {
-    const i = Math.min(Math.max(this.currentStep(), 0), STEPS.length - 1);
-    // The clamped index is always in range; the fallback is only for the type checker
-    // (noUncheckedIndexedAccess). STEPS always starts with `detect`.
-    return STEPS[i] ?? { key: 'detect', label: 'Detect Tokens' };
-  });
+  /** The wizard's steps: the base four, plus Statistics before Review when a metadata field
+   *  is a `statistic`. A METHOD (like the other row-derived checks): rows are edited in place
+   *  through ngModel, so a cached signal derivation would never see a type change. */
+  public steps(): WizardStep[] {
+    return this.rows().some((r) => r.header && r.type === 'statistic')
+      ? [...BASE_STEPS.slice(0, -1), STATISTICS_STEP, ...BASE_STEPS.slice(-1)]
+      : BASE_STEPS;
+  }
 
-  public readonly isFirstStep = computed(() => this.currentStep() === 0);
-  public readonly isLastStep = computed(
-    () => this.currentStep() >= STEPS.length - 1,
-  );
+  public activeStep(): WizardStep {
+    const steps = this.steps();
+    const i = Math.min(Math.max(this.currentStep(), 0), steps.length - 1);
+    // The clamped index is always in range; the fallback is only for the type checker
+    // (noUncheckedIndexedAccess). The steps always start with `detect`.
+    return steps[i] ?? { key: 'detect', label: 'Detect Tokens' };
+  }
+
+  public isFirstStep(): boolean {
+    return this.currentStep() === 0;
+  }
+
+  public isLastStep(): boolean {
+    return this.currentStep() >= this.steps().length - 1;
+  }
 
   async ngOnInit(): Promise<void> {
     this.templateId = this.route.snapshot.paramMap.get('id') ?? '';
@@ -318,6 +356,7 @@ export class TemplateDefineComponent implements OnInit {
     this.displayName = def.displayName ?? '';
     this.singleSerial = def.regions?.[0]?.singleSerial === true;
     this.hydrateRework(def);
+    this.hydrateStatistics(def);
   }
 
   /**
@@ -374,6 +413,15 @@ export class TemplateDefineComponent implements OnInit {
     const entry =
       byRegion?.find((e) => e.source === 'rowSerial') ?? byRegion?.[0];
     return entry?.token;
+  }
+
+  /** Load the stored statistic rules into editable drafts (read-only recap, a rejected
+   *  version's edit, or an upgrade pre-fill). */
+  private hydrateStatistics(def: StoredDefinition): void {
+    this.statDrafts.clear();
+    for (const rule of def.statistics ?? []) {
+      this.statDrafts.set(rule.field, draftFromRule(rule));
+    }
   }
 
   /** Reverse-map the stored rework rule (`rules[0]`, the interpreter's `when`/`then` shape)
@@ -515,6 +563,11 @@ export class TemplateDefineComponent implements OnInit {
   public onTypeChange(row: DescribeRow): void {
     row.signer = row.type === 'signature' ? 'CUSTOMER' : '';
     if (row.type === 'signature') row.required = true;
+    // A statistic is computed: never required, never a system role.
+    if (row.type === 'statistic') {
+      row.required = false;
+      row.role = '';
+    }
     this.clearSubmitFeedback();
   }
 
@@ -685,6 +738,130 @@ export class TemplateDefineComponent implements OnInit {
     return serial.filter((r) => r.role === 'serialNumber').length === 1;
   }
 
+  // ---------------------------------------------------------------------------
+  // Statistics step (ADR-0015) — one rule per `statistic` metadata field.
+  // ---------------------------------------------------------------------------
+
+  /** Rule drafts keyed by the statistic field's key (its token without braces). */
+  private readonly statDrafts = new Map<string, StatisticDraft>();
+
+  /** The metadata fields of type `statistic` — one rule is defined for each. */
+  public statisticRows(): DescribeRow[] {
+    return this.headerRows().filter((r) => r.type === 'statistic');
+  }
+
+  /** The rule draft for a statistic field (created empty on first use). */
+  public draftFor(row: DescribeRow): StatisticDraft {
+    const key = this.stripToken(row.token);
+    let draft = this.statDrafts.get(key);
+    if (!draft) {
+      draft = emptyDraft();
+      this.statDrafts.set(key, draft);
+    }
+    return draft;
+  }
+
+  /** The serial fields a rule may read: every included serial field except the serial
+   *  number itself and the types that carry no comparable value. */
+  public statFields(): StatFieldInfo[] {
+    return this.serialRows()
+      .filter(
+        (r) =>
+          r.role !== 'serialNumber' &&
+          r.type !== 'signature' &&
+          r.type !== 'object-list' &&
+          r.type !== 'statistic',
+      )
+      .map((r) => ({
+        key: this.stripToken(r.token),
+        label: r.label.trim() || r.token,
+        type: r.type,
+        options: r.optionsText
+          .split(',')
+          .map((s) => s.trim())
+          .filter((s) => s.length > 0),
+      }));
+  }
+
+  public numberFields(): StatFieldInfo[] {
+    return this.statFields().filter((f) => f.type === 'number');
+  }
+
+  public needsNumberField(draft: StatisticDraft): boolean {
+    return NUMERIC_AGGREGATE_VALUES.includes(draft.aggregate);
+  }
+
+  public addCondition(draft: StatisticDraft): void {
+    draft.conditions.push(newCondition(this.statFields()[0]));
+    this.clearSubmitFeedback();
+  }
+
+  public removeCondition(draft: StatisticDraft, index: number): void {
+    draft.conditions.splice(index, 1);
+    this.clearSubmitFeedback();
+  }
+
+  public fieldInfo(key: string): StatFieldInfo | undefined {
+    return this.statFields().find((f) => f.key === key);
+  }
+
+  public opsForCondition(cond: ConditionDraft): ConditionOp[] {
+    return opsFor(this.fieldInfo(cond.field)?.type ?? 'text');
+  }
+
+  /** Picking another field resets the rest of the condition — the old operator/value may not
+   *  fit the new field's type. */
+  public onConditionFieldChange(cond: ConditionDraft): void {
+    const fresh = newCondition(this.fieldInfo(cond.field));
+    Object.assign(cond, fresh, { field: cond.field });
+    this.clearSubmitFeedback();
+  }
+
+  public onConditionOpChange(cond: ConditionDraft): void {
+    if (!canCompareToField(cond.op)) cond.rhs = 'value';
+    if (isUnary(cond.op) || cond.op === 'in') {
+      cond.value = '';
+      cond.valueField = '';
+    }
+    if (cond.op !== 'in') cond.values = [];
+    this.clearSubmitFeedback();
+  }
+
+  public isUnaryOp(op: string): boolean {
+    return isUnary(op);
+  }
+
+  public canCompareField(cond: ConditionDraft): boolean {
+    return (
+      canCompareToField(cond.op) &&
+      compareFieldChoices(cond, this.statFields()).length > 0
+    );
+  }
+
+  public compareChoices(cond: ConditionDraft): StatFieldInfo[] {
+    return compareFieldChoices(cond, this.statFields());
+  }
+
+  public toggleConditionValue(cond: ConditionDraft, option: string): void {
+    cond.values = cond.values.includes(option)
+      ? cond.values.filter((v) => v !== option)
+      : [...cond.values, option];
+    this.clearSubmitFeedback();
+  }
+
+  /** Statistics step: every statistic has a complete rule over fields that still exist. */
+  public statisticsStepValid(): boolean {
+    const fields = this.statFields();
+    return this.statisticRows().every((r) =>
+      draftComplete(this.draftFor(r), fields),
+    );
+  }
+
+  /** Plain-English summary of one statistic's rule, for the Review recap. */
+  public statisticSummary(row: DescribeRow): string {
+    return describeDraft(this.draftFor(row), this.statFields());
+  }
+
   public stepValid(key: WizardStepKey): boolean {
     switch (key) {
       case 'detect':
@@ -693,6 +870,8 @@ export class TemplateDefineComponent implements OnInit {
         return this.headerStepValid();
       case 'serial':
         return this.serialStepValid();
+      case 'statistics':
+        return this.statisticsStepValid();
       case 'review':
         return this.canSave();
     }
@@ -704,7 +883,7 @@ export class TemplateDefineComponent implements OnInit {
 
   public next(): void {
     if (!this.canGoNext()) return;
-    if (this.currentStep() < STEPS.length - 1) {
+    if (this.currentStep() < this.steps().length - 1) {
       this.currentStep.update((s) => s + 1);
       this.onStepEntered();
     }
@@ -768,6 +947,7 @@ export class TemplateDefineComponent implements OnInit {
     return (
       this.headerStepValid() &&
       this.serialStepValid() &&
+      this.statisticsStepValid() &&
       this.missingHeaderRoles().length === 0
     );
   }
@@ -821,6 +1001,12 @@ export class TemplateDefineComponent implements OnInit {
     }
     if (this.displayName.trim()) {
       dto.displayName = this.displayName.trim();
+    }
+    const statRows = this.statisticRows();
+    if (statRows.length > 0) {
+      dto.statistics = statRows.map((r) =>
+        ruleFromDraft(this.stripToken(r.token), this.draftFor(r)),
+      );
     }
     if (this.reworkEnabled) {
       dto.reworkRule = {

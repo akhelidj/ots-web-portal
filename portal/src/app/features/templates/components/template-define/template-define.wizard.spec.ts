@@ -96,7 +96,7 @@ describe('TemplateDefineComponent — wizard step gating + derived scope', () =>
 
   it('always has four steps; Detect is read-only and Next advances to Header', async () => {
     const f = await render();
-    expect(f.componentInstance.steps.map((s) => s.key)).toEqual([
+    expect(f.componentInstance.steps().map((s) => s.key)).toEqual([
       'detect',
       'header',
       'serial',

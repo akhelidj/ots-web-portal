@@ -46,8 +46,8 @@ import { AppRole } from '@portal/core/constants/app.constants';
             correction instead of silently overwritten.
           </li>
           <li>
-            <strong>Statistics:</strong> Edits to report statistics are queued
-            like any other report change and sync on reconnect.
+            <strong>Statistics:</strong> Statistics are computed from the
+            serials on your device, so they stay correct offline.
           </li>
           <li>
             <strong>Online only:</strong> Registering or replacing a signature

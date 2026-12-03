@@ -2,6 +2,11 @@ import * as ExcelJS from 'exceljs';
 import { Snapshot } from '../common/inspection-data.types';
 import { expandRegionAndSubstitute } from './mappings/xlsx-token-engine';
 import {
+  evaluateStatistic,
+  formatStatisticValue,
+  StatisticDefinition,
+} from '../statistics/statistic-rules';
+import {
   deriveReportDate,
   deriveActors,
   deriveSignatureDates,
@@ -45,6 +50,11 @@ export interface ExportEntry {
    * image, or clears it when the field is unsigned.
    */
   signature?: string;
+  /**
+   * Key of a `statistic` field: the cell receives that statistic's value computed over the
+   * snapshot's serials (`definition.statistics`, ADR-0015).
+   */
+  statistic?: string;
 }
 
 export interface TransformSpec {
@@ -62,6 +72,8 @@ export interface ExportDefinition {
     global: ExportEntry[];
     regions: Record<string, ExportEntry[]>;
   };
+  /** Statistic rules, read by `statistic` export entries (ADR-0015). */
+  statistics?: StatisticDefinition[];
 }
 
 /**
@@ -94,6 +106,22 @@ const COMPUTED: Record<string, (snapshot: Snapshot) => unknown> = {
  * could drift. This is the single source of truth for "which `computed` names exist".
  */
 export const COMPUTED_NAMES: readonly string[] = Object.keys(COMPUTED);
+
+/**
+ * A statistic's cell text, computed over the snapshot's serials — so a revision export
+ * freezes it with the rest of the snapshot. `'0'` is a real value (truthy as a string, so
+ * the export's `raw || whenEmpty` keeps it); a rule that is missing yields `''`.
+ */
+function statisticText(
+  def: ExportDefinition,
+  field: string,
+  snapshot: Snapshot,
+): string {
+  const rule = def.statistics?.find((s) => s.field === field);
+  if (!rule) return '';
+  const result = evaluateStatistic(rule, snapshot.serialNumbers);
+  return formatStatisticValue(rule, result.value);
+}
 
 /** Dotted-path read, null-safe on missing intermediates. */
 function walkPath(obj: unknown, path: string): unknown {
@@ -177,6 +205,8 @@ function resolveValue(
     raw = entry.const;
   } else if (entry.signature) {
     raw = signatureMarker(entry.signature);
+  } else if (entry.statistic) {
+    raw = statisticText(def, entry.statistic, snapshot);
   } else if (entry.computed) {
     raw = COMPUTED[entry.computed]?.(snapshot);
   } else if (entry.source === 'rowSerial') {
