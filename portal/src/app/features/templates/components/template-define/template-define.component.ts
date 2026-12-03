@@ -76,7 +76,7 @@ const HEADER_FIELD_TYPES: OpsFieldType[] = [
 const CHILD_REPORT_TYPES: ChildReportTypeChoice[] = ['REWORK', 'SCRAP', 'HOLD'];
 
 /** The system roles a HEADER field may carry, shown in the Header step's Role select. All
- *  eight are MANDATORY: a definition cannot be saved until every one is mapped to a token (the
+ *  ten are MANDATORY: a definition cannot be saved until every one is mapped to a token (the
  *  server enforces the same via check 4c `roles-mandatory`). `inspectorSignature` /
  *  `supervisorSignature` mark where the inspector's / approving supervisor's account signature
  *  is placed at export — ops picks the token name. */
@@ -89,6 +89,8 @@ export const HEADER_ROLE_OPTIONS: { value: FieldRole; label: string }[] = [
   { value: 'inspectionDate', label: 'Inspection date' },
   { value: 'inspectorSignature', label: 'Inspector signature' },
   { value: 'supervisorSignature', label: 'Supervisor signature' },
+  { value: 'inspectorSignatureDate', label: 'Inspector signature date' },
+  { value: 'supervisorSignatureDate', label: 'Supervisor signature date' },
 ];
 
 /** One trigger-field choice for the rework rule (see the region-mode dropdown). */

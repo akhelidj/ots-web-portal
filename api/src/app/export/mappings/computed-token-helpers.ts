@@ -65,3 +65,32 @@ export function deriveActors(snapshot: Snapshot): {
   }
   return { inspectedBy: inspectedByName, approvedBy: approvedByName };
 }
+
+/**
+ * `{{inspectorSignatureDate}}` / `{{supervisorSignatureDate}}` � the system-calculated dates
+ * that sit beside the two signatures. Never user-entered: the inspector's date is the latest
+ * transition INTO `PENDING_APPROVAL` (the moment their signature is frozen), the supervisor's
+ * the latest transition into `APPROVED`/`CLOSED` (the moment the approver's signature is
+ * frozen). `'N/A'` while that step has not happened. Formatted like `deriveReportDate`.
+ */
+export function deriveSignatureDates(snapshot: Snapshot): {
+  inspector: string;
+  supervisor: string;
+} {
+  const logs = Array.isArray(snapshot.transitionLogs)
+    ? snapshot.transitionLogs
+    : [];
+  const latest = (statuses: string[]): string => {
+    let best = -Infinity;
+    for (const l of logs) {
+      if (!statuses.includes(String(l.toStatus)) || !l.timestamp) continue;
+      const t = new Date(l.timestamp).getTime();
+      if (!Number.isNaN(t) && t > best) best = t;
+    }
+    return Number.isFinite(best) ? new Date(best).toLocaleDateString() : 'N/A';
+  };
+  return {
+    inspector: latest(['PENDING_APPROVAL']),
+    supervisor: latest(['APPROVED', 'CLOSED']),
+  };
+}

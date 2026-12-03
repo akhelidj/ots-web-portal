@@ -91,6 +91,8 @@ export type FieldRole =
   | 'poNumber'
   | 'inspectorSignature'
   | 'supervisorSignature'
+  | 'inspectorSignatureDate'
+  | 'supervisorSignatureDate'
   | 'serialNumber';
 
 /** One ops-described field for `PUT /templates/:id/definition`. Mirrors OpsTokenField. */

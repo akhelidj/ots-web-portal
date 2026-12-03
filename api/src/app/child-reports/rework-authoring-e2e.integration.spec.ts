@@ -99,6 +99,22 @@ const MANDATORY_ROLE_FIELDS: DefineTemplateDto['fields'] = [
     role: 'supervisorSignature',
   },
   {
+    token: '{{inspSigDate}}',
+    label: 'Inspector Signature Date',
+    type: 'text',
+    required: false,
+    scope: 'header',
+    role: 'inspectorSignatureDate',
+  },
+  {
+    token: '{{supSigDate}}',
+    label: 'Supervisor Signature Date',
+    type: 'text',
+    required: false,
+    scope: 'header',
+    role: 'supervisorSignatureDate',
+  },
+  {
     token: '{{sn}}',
     label: 'Serial Number',
     type: 'text',
@@ -118,6 +134,8 @@ const MANDATORY_ROLE_TOKENS = [
   '{{inspDate}}',
   '{{inspSig}}',
   '{{supSig}}',
+  '{{inspSigDate}}',
+  '{{supSigDate}}',
   '{{sn}}',
 ];
 

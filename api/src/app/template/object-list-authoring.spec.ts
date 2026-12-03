@@ -22,7 +22,7 @@ import { InspectionData, Snapshot } from '../common/inspection-data.types';
 
 const META = { templateKey: 'TOOLS_FLAT', templateVersion: 1 };
 
-/** The nine mandatory system roles (a definition cannot be saved without them). */
+/** The eleven mandatory system roles (a definition cannot be saved without them). */
 const ROLE_FIELDS: DefineTemplateDto['fields'] = [
   ['customer', 'customer'],
   ['reportNumber', 'reportNumber'],
@@ -32,6 +32,8 @@ const ROLE_FIELDS: DefineTemplateDto['fields'] = [
   ['inspDate', 'inspectionDate'],
   ['inspSig', 'inspectorSignature'],
   ['supSig', 'supervisorSignature'],
+  ['inspSigDate', 'inspectorSignatureDate'],
+  ['supSigDate', 'supervisorSignatureDate'],
 ].map(([key, role]) => ({
   token: `{{${key}}}`,
   label: role,

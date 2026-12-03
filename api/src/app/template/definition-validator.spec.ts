@@ -33,6 +33,8 @@ const TOKENS: ReadonlySet<string> = new Set([
   '{{inspDate}}',
   '{{inspSig}}',
   '{{supSig}}',
+  '{{inspSigDate}}',
+  '{{supSigDate}}',
   '{{grade}}',
   '{{emi}}',
 ]);
@@ -116,6 +118,22 @@ function validDto(): DefineTemplateDto {
         required: false,
         scope: 'header',
         role: 'supervisorSignature',
+      },
+      {
+        token: '{{inspSigDate}}',
+        label: 'Inspector Signature Date',
+        type: 'text',
+        required: false,
+        scope: 'header',
+        role: 'inspectorSignatureDate',
+      },
+      {
+        token: '{{supSigDate}}',
+        label: 'Supervisor Signature Date',
+        type: 'text',
+        required: false,
+        scope: 'header',
+        role: 'supervisorSignatureDate',
       },
       {
         token: '{{sn}}',
@@ -489,7 +507,7 @@ describe('validateDefinition — field roles [unit]', () => {
   });
 
   describe('validator', () => {
-    it('accepts a definition mapping all eight system roles', () => {
+    it('accepts a definition mapping all ten header system roles', () => {
       expect(
         validateDefinition(buildDefinition(META, validDto()), TOKENS),
       ).toEqual({ ok: true });
