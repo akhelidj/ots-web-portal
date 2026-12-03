@@ -447,15 +447,15 @@ describe('TemplateDefineComponent — assembly + submit', () => {
     });
     c.onRoleChange(row);
     expect(row.type).toBe('text'); // what is sent: the server forbids signature + role
-    expect(c.roledTypeLabel(row)).toBe('signature');
+    expect(c.roledTypeLabel(row)).toBe('Signature');
 
     row.role = 'inspectorSignature';
     c.onRoleChange(row);
-    expect(c.roledTypeLabel(row)).toBe('signature');
+    expect(c.roledTypeLabel(row)).toBe('Signature');
 
     row.role = 'inspectionDate';
     c.onRoleChange(row);
-    expect(c.roledTypeLabel(row)).toBe('date');
+    expect(c.roledTypeLabel(row)).toBe('Date');
   });
 
   it('a role forces its type (inspectionDate → date) and clears required', async () => {

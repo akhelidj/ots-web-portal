@@ -42,14 +42,16 @@ import { AppRole } from '@portal/core/constants/app.constants';
             inspector signature), <em>Serial</em> (fields recorded for every
             serial; exactly one is the Serial Number) and
             <em>Review &amp; Save</em>. Metadata fields can also be
-            <em>signature</em> fields, signed by the Customer or by the
-            Supervisor, optionally required for export. The review step can add
-            a display name and a rework trigger rule (field, value, child report
-            type, number suffix). It also has a <em>single serial</em> option
-            for templates whose sheet holds one serial: a report with several
-            serials then exports one file per serial (see Exports). A saved
-            definition is read-only. A version with no definition can never back
-            a report.
+            <em>Customer signature</em> fields, optionally required for export.
+            Field types are named in plain words (Text, Number, Yes / No, Choice
+            from a list, Date, List of tools, Customer signature, Statistic).
+            The review step can add a display name and a follow-up report rule
+            (the serial field to watch, the answer that triggers it, the kind of
+            report to create and an optional number suffix). It also has a
+            <em>single serial</em> option for templates whose sheet holds one
+            serial: a report with several serials then exports one file per
+            serial (see Exports). A saved definition is read-only. A version
+            with no definition can never back a report.
           </p>
         </div>
         @if (role === 'SUPERVISOR') {

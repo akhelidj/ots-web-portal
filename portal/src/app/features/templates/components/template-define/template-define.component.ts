@@ -25,6 +25,11 @@ import {
 import {} from '@portal/features/templates/schemas/definition-to-form-schema';
 import { ToastService } from '@portal/shared/toast/toast.service';
 import {
+  childReportTypeLabel,
+  fieldTypeLabel,
+  FIELD_TYPE_HINTS,
+} from './field-type-labels';
+import {
   AGGREGATE_OPTIONS,
   canCompareToField,
   compareFieldChoices,
@@ -184,6 +189,26 @@ export class TemplateDefineComponent implements OnInit {
   public readonly headerRoleOptions = HEADER_ROLE_OPTIONS;
   public readonly aggregateOptions = AGGREGATE_OPTIONS;
   public readonly opLabels = OP_LABELS;
+  public readonly typeLabel = fieldTypeLabel;
+  public readonly childTypeLabel = childReportTypeLabel;
+
+  /** "Text — Any words or letters", for the type dropdowns. */
+  public typeOptionLabel(type: string): string {
+    const hint = FIELD_TYPE_HINTS[type];
+    return hint ? `${fieldTypeLabel(type)} — ${hint}` : fieldTypeLabel(type);
+  }
+
+  /** What a field is, in plain words, for the Review chips: its system role's name, else
+   *  its friendly type. */
+  public kindLabel(row: DescribeRow): string {
+    if (row.role === 'serialNumber') return 'Serial number';
+    if (row.role) {
+      return (
+        HEADER_ROLE_OPTIONS.find((o) => o.value === row.role)?.label ?? row.role
+      );
+    }
+    return fieldTypeLabel(row.type);
+  }
 
   public templateId = '';
 
@@ -617,8 +642,8 @@ export class TemplateDefineComponent implements OnInit {
   public roledTypeLabel(row: DescribeRow): string {
     return row.role === 'inspectorSignature' ||
       row.role === 'supervisorSignature'
-      ? 'signature'
-      : row.type;
+      ? 'Signature'
+      : fieldTypeLabel(row.type);
   }
 
   /**

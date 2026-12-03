@@ -326,7 +326,9 @@
                         [attr.data-testid]="'header-type-' + row.token"
                       >
                         @for (t of headerFieldTypes; track t) {
-                          <option [value]="t">{{ t }}</option>
+                          <option [value]="t" [title]="typeOptionLabel(t)">
+                            {{ typeLabel(t) }}
+                          </option>
                         }
                       </select>
                     </label>
@@ -348,7 +350,7 @@
                           'header-required-forced-' + row.token
                         "
                       >
-                        Required — the customer must sign before export
+                        Must be filled in — the customer must sign before export
                       </p>
                     } @else {
                       <label class="flex items-center gap-2 sm:pt-6">
@@ -360,8 +362,8 @@
                         />
                         <span class="text-xs font-semibold text-gray-600">{{
                           isSignature(row)
-                            ? 'Required (export blocked until signed)'
-                            : 'Required'
+                            ? 'Must be filled in (export blocked until signed)'
+                            : 'Must be filled in'
                         }}</span>
                       </label>
                     }
@@ -371,7 +373,7 @@
                         class="flex flex-col gap-1 sm:col-span-2 lg:col-span-3"
                       >
                         <span class="text-xs font-semibold text-gray-600"
-                          >Options</span
+                          >Choices (comma-separated)</span
                         >
                         <input
                           type="text"
@@ -441,7 +443,9 @@
                     data-testid="bulk-type"
                   >
                     @for (t of fieldTypes; track t) {
-                      <option [value]="t">{{ t }}</option>
+                      <option [value]="t" [title]="typeOptionLabel(t)">
+                        {{ typeLabel(t) }}
+                      </option>
                     }
                   </select>
                 </label>
@@ -581,7 +585,7 @@
                       <span
                         class="flex h-[38px] items-center text-sm text-neutral-500"
                         [attr.data-testid]="'serial-type-forced-' + row.token"
-                        >{{ row.type }} · system</span
+                        >{{ typeLabel(row.type) }} · system</span
                       >
                     </div>
                   } @else {
@@ -597,7 +601,9 @@
                         [attr.data-testid]="'serial-type-' + row.token"
                       >
                         @for (t of fieldTypes; track t) {
-                          <option [value]="t">{{ t }}</option>
+                          <option [value]="t" [title]="typeOptionLabel(t)">
+                            {{ typeLabel(t) }}
+                          </option>
                         }
                       </select>
                     </label>
@@ -611,7 +617,7 @@
                         [attr.aria-label]="'Required ' + row.token"
                       />
                       <span class="text-xs font-semibold text-gray-600"
-                        >Required</span
+                        >Must be filled in</span
                       >
                     </label>
 
@@ -635,7 +641,7 @@
                         class="flex flex-col gap-1 sm:col-span-2 lg:col-span-3"
                       >
                         <span class="text-xs font-semibold text-gray-600"
-                          >Options</span
+                          >Choices (comma-separated)</span
                         >
                         <input
                           type="text"
@@ -985,12 +991,13 @@
               class="h-4 w-4"
             />
             <span class="text-sm font-semibold text-gray-700"
-              >Add a rework trigger rule?</span
+              >Raise a follow-up report automatically?</span
             >
           </label>
           <p class="text-sm text-neutral-500">
-            Automatically raise a follow-up report whenever a serial's chosen
-            field matches a set value. Leave this off if you don't need it.
+            When an inspector records a particular answer on a serial, the
+            system creates a follow-up report (for example a rework report) for
+            that serial. Leave this off if you don't need it.
           </p>
 
           @if (reworkEnabled) {
@@ -999,7 +1006,7 @@
                 <label
                   for="rework-field"
                   class="block text-sm font-semibold text-gray-700 mb-1"
-                  >Trigger Field <span class="text-error">*</span></label
+                  >Look at this field <span class="text-error">*</span></label
                 >
                 <select
                   id="rework-field"
@@ -1014,7 +1021,7 @@
                       : null
                   "
                 >
-                  <option [value]="''">Select the trigger field…</option>
+                  <option [value]="''">Select a serial field…</option>
                   @for (opt of triggerFieldOptions(); track opt.key) {
                     <option [value]="opt.key">{{ opt.label }}</option>
                   }
@@ -1025,7 +1032,7 @@
                     role="alert"
                     class="mt-1 text-xs text-error"
                   >
-                    Pick the field whose value triggers the rule.
+                    Pick the serial field to watch.
                   </p>
                 }
               </div>
@@ -1033,7 +1040,7 @@
                 <label
                   for="rework-equals"
                   class="block text-sm font-semibold text-gray-700 mb-1"
-                  >Equals Value <span class="text-error">*</span></label
+                  >When it says <span class="text-error">*</span></label
                 >
                 <input
                   id="rework-equals"
@@ -1056,7 +1063,7 @@
                     role="alert"
                     class="mt-1 text-xs text-error"
                   >
-                    Enter the value that triggers the rule.
+                    Enter the answer that creates the follow-up report.
                   </p>
                 }
               </div>
@@ -1064,7 +1071,8 @@
                 <label
                   for="rework-child-type"
                   class="block text-sm font-semibold text-gray-700 mb-1"
-                  >Child Report Type <span class="text-error">*</span></label
+                  >Create this kind of report
+                  <span class="text-error">*</span></label
                 >
                 <select
                   id="rework-child-type"
@@ -1073,7 +1081,7 @@
                   data-testid="rework-child-type"
                 >
                   @for (t of childReportTypes; track t) {
-                    <option [value]="t">{{ t }}</option>
+                    <option [value]="t">{{ childTypeLabel(t) }}</option>
                   }
                 </select>
               </div>
@@ -1081,7 +1089,7 @@
                 <label
                   for="rework-suffix"
                   class="block text-sm font-semibold text-gray-700 mb-1"
-                  >Report Number Suffix</label
+                  >Add this to the new report's number</label
                 >
                 <input
                   id="rework-suffix"
@@ -1089,7 +1097,7 @@
                   [(ngModel)]="reworkSuffix"
                   class="field-control"
                   [placeholder]="
-                    'defaults to _' + reworkChildType.toLowerCase()
+                    'leave empty for _' + reworkChildType.toLowerCase()
                   "
                   data-testid="rework-suffix"
                 />
@@ -1189,7 +1197,7 @@
                     r.label.trim() || r.token
                   }}</span>
                   <span class="text-gray-400"
-                    >· {{ r.role || r.type
+                    >· {{ kindLabel(r)
                     }}{{
                       r.signer ? ' (' + r.signer.toLowerCase() + ')' : ''
                     }}</span
@@ -1216,7 +1224,7 @@
                   <span class="font-medium">{{
                     r.label.trim() || r.token
                   }}</span>
-                  <span class="text-gray-400">· {{ r.role || r.type }}</span>
+                  <span class="text-gray-400">· {{ kindLabel(r) }}</span>
                 </li>
               }
             </ul>
@@ -1245,12 +1253,12 @@
         </div>
       }
       <div class="sm:col-span-2">
-        <dt class="font-semibold text-gray-500">Rework Rule</dt>
+        <dt class="font-semibold text-gray-500">Follow-up report rule</dt>
         <dd class="text-neutral-900">
           @if (reworkEnabled) {
-            {{ reworkField || '(field?)' }} equals “{{
+            When {{ reworkField || '(field?)' }} is “{{
               reworkEquals.trim() || '(value?)'
-            }}” → {{ reworkChildType
+            }}”, create a {{ childTypeLabel(reworkChildType).toLowerCase()
             }}{{ reworkSuffix.trim() ? ' (' + reworkSuffix.trim() + ')' : '' }}
           } @else {
             <span class="text-gray-400">None</span>
