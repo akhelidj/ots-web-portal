@@ -1744,6 +1744,55 @@ export class InspectionReportDetailComponent
     });
   };
 
+  /**
+   * Spreadsheet-style entry (ADR-0016): the serials table types straight into the cells
+   * whenever the drawer form would be editable — the same field-mode gate, never for a
+   * customer. Per-serial lock (submitted / approved) is applied by the table itself.
+   */
+  public canEditInGrid(): boolean {
+    if (this.isCustomer()) return false;
+    const modes = this.uiState?.fieldModes;
+    return (
+      modes?.['inspectionData'] === 'editable' ||
+      modes?.['disposition'] === 'editable'
+    );
+  }
+
+  /**
+   * The grid's writer: one serialised write per changed serial through the SAME path as
+   * the drawer (online PATCH, or the offline outbox), then the rework child sync and one
+   * refresh for the whole batch. Rejects with the first failure after refreshing, so the
+   * table shows what actually saved.
+   */
+  public saveGridRows = async (
+    rows: { id: string; data: Record<string, unknown> }[],
+  ): Promise<void> => {
+    const run = this.autosaveChain.then(async () => {
+      for (const row of rows) {
+        await this.irService.saveSerialNumberInspection(row.id, row.data);
+      }
+    });
+    this.autosaveChain = run.catch(() => undefined);
+    let failure: unknown;
+    try {
+      await run;
+      if (
+        this.hasReworkRuleConfigured() &&
+        !this.reportId.startsWith('local-ir-')
+      ) {
+        try {
+          await this.crService.generateReworkChildReport(this.reportId);
+        } catch {
+          // non-fatal — the serial writes succeeded; rework re-syncs on the next save
+        }
+      }
+    } catch (e) {
+      failure = e;
+    }
+    await this.refreshData();
+    if (failure) throw failure;
+  };
+
   public async saveInspectionForm(
     inspectionData: Record<string, unknown>,
   ): Promise<void> {

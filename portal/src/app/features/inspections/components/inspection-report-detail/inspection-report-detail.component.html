@@ -1115,6 +1115,8 @@
                 "
                 [historySerialIds]="historySerialIds()"
                 [isCompactMode]="isCompactMode()"
+                [gridEditable]="canEditInGrid()"
+                [saveRows]="saveGridRows"
                 (searchQueryChange)="snSearchQuery.set($event)"
                 (toggleAllEligible)="toggleAllEligible()"
                 (submitSelected)="submitSelectedForApproval()"
