@@ -74,43 +74,81 @@
       </button>
     </div>
   } @else {
-    <!-- PROGRESS RAIL — fixed four-step sequence, aria-current on the active step -->
+    <!-- PROGRESS RAIL — a connected stepper: finished steps carry a tick and can be clicked to
+         go back; later steps unlock once every step before them is valid (same gate as Next).
+         Below it, the current step says in one sentence what the author is deciding. -->
     <div class="page-section p-5 sm:p-6 shrink-0">
-      <p class="text-sm font-semibold text-neutral-700">
+      <p
+        class="text-xs font-semibold uppercase tracking-wider text-neutral-500"
+      >
         Step {{ currentStep() + 1 }} of {{ steps().length }} —
         {{ activeStep().label }}
       </p>
-      <ol
-        class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2"
-        aria-label="Progress"
-      >
+      <ol class="mt-4 flex items-start" aria-label="Progress">
         @for (step of steps(); track step.key; let i = $index) {
-          <li class="flex items-center gap-2">
-            <span
-              class="inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold"
+          <li
+            class="relative flex flex-1 flex-col items-center text-center"
+            [attr.data-testid]="'step-' + step.key"
+          >
+            @if (!$first) {
+              <span
+                class="absolute right-1/2 top-3.5 h-0.5 w-full -translate-y-1/2"
+                [ngClass]="i <= currentStep() ? 'bg-primary' : 'bg-gray-200'"
+                aria-hidden="true"
+              ></span>
+            }
+            <button
+              type="button"
+              class="relative z-10 inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ring-4 ring-white transition-colors"
               [ngClass]="
                 i === currentStep()
                   ? 'bg-primary text-white'
-                  : i < currentStep()
-                    ? 'bg-primary/15 text-primary'
+                  : isStepDone(i)
+                    ? 'bg-primary text-white hover:bg-primary/80'
                     : 'bg-gray-100 text-gray-400'
               "
+              [class.cursor-pointer]="canJumpTo(i)"
+              [class.cursor-default]="!canJumpTo(i)"
+              [disabled]="!canJumpTo(i)"
               [attr.aria-current]="i === currentStep() ? 'step' : null"
-              >{{ i + 1 }}</span
+              [attr.aria-label]="
+                'Step ' +
+                (i + 1) +
+                ': ' +
+                step.label +
+                (isStepDone(i) ? ' (done)' : '')
+              "
+              (click)="jumpTo(i)"
             >
+              @if (isStepDone(i)) {
+                <span aria-hidden="true">✓</span>
+              } @else {
+                {{ i + 1 }}
+              }
+            </button>
             <span
-              class="text-xs font-medium"
+              class="mt-1.5 text-xs font-medium"
               [ngClass]="
-                i === currentStep() ? 'text-neutral-900' : 'text-gray-400'
+                i === currentStep()
+                  ? 'text-neutral-900'
+                  : isStepDone(i)
+                    ? 'text-neutral-600'
+                    : 'text-gray-400'
               "
               >{{ step.label }}</span
             >
-            @if (!$last) {
-              <span class="text-gray-300" aria-hidden="true">→</span>
-            }
           </li>
         }
       </ol>
+      <div
+        class="mt-5 border-t border-neutral-100 pt-4"
+        data-testid="step-guide"
+      >
+        <p class="text-lg font-semibold text-neutral-900">
+          {{ guide().question }}
+        </p>
+        <p class="mt-0.5 text-sm text-neutral-500">{{ guide().hint }}</p>
+      </div>
     </div>
 
     <!-- STEP BODY — flows in normal document flow; the shell's <main> owns the scroll, so the
@@ -194,15 +232,34 @@
             </span>
           </div>
           <p class="text-sm text-neutral-500">
-            Tick the fields that describe the whole report — report number, PO
-            number, customer — and give each a clear name. Anything you leave
-            unticked is recorded for each serial in the next step. Every report
-            also needs its eight
-            <span class="font-semibold">system roles</span> assigned here
-            (Customer, Report number, PO number, Inspector, Supervisor,
-            Inspection date, Inspector signature, Supervisor signature); you
-            can't save until all eight are mapped.
+            Tick the fields that describe the whole report and give each a clear
+            name. Anything you leave unticked is recorded for each serial in the
+            next step. Every report also needs each of the
+            <span class="font-semibold">system roles</span> below assigned ({{
+              roleChecklist().length - missingHeaderRoles().length
+            }}
+            of {{ roleChecklist().length }} done) before you can save.
           </p>
+
+          <ul
+            class="flex flex-wrap gap-1.5"
+            aria-label="System roles"
+            data-testid="role-checklist"
+          >
+            @for (r of roleChecklist(); track r.label) {
+              <li
+                class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium"
+                [ngClass]="
+                  r.assigned
+                    ? 'bg-success-light text-success'
+                    : 'bg-gray-100 text-gray-500'
+                "
+              >
+                <span aria-hidden="true">{{ r.assigned ? '✓' : '○' }}</span>
+                {{ r.label }}
+              </li>
+            }
+          </ul>
 
           @if (!headerStepValid()) {
             <div
@@ -1125,7 +1182,14 @@
       <button (click)="backToList()" class="btn btn-secondary" type="button">
         Cancel
       </button>
-      <div class="flex gap-3">
+      <div class="flex items-center gap-3">
+        @if (!isLastStep() && blockedReason()) {
+          <span
+            class="hidden text-xs text-error sm:inline"
+            data-testid="blocked-reason"
+            >{{ blockedReason() }}</span
+          >
+        }
         @if (!isFirstStep()) {
           <button (click)="prev()" class="btn btn-secondary" type="button">
             Back
@@ -1139,7 +1203,7 @@
             class="btn btn-primary"
             type="button"
           >
-            Next
+            Next: {{ nextStepLabel() }} →
           </button>
         } @else {
           <button

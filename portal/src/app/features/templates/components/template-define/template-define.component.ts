@@ -169,6 +169,34 @@ const BASE_STEPS: WizardStep[] = [
 ];
 const STATISTICS_STEP: WizardStep = { key: 'statistics', label: 'Statistics' };
 
+/** Plain-language guide shown at the top of every step: the question the author is
+ *  answering and what to do about it. Copy only — no behaviour hangs off it. */
+export const STEP_GUIDE: Record<
+  WizardStepKey,
+  { question: string; hint: string }
+> = {
+  detect: {
+    question: 'Did we find the right fields?',
+    hint: 'Check the list against your workbook, then continue.',
+  },
+  header: {
+    question: 'Which fields describe the whole report?',
+    hint: 'Tick the report-level fields and name each one. Map every system role.',
+  },
+  serial: {
+    question: 'What is recorded for each serial?',
+    hint: 'Keep the fields inspectors fill in per serial, and pick the Serial Number.',
+  },
+  statistics: {
+    question: 'How should each statistic be calculated?',
+    hint: 'Describe a rule for every statistic field; it is computed from the serials.',
+  },
+  review: {
+    question: 'Ready to save?',
+    hint: 'Name the template, set the export and follow-up options, then check the summary.',
+  },
+};
+
 @Component({
   selector: 'app-template-define',
   standalone: true,
@@ -274,6 +302,73 @@ export class TemplateDefineComponent implements OnInit {
     // The clamped index is always in range; the fallback is only for the type checker
     // (noUncheckedIndexedAccess). The steps always start with `detect`.
     return steps[i] ?? { key: 'detect', label: 'Detect Tokens' };
+  }
+
+  public guide(): { question: string; hint: string } {
+    return STEP_GUIDE[this.activeStep().key];
+  }
+
+  /** The step after the current one, for the "Next: …" button. */
+  public nextStepLabel(): string {
+    return this.steps()[this.currentStep() + 1]?.label ?? '';
+  }
+
+  /** A step is "done" once the author has moved past it (and it is valid). */
+  public isStepDone(i: number): boolean {
+    const step = this.steps()[i];
+    return !!step && i < this.currentStep() && this.stepValid(step.key);
+  }
+
+  /** The rail lets the author jump back freely, and forward only as far as every step in
+   *  between is valid — the same gate Next applies, never a way around it. */
+  public canJumpTo(i: number): boolean {
+    const steps = this.steps();
+    if (i < 0 || i >= steps.length || i === this.currentStep()) return false;
+    if (i < this.currentStep()) return true;
+    return steps
+      .slice(this.currentStep(), i)
+      .every((st) => this.stepValid(st.key));
+  }
+
+  public jumpTo(i: number): void {
+    if (!this.canJumpTo(i)) return;
+    this.currentStep.set(i);
+    this.onStepEntered();
+  }
+
+  /** Why Next is disabled right now, in the author's words — shown beside the button. */
+  public blockedReason(): string {
+    switch (this.activeStep().key) {
+      case 'header':
+        return this.headerStepValid()
+          ? ''
+          : 'Give every ticked metadata field a label.';
+      case 'serial':
+        if (this.serialRows().length === 0) {
+          return 'Include at least one serial field.';
+        }
+        if (this.serialMarkerRow() === undefined) {
+          return 'Mark one field as the Serial Number.';
+        }
+        return this.serialStepValid()
+          ? ''
+          : 'Give every included serial field a label.';
+      case 'statistics':
+        return this.statisticsStepValid()
+          ? ''
+          : 'Finish the rule for every statistic.';
+      default:
+        return '';
+    }
+  }
+
+  /** The eight system roles with whether each is mapped yet — drives the checklist. */
+  public roleChecklist(): { label: string; assigned: boolean }[] {
+    const missing = new Set(this.missingHeaderRoles());
+    return HEADER_ROLE_OPTIONS.map((o) => ({
+      label: o.label,
+      assigned: !missing.has(o.value),
+    }));
   }
 
   public isFirstStep(): boolean {
