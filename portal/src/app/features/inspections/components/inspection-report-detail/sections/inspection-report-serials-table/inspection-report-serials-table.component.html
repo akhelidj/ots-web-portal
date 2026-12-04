@@ -110,6 +110,49 @@
     }
   </div>
 
+  @if (gridEditable && serials.length > 0) {
+    <div
+      class="px-6 py-2 border-b border-gray-200 bg-white flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-500"
+      data-testid="grid-hint"
+    >
+      <span
+        >Type in any cell · <kbd>Enter</kbd> ↓ · <kbd>Tab</kbd> → ·
+        <kbd>Ctrl</kbd>+<kbd>D</kbd> fill down · <kbd>Ctrl</kbd>+<kbd>R</kbd>
+        fill right · drag the corner to repeat · paste from Excel ·
+        <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo</span
+      >
+      <span
+        class="ml-auto font-semibold"
+        role="status"
+        aria-live="polite"
+        data-testid="grid-status"
+        [class.text-error]="gridStatus() === 'error'"
+        [class.text-success]="gridStatus() === 'saved'"
+      >
+        @switch (gridStatus()) {
+          @case ('saving') {
+            Saving…
+          }
+          @case ('saved') {
+            All changes saved
+          }
+          @case ('error') {
+            Not saved
+          }
+        }
+      </span>
+    </div>
+    @if (gridMessage()) {
+      <div
+        role="alert"
+        data-testid="grid-message"
+        class="px-6 py-2 text-xs border-b border-gray-200 bg-warning-light text-neutral-800"
+      >
+        {{ gridMessage() }}
+      </div>
+    }
+  }
+
   <div
     class="overflow-x-auto overflow-y-auto flex-grow"
     [class.compact-table]="isCompactMode"
@@ -117,6 +160,7 @@
     <table
       class="min-w-full text-left border-collapse"
       [class.compact]="isCompactMode"
+      [attr.data-testid]="gridEditable ? 'serial-grid' : null"
     >
       @if (serials.length > 0) {
         <thead
@@ -179,7 +223,14 @@
                   class="px-2 py-2 text-center text-[9px] font-bold text-gray-500 uppercase tracking-wider bg-gray-50/90 z-20 backdrop-blur-sm shadow-sm pt-2 whitespace-nowrap"
                   [class.border-r]="col.isSectionEnd"
                   [class.border-gray-200]="col.isSectionEnd"
-                  [title]="col.label"
+                  [class.cursor-pointer]="gridEditable"
+                  [class.hover:bg-gray-100]="gridEditable"
+                  [title]="
+                    gridEditable
+                      ? col.label + ' — click to select the column'
+                      : col.label
+                  "
+                  (click)="gridEditable && onHeaderClick(colIndex(col))"
                 >
                   {{ col.label }}
                 </th>
@@ -190,7 +241,7 @@
       }
 
       <tbody class="divide-y divide-gray-100 bg-white">
-        @for (sn of serials; track sn.id) {
+        @for (sn of serials; track sn.id; let r = $index) {
           <tr
             class="hover:bg-primary/5 transition-colors group"
             [class.compact-row]="isCompactMode"
@@ -540,13 +591,107 @@
 
             @for (grp of columnGroups; track grp.key) {
               @for (col of grp.columns; track col.id) {
-                <td
-                  class="matrix-cell-data"
-                  [class.matrix-cell-divider]="col.isSectionEnd"
-                  [title]="getCellText(sn, col)"
-                >
-                  {{ getCellText(sn, col) }}
-                </td>
+                @if (gridEditable) {
+                  @let c = colIndex(col);
+                  <td
+                    class="matrix-cell-data relative min-w-[6.5rem] cursor-cell select-none !py-1.5 outline-none"
+                    [class.matrix-cell-divider]="col.isSectionEnd"
+                    [class.bg-primary/10]="isSelected(r, c) && !isActive(r, c)"
+                    [class.bg-white]="isActive(r, c)"
+                    [class.ring-2]="isActive(r, c)"
+                    [class.ring-inset]="isActive(r, c)"
+                    [class.ring-primary]="isActive(r, c)"
+                    [class.bg-neutral-50]="!canEditRow(sn)"
+                    [class.text-neutral-400]="!canEditRow(sn)"
+                    [class.border-b-2]="inFillTarget(r, c)"
+                    [class.border-dashed]="inFillTarget(r, c)"
+                    [class.border-primary]="inFillTarget(r, c)"
+                    [attr.tabindex]="cellTabIndex(r, c)"
+                    [attr.data-grid-r]="r"
+                    [attr.data-grid-c]="c"
+                    [attr.data-testid]="'grid-cell-' + r + '-' + c"
+                    [attr.aria-selected]="isSelected(r, c)"
+                    [attr.aria-label]="col.label + ': ' + gridCellText(sn, col)"
+                    (mousedown)="onCellMouseDown($event, r, c)"
+                    (mouseenter)="onCellMouseEnter(r, c)"
+                    (dblclick)="onCellDblClick(r, c)"
+                  >
+                    @if (isEditing(r, c)) {
+                      @switch (col.inputType) {
+                        @case ('select') {
+                          <select
+                            data-grid-editor
+                            class="field-control !py-0.5 !px-1 text-xs"
+                            [value]="editText()"
+                            (change)="onEditorChange($event)"
+                            (blur)="onEditorBlur()"
+                          >
+                            <option value=""></option>
+                            @for (o of col.options ?? []; track o) {
+                              <option [value]="o">{{ o }}</option>
+                            }
+                          </select>
+                        }
+                        @case ('boolean') {
+                          <select
+                            data-grid-editor
+                            class="field-control !py-0.5 !px-1 text-xs"
+                            [value]="editText()"
+                            (change)="onEditorChange($event)"
+                            (blur)="onEditorBlur()"
+                          >
+                            <option value=""></option>
+                            <option value="Yes">Yes</option>
+                            <option value="No">No</option>
+                          </select>
+                        }
+                        @case ('date') {
+                          <input
+                            data-grid-editor
+                            type="date"
+                            class="field-control !py-0.5 !px-1 text-xs"
+                            [value]="editText()"
+                            (input)="onEditorInput($event)"
+                            (blur)="onEditorBlur()"
+                          />
+                        }
+                        @default {
+                          <input
+                            data-grid-editor
+                            type="text"
+                            [attr.inputmode]="
+                              col.inputType === 'number' ? 'decimal' : null
+                            "
+                            class="field-control !py-0.5 !px-1 text-xs"
+                            [value]="editText()"
+                            (input)="onEditorInput($event)"
+                            (blur)="onEditorBlur()"
+                          />
+                        }
+                      }
+                    } @else {
+                      <span class="block min-h-[1.1rem] whitespace-pre-wrap">{{
+                        gridCellText(sn, col)
+                      }}</span>
+                      @if (showFillHandle(r, c)) {
+                        <span
+                          class="absolute -bottom-[3px] -right-[3px] z-10 h-2 w-2 cursor-crosshair border border-white bg-primary"
+                          data-testid="grid-fill-handle"
+                          title="Drag to repeat the selection"
+                          (mousedown)="onFillHandleDown($event)"
+                        ></span>
+                      }
+                    }
+                  </td>
+                } @else {
+                  <td
+                    class="matrix-cell-data"
+                    [class.matrix-cell-divider]="col.isSectionEnd"
+                    [title]="getCellText(sn, col)"
+                  >
+                    {{ getCellText(sn, col) }}
+                  </td>
+                }
               }
             }
           </tr>

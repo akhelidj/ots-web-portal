@@ -23,11 +23,15 @@ import { AppRole } from '@portal/core/constants/app.constants';
           </li>
         }
         <li>
-          <strong>Data entry:</strong> In the Pipes tab, use "Inspect" on a
-          serial to open its inspection form. The fields come from the report's
-          template; required ones must be filled before the report can reach
-          Pending Approval. "View Inspection" shows a serial that is already
-          submitted or approved.
+          <strong>Data entry:</strong> In the Pipes tab, fill the table like a
+          spreadsheet: click a cell and type, Enter moves down, Tab moves right.
+          Select several cells and press Ctrl+D to repeat the top value down or
+          Ctrl+R to repeat the first value across (or drag the corner square),
+          paste a block copied from Excel, Delete to clear, Ctrl+Z to undo.
+          Every change saves as you go, even offline. "Inspect" still opens one
+          serial's full form. The fields come from the report's template;
+          required ones must be filled before the report can reach Pending
+          Approval. Submitted or approved serials are read-only ("View").
         </li>
         <li>
           <strong>Dispositions:</strong> Set each serial's disposition (Pass,
