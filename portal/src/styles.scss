@@ -457,7 +457,7 @@ html[data-theme] h4 {
   }
 
   .queue-table-wrap {
-    @apply bg-white border border-neutral-200 rounded-xl shadow-sm overflow-x-auto overflow-y-hidden;
+    @apply relative bg-white border border-neutral-200 rounded-xl shadow-sm overflow-x-auto overflow-y-hidden;
   }
 
   /* Technical metadata labels → Barlow Condensed (font-condensed), uppercase.
