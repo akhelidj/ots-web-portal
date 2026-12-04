@@ -2624,3 +2624,59 @@ html[data-theme] h4 {
   overflow: visible;
   color: inherit;
 }
+
+/* ---------------------------------------------------------------------------
+   Phones: notches, home indicators, iOS input zoom, dynamic viewport.
+   Unlayered on purpose — these must win over Tailwind utilities.
+   --------------------------------------------------------------------------- */
+
+/* The header sits under the status bar / notch (viewport-fit=cover), and clears the side
+   cut-outs in landscape. */
+.shell-header-sticky {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* Scrolling content clears the landscape cut-outs and the home indicator. */
+.shell-main-scroll {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Fixed / sticky bars pinned to the bottom edge keep their controls above the home
+   indicator. `pb-safe` is the report tab bar. */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+.safe-bottom-bar {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+.toast-layer {
+  padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+}
+
+/* `100vh` is the tall (toolbar-hidden) height on mobile browsers, which pushes content under
+   the toolbar; the dynamic unit tracks what is actually visible. */
+@supports (height: 100dvh) {
+  .min-h-screen {
+    min-height: 100dvh;
+  }
+}
+
+/* iOS Safari zooms the page when a focused field's text is under 16px. Keep fields at 16px on
+   touch screens (pinch-zoom itself stays available). */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not(
+      [type='file']
+    ):not([type='color']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

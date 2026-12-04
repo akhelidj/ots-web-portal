@@ -260,7 +260,7 @@
     [attr.inert]="!mobileMenuOpen() ? '' : null"
   ></button>
   <div
-    class="shell-mobile-menu fixed top-16 inset-x-0 z-40 w-screen max-w-full border-b border-neutral-200 bg-white shadow-lg lg:hidden overflow-x-hidden transition-all duration-300 ease-out origin-top"
+    class="shell-mobile-menu fixed top-[calc(4rem+env(safe-area-inset-top))] inset-x-0 z-40 w-screen max-w-full border-b border-neutral-200 bg-white shadow-lg lg:hidden overflow-x-hidden transition-all duration-300 ease-out origin-top"
     [class.opacity-100]="mobileMenuOpen()"
     [class.translate-y-0]="mobileMenuOpen()"
     [class.scale-y-100]="mobileMenuOpen()"
@@ -444,7 +444,7 @@
      below the header, so Sign Out / the mobile menu stay reachable. -->
 @if (signatureRequired()) {
   <div
-    class="fixed inset-x-0 bottom-0 top-16 z-20 flex items-center justify-center bg-primary/40 backdrop-blur-md px-4"
+    class="fixed inset-x-0 bottom-0 top-[calc(4rem+env(safe-area-inset-top))] z-20 flex items-center justify-center bg-primary/40 backdrop-blur-md px-4"
   >
     <section
       role="alertdialog"
