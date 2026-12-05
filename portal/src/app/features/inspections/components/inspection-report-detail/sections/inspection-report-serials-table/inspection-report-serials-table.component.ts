@@ -75,6 +75,7 @@ function colInfo(col: SerialTableColumn): GridColumnInfo {
   host: {
     class: 'block w-full min-w-0',
     '(document:mouseup)': 'onDocumentMouseUp()',
+    '(document:keydown.escape)': 'onEscape($event)',
     '(keydown)': 'onGridKeydown($event)',
     '(copy)': 'onGridCopy($event)',
     '(cut)': 'onGridCut($event)',
@@ -227,6 +228,8 @@ export class InspectionReportSerialsTableComponent {
     'idle',
   );
   protected readonly gridMessage = signal('');
+  /** The list fills the whole screen (an overlay, so it also works on phones). */
+  protected readonly fullscreen = signal(false);
   /** Rows with a write in flight: the latest typed values, shown until the save lands. */
   private readonly overlay = signal<Map<string, Record<string, unknown>>>(
     new Map(),
@@ -557,6 +560,54 @@ export class InspectionReportSerialsTableComponent {
     this.editingCell.set(at);
     this.gridMessage.set('');
     this.focusSoon('[data-grid-editor]', true);
+  }
+
+  // ---- serial cell: open on click, sync dot ----
+
+  /** A click anywhere on the serial cell opens the inspection — except on its own controls
+   *  (checkbox, rename / remove / history buttons, the rename input), which act on their own. */
+  protected onSerialCellClick(ev: MouseEvent, sn: LocalSerialNumber): void {
+    const target = ev.target as HTMLElement | null;
+    if (target?.closest('input, button, select, textarea, a')) return;
+    if (this.editingSnId === sn.id) return;
+    this.openInspection.emit(sn);
+  }
+
+  /** The sync state as a quiet dot: green once synced, amber while pending, red on trouble. */
+  protected syncDotClass(sn: LocalSerialNumber): string {
+    switch (sn.syncState) {
+      case SYNC_STATES.CONFLICT:
+      case SYNC_STATES.ERROR:
+        return 'bg-error';
+      case SYNC_STATES.PENDING:
+        return 'bg-warning';
+      default:
+        return 'bg-success/50';
+    }
+  }
+
+  protected syncLabel(sn: LocalSerialNumber): string {
+    switch (sn.syncState) {
+      case SYNC_STATES.CONFLICT:
+        return 'Sync conflict';
+      case SYNC_STATES.ERROR:
+        return 'Sync error';
+      case SYNC_STATES.PENDING:
+        return 'Waiting to sync';
+      default:
+        return 'Synced';
+    }
+  }
+
+  // ---- full screen ----
+
+  protected toggleFullscreen(): void {
+    this.fullscreen.update((on) => !on);
+  }
+
+  /** Esc leaves full screen — unless it was already spent closing a cell editor. */
+  public onEscape(ev: Event): void {
+    if (this.fullscreen() && !ev.defaultPrevented) this.fullscreen.set(false);
   }
 
   // ---- editor ----

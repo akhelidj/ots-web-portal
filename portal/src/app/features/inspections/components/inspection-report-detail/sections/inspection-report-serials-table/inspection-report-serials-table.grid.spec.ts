@@ -287,6 +287,131 @@ describe('InspectionReportSerialsTableComponent — spreadsheet grid (ADR-0016)'
     expect(saved[1]).toEqual([{ id: 'a', data: { remarks: 'old' } }]);
   });
 
+  describe('serial cell — no Result / Sync columns', () => {
+    const root = (f: ComponentFixture<unknown>) =>
+      f.nativeElement as HTMLElement;
+    const serialCell = (f: ComponentFixture<unknown>) =>
+      root(f).querySelector('tbody tr td') as HTMLElement;
+
+    it('has no Result or Sync column; the sync state is a dot on the serial', async () => {
+      const f = await render([sn('a')]);
+      const heads = Array.from(root(f).querySelectorAll('thead th')).map((t) =>
+        t.textContent?.trim(),
+      );
+      expect(heads).not.toContain('Result');
+      expect(heads).not.toContain('Sync');
+      const dot = root(f).querySelector(
+        '[data-testid="sync-dot"]',
+      ) as HTMLElement;
+      expect(dot.getAttribute('aria-label')).toBe('Synced');
+    });
+
+    it('the dot says when a serial is waiting to sync', async () => {
+      const pending = { ...sn('a'), syncState: 'PENDING' } as LocalSerialNumber;
+      const f = await render([pending]);
+      const dot = root(f).querySelector(
+        '[data-testid="sync-dot"]',
+      ) as HTMLElement;
+      expect(dot.getAttribute('aria-label')).toBe('Waiting to sync');
+    });
+
+    it('clicking the serial cell opens its inspection', async () => {
+      const f = await render([sn('a')]);
+      const opened: LocalSerialNumber[] = [];
+      f.componentInstance.openInspection.subscribe((s) => opened.push(s));
+      serialCell(f).click();
+      await f.whenStable();
+      expect(opened.map((s) => s.id)).toEqual(['a']);
+    });
+
+    it('clicking its own buttons does not also open the inspection', async () => {
+      const f = await render([sn('a')]);
+      f.componentRef.setInput('canEditSerial', true);
+      await f.whenStable();
+      const opened: unknown[] = [];
+      const renamed: unknown[] = [];
+      f.componentInstance.openInspection.subscribe((s) => opened.push(s));
+      f.componentInstance.startEdit.subscribe((s) => renamed.push(s));
+      (root(f).querySelector('button[title="Rename"]') as HTMLElement).click();
+      await f.whenStable();
+      expect(renamed).toHaveLength(1);
+      expect(opened).toHaveLength(0);
+    });
+  });
+
+  describe('full screen', () => {
+    const card = (f: ComponentFixture<unknown>) =>
+      (f.nativeElement as HTMLElement).querySelector(
+        '[data-testid="serials-card"]',
+      ) as HTMLElement;
+    const toggle = (f: ComponentFixture<unknown>) =>
+      (f.nativeElement as HTMLElement).querySelector(
+        '[data-testid="serials-fullscreen-toggle"]',
+      ) as HTMLButtonElement;
+    const escape = async (f: ComponentFixture<unknown>) => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await f.whenStable();
+    };
+
+    it('the button toggles the list in and out of full screen', async () => {
+      const f = await render([sn('a')]);
+      expect(card(f).classList.contains('serials-fullscreen')).toBe(false);
+      toggle(f).click();
+      await f.whenStable();
+      expect(card(f).classList.contains('serials-fullscreen')).toBe(true);
+      expect(toggle(f).getAttribute('aria-pressed')).toBe('true');
+      toggle(f).click();
+      await f.whenStable();
+      expect(card(f).classList.contains('serials-fullscreen')).toBe(false);
+    });
+
+    it('is offered to a customer too (a read-only table benefits as well)', async () => {
+      const f = await render([sn('a')], { editable: false });
+      f.componentRef.setInput('userRole', 'CUSTOMER');
+      await f.whenStable();
+      expect(toggle(f)).not.toBeNull();
+    });
+
+    it('Esc leaves full screen', async () => {
+      const f = await render([sn('a')]);
+      toggle(f).click();
+      await f.whenStable();
+      await escape(f);
+      expect(card(f).classList.contains('serials-fullscreen')).toBe(false);
+    });
+
+    it('Esc that closes a cell editor does not also leave full screen', async () => {
+      const f = await render([sn('a')]);
+      toggle(f).click();
+      await f.whenStable();
+      await select(f, 0, 0);
+      await key(f, 0, 0, 'h');
+      const input = (f.nativeElement as HTMLElement).querySelector(
+        '[data-grid-editor]',
+      ) as HTMLInputElement;
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      await f.whenStable();
+      expect(card(f).classList.contains('serials-fullscreen')).toBe(true);
+    });
+  });
+
+  it('keeps the fill handle inside its cell, so a one-row table never overflows', async () => {
+    const f = await render([sn('a')]);
+    await select(f, 0, 0);
+    const handle = (f.nativeElement as HTMLElement).querySelector(
+      '[data-testid="grid-fill-handle"]',
+    ) as HTMLElement;
+    expect(handle.className).toContain('bottom-0');
+    expect(handle.className).toContain('right-0');
+    expect(handle.className).not.toContain('-bottom-');
+  });
+
   it('shows why a save failed and does not claim success', async () => {
     const f = await render([sn('a')]);
     saveRows.mockRejectedValueOnce(new Error('Inspection data is locked.'));
