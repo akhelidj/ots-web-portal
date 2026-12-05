@@ -287,6 +287,58 @@ describe('InspectionReportSerialsTableComponent — spreadsheet grid (ADR-0016)'
     expect(saved[1]).toEqual([{ id: 'a', data: { remarks: 'old' } }]);
   });
 
+  describe('serial cell — no Result / Sync columns', () => {
+    const root = (f: ComponentFixture<unknown>) =>
+      f.nativeElement as HTMLElement;
+    const serialCell = (f: ComponentFixture<unknown>) =>
+      root(f).querySelector('tbody tr td') as HTMLElement;
+
+    it('has no Result or Sync column; the sync state is a dot on the serial', async () => {
+      const f = await render([sn('a')]);
+      const heads = Array.from(root(f).querySelectorAll('thead th')).map((t) =>
+        t.textContent?.trim(),
+      );
+      expect(heads).not.toContain('Result');
+      expect(heads).not.toContain('Sync');
+      const dot = root(f).querySelector(
+        '[data-testid="sync-dot"]',
+      ) as HTMLElement;
+      expect(dot.getAttribute('aria-label')).toBe('Synced');
+    });
+
+    it('the dot says when a serial is waiting to sync', async () => {
+      const pending = { ...sn('a'), syncState: 'PENDING' } as LocalSerialNumber;
+      const f = await render([pending]);
+      const dot = root(f).querySelector(
+        '[data-testid="sync-dot"]',
+      ) as HTMLElement;
+      expect(dot.getAttribute('aria-label')).toBe('Waiting to sync');
+    });
+
+    it('clicking the serial cell opens its inspection', async () => {
+      const f = await render([sn('a')]);
+      const opened: LocalSerialNumber[] = [];
+      f.componentInstance.openInspection.subscribe((s) => opened.push(s));
+      serialCell(f).click();
+      await f.whenStable();
+      expect(opened.map((s) => s.id)).toEqual(['a']);
+    });
+
+    it('clicking its own buttons does not also open the inspection', async () => {
+      const f = await render([sn('a')]);
+      f.componentRef.setInput('canEditSerial', true);
+      await f.whenStable();
+      const opened: unknown[] = [];
+      const renamed: unknown[] = [];
+      f.componentInstance.openInspection.subscribe((s) => opened.push(s));
+      f.componentInstance.startEdit.subscribe((s) => renamed.push(s));
+      (root(f).querySelector('button[title="Rename"]') as HTMLElement).click();
+      await f.whenStable();
+      expect(renamed).toHaveLength(1);
+      expect(opened).toHaveLength(0);
+    });
+  });
+
   describe('full screen', () => {
     const card = (f: ComponentFixture<unknown>) =>
       (f.nativeElement as HTMLElement).querySelector(

@@ -562,6 +562,43 @@ export class InspectionReportSerialsTableComponent {
     this.focusSoon('[data-grid-editor]', true);
   }
 
+  // ---- serial cell: open on click, sync dot ----
+
+  /** A click anywhere on the serial cell opens the inspection — except on its own controls
+   *  (checkbox, rename / remove / history buttons, the rename input), which act on their own. */
+  protected onSerialCellClick(ev: MouseEvent, sn: LocalSerialNumber): void {
+    const target = ev.target as HTMLElement | null;
+    if (target?.closest('input, button, select, textarea, a')) return;
+    if (this.editingSnId === sn.id) return;
+    this.openInspection.emit(sn);
+  }
+
+  /** The sync state as a quiet dot: green once synced, amber while pending, red on trouble. */
+  protected syncDotClass(sn: LocalSerialNumber): string {
+    switch (sn.syncState) {
+      case SYNC_STATES.CONFLICT:
+      case SYNC_STATES.ERROR:
+        return 'bg-error';
+      case SYNC_STATES.PENDING:
+        return 'bg-warning';
+      default:
+        return 'bg-success/50';
+    }
+  }
+
+  protected syncLabel(sn: LocalSerialNumber): string {
+    switch (sn.syncState) {
+      case SYNC_STATES.CONFLICT:
+        return 'Sync conflict';
+      case SYNC_STATES.ERROR:
+        return 'Sync error';
+      case SYNC_STATES.PENDING:
+        return 'Waiting to sync';
+      default:
+        return 'Synced';
+    }
+  }
+
   // ---- full screen ----
 
   protected toggleFullscreen(): void {
