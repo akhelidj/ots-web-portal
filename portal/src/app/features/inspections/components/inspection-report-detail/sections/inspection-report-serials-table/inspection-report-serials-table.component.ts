@@ -75,6 +75,7 @@ function colInfo(col: SerialTableColumn): GridColumnInfo {
   host: {
     class: 'block w-full min-w-0',
     '(document:mouseup)': 'onDocumentMouseUp()',
+    '(document:keydown.escape)': 'onEscape($event)',
     '(keydown)': 'onGridKeydown($event)',
     '(copy)': 'onGridCopy($event)',
     '(cut)': 'onGridCut($event)',
@@ -227,6 +228,8 @@ export class InspectionReportSerialsTableComponent {
     'idle',
   );
   protected readonly gridMessage = signal('');
+  /** The list fills the whole screen (an overlay, so it also works on phones). */
+  protected readonly fullscreen = signal(false);
   /** Rows with a write in flight: the latest typed values, shown until the save lands. */
   private readonly overlay = signal<Map<string, Record<string, unknown>>>(
     new Map(),
@@ -557,6 +560,17 @@ export class InspectionReportSerialsTableComponent {
     this.editingCell.set(at);
     this.gridMessage.set('');
     this.focusSoon('[data-grid-editor]', true);
+  }
+
+  // ---- full screen ----
+
+  protected toggleFullscreen(): void {
+    this.fullscreen.update((on) => !on);
+  }
+
+  /** Esc leaves full screen — unless it was already spent closing a cell editor. */
+  public onEscape(ev: Event): void {
+    if (this.fullscreen() && !ev.defaultPrevented) this.fullscreen.set(false);
   }
 
   // ---- editor ----

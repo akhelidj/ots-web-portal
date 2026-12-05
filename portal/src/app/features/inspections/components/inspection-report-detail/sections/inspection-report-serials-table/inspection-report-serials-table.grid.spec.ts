@@ -287,6 +287,79 @@ describe('InspectionReportSerialsTableComponent — spreadsheet grid (ADR-0016)'
     expect(saved[1]).toEqual([{ id: 'a', data: { remarks: 'old' } }]);
   });
 
+  describe('full screen', () => {
+    const card = (f: ComponentFixture<unknown>) =>
+      (f.nativeElement as HTMLElement).querySelector(
+        '[data-testid="serials-card"]',
+      ) as HTMLElement;
+    const toggle = (f: ComponentFixture<unknown>) =>
+      (f.nativeElement as HTMLElement).querySelector(
+        '[data-testid="serials-fullscreen-toggle"]',
+      ) as HTMLButtonElement;
+    const escape = async (f: ComponentFixture<unknown>) => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await f.whenStable();
+    };
+
+    it('the button toggles the list in and out of full screen', async () => {
+      const f = await render([sn('a')]);
+      expect(card(f).classList.contains('serials-fullscreen')).toBe(false);
+      toggle(f).click();
+      await f.whenStable();
+      expect(card(f).classList.contains('serials-fullscreen')).toBe(true);
+      expect(toggle(f).getAttribute('aria-pressed')).toBe('true');
+      toggle(f).click();
+      await f.whenStable();
+      expect(card(f).classList.contains('serials-fullscreen')).toBe(false);
+    });
+
+    it('is offered to a customer too (a read-only table benefits as well)', async () => {
+      const f = await render([sn('a')], { editable: false });
+      f.componentRef.setInput('userRole', 'CUSTOMER');
+      await f.whenStable();
+      expect(toggle(f)).not.toBeNull();
+    });
+
+    it('Esc leaves full screen', async () => {
+      const f = await render([sn('a')]);
+      toggle(f).click();
+      await f.whenStable();
+      await escape(f);
+      expect(card(f).classList.contains('serials-fullscreen')).toBe(false);
+    });
+
+    it('Esc that closes a cell editor does not also leave full screen', async () => {
+      const f = await render([sn('a')]);
+      toggle(f).click();
+      await f.whenStable();
+      await select(f, 0, 0);
+      await key(f, 0, 0, 'h');
+      const input = (f.nativeElement as HTMLElement).querySelector(
+        '[data-grid-editor]',
+      ) as HTMLInputElement;
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      await f.whenStable();
+      expect(card(f).classList.contains('serials-fullscreen')).toBe(true);
+    });
+  });
+
+  it('keeps the fill handle inside its cell, so a one-row table never overflows', async () => {
+    const f = await render([sn('a')]);
+    await select(f, 0, 0);
+    const handle = (f.nativeElement as HTMLElement).querySelector(
+      '[data-testid="grid-fill-handle"]',
+    ) as HTMLElement;
+    expect(handle.className).toContain('bottom-0');
+    expect(handle.className).toContain('right-0');
+    expect(handle.className).not.toContain('-bottom-');
+  });
+
   it('shows why a save failed and does not claim success', async () => {
     const f = await render([sn('a')]);
     saveRows.mockRejectedValueOnce(new Error('Inspection data is locked.'));

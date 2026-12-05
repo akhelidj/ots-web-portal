@@ -19,3 +19,8 @@ The ops **Pipes table is an editable grid** whenever the drawer form would be ed
 ## Consequences
 
 No API, sync-core or data-model change; the grid is a different front end on the same write path. A large paste is one request per changed serial (no bulk endpoint yet). Required-field validation still happens at the existing `PENDING_APPROVAL` gate, not per keystroke. Numbers/dates/booleans are stored in the same shapes the drawer stores them.
+
+## Addendum — full screen, and no scrollbars on a short list
+
+- **Full screen.** The Equipment List card has a **Full screen** button (every role) that turns the card into a fixed overlay over the whole app; **Esc** or **Exit full screen** brings it back. It is an overlay rather than the browser's element-fullscreen so it also works on iPhone Safari, and it clears the notch and home indicator through the safe-area insets. An Esc that closes a cell editor does not also leave full screen.
+- **One-row tables.** The fill handle now sits inside its cell. It used to overhang the last row by 3px, which made a table with a single serial grow a vertical scrollbar (and shrink its width) as soon as a cell was selected.
