@@ -18,6 +18,7 @@ export const DISPOSITION_FIELD = '$disposition';
 
 export const STATISTIC_AGGREGATES = [
   'count',
+  'countFields',
   'percent',
   'sum',
   'avg',
@@ -71,6 +72,9 @@ export interface StatisticCondition {
   values?: string[];
   valueField?: string;
 }
+
+/** Aggregates that count, and therefore need at least one condition to count fields of. */
+export const FIELD_COUNT_AGGREGATE = 'countFields';
 
 export interface StatisticDefinition {
   /** Key of the header field (type `statistic`) this rule belongs to. */
@@ -171,6 +175,32 @@ export function serialMatches(
     : rule.conditions.every((c) => test(c, serial));
 }
 
+/** The distinct fields a rule's conditions are on (a field named twice counts once). */
+export function conditionFields(
+  rule: Pick<StatisticDefinition, 'conditions'>,
+): string[] {
+  return [...new Set(rule.conditions.map((c) => c.field))];
+}
+
+/**
+ * How many of the rule's distinct fields this serial satisfies. AND: all of them or none (the
+ * serial must match as a whole). OR: each field counts once if any condition on it holds.
+ * This is what makes "connections rejected" work when one joint has a box AND a pin
+ * connection: the statistic follows the FIELDS, not the number of serials or conditions.
+ */
+function fieldHits(
+  rule: Pick<StatisticDefinition, 'combinator' | 'conditions'>,
+  serial: StatisticSerial,
+): number {
+  const fields = conditionFields(rule);
+  if (rule.combinator === 'and') {
+    return serialMatches(rule, serial) ? fields.length : 0;
+  }
+  return fields.filter((f) =>
+    rule.conditions.some((c) => c.field === f && test(c, serial)),
+  ).length;
+}
+
 /** Evaluate one statistic over a report's serials. */
 export function evaluateStatistic(
   rule: StatisticDefinition,
@@ -182,6 +212,9 @@ export function evaluateStatistic(
   switch (rule.aggregate) {
     case 'count':
       value = matched.length;
+      break;
+    case 'countFields':
+      value = serials.reduce((sum, s) => sum + fieldHits(rule, s), 0);
       break;
     case 'percent':
       value =

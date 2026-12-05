@@ -39,7 +39,11 @@ export interface StatFieldInfo {
 
 export const AGGREGATE_OPTIONS: { value: StatisticAggregate; label: string }[] =
   [
-    { value: 'count', label: 'Count of matching serials' },
+    {
+      value: 'countFields',
+      label: 'Count of matching fields (one joint can count several)',
+    },
+    { value: 'count', label: 'Count of matching serials (joints)' },
     { value: 'percent', label: 'Percentage of all serials' },
     { value: 'sum', label: 'Sum of a number field' },
     { value: 'avg', label: 'Average of a number field' },
@@ -94,7 +98,12 @@ export const isUnary = (op: string): boolean => UNARY.has(op);
 export const canCompareToField = (op: string): boolean => COMPARE_OPS.has(op);
 
 export function emptyDraft(): StatisticDraft {
-  return { aggregate: 'count', of: '', combinator: 'and', conditions: [] };
+  return {
+    aggregate: 'countFields',
+    of: '',
+    combinator: 'and',
+    conditions: [],
+  };
 }
 
 export function newCondition(field?: StatFieldInfo): ConditionDraft {
@@ -167,6 +176,8 @@ export function draftComplete(
   fields: StatFieldInfo[],
 ): boolean {
   const byKey = new Map(fields.map((f) => [f.key, f]));
+  // Counting fields needs fields to count: at least one condition.
+  if (d.aggregate === 'countFields' && d.conditions.length === 0) return false;
   if (NUMERIC_AGGREGATE_VALUES.includes(d.aggregate)) {
     if (byKey.get(d.of)?.type !== 'number') return false;
   }
