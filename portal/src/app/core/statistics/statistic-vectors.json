@@ -57,9 +57,18 @@
         "field": "x",
         "aggregate": "count",
         "combinator": "and",
-        "conditions": [{ "field": "boxState", "op": "eq", "value": "REPAIR" }]
+        "conditions": [
+          {
+            "field": "boxState",
+            "op": "eq",
+            "value": "REPAIR"
+          }
+        ]
       },
-      "expect": { "value": 2, "matches": ["S1", "S3"] }
+      "expect": {
+        "value": 2,
+        "matches": ["S1", "S3"]
+      }
     },
     {
       "name": "pin needs repair",
@@ -67,9 +76,18 @@
         "field": "x",
         "aggregate": "count",
         "combinator": "and",
-        "conditions": [{ "field": "pinState", "op": "eq", "value": "REPAIR" }]
+        "conditions": [
+          {
+            "field": "pinState",
+            "op": "eq",
+            "value": "REPAIR"
+          }
+        ]
       },
-      "expect": { "value": 2, "matches": ["S2", "S3"] }
+      "expect": {
+        "value": 2,
+        "matches": ["S2", "S3"]
+      }
     },
     {
       "name": "no conditions matches every serial",
@@ -79,7 +97,10 @@
         "combinator": "and",
         "conditions": []
       },
-      "expect": { "value": 4, "matches": ["S1", "S2", "S3", "S4"] }
+      "expect": {
+        "value": 4,
+        "matches": ["S1", "S2", "S3", "S4"]
+      }
     },
     {
       "name": "AND of two conditions",
@@ -88,11 +109,22 @@
         "aggregate": "count",
         "combinator": "and",
         "conditions": [
-          { "field": "boxState", "op": "eq", "value": "REPAIR" },
-          { "field": "pinState", "op": "eq", "value": "REPAIR" }
+          {
+            "field": "boxState",
+            "op": "eq",
+            "value": "REPAIR"
+          },
+          {
+            "field": "pinState",
+            "op": "eq",
+            "value": "REPAIR"
+          }
         ]
       },
-      "expect": { "value": 1, "matches": ["S3"] }
+      "expect": {
+        "value": 1,
+        "matches": ["S3"]
+      }
     },
     {
       "name": "OR of two conditions",
@@ -101,11 +133,22 @@
         "aggregate": "count",
         "combinator": "or",
         "conditions": [
-          { "field": "boxState", "op": "eq", "value": "REPAIR" },
-          { "field": "pinState", "op": "eq", "value": "REPAIR" }
+          {
+            "field": "boxState",
+            "op": "eq",
+            "value": "REPAIR"
+          },
+          {
+            "field": "pinState",
+            "op": "eq",
+            "value": "REPAIR"
+          }
         ]
       },
-      "expect": { "value": 3, "matches": ["S1", "S2", "S3"] }
+      "expect": {
+        "value": 3,
+        "matches": ["S1", "S2", "S3"]
+      }
     },
     {
       "name": "disposition pseudo-field",
@@ -113,9 +156,18 @@
         "field": "x",
         "aggregate": "count",
         "combinator": "and",
-        "conditions": [{ "field": "$disposition", "op": "eq", "value": "PASS" }]
+        "conditions": [
+          {
+            "field": "$disposition",
+            "op": "eq",
+            "value": "PASS"
+          }
+        ]
       },
-      "expect": { "value": 2, "matches": ["S1", "S3"] }
+      "expect": {
+        "value": 2,
+        "matches": ["S1", "S3"]
+      }
     },
     {
       "name": "ne counts a missing disposition",
@@ -123,9 +175,18 @@
         "field": "x",
         "aggregate": "count",
         "combinator": "and",
-        "conditions": [{ "field": "$disposition", "op": "ne", "value": "PASS" }]
+        "conditions": [
+          {
+            "field": "$disposition",
+            "op": "ne",
+            "value": "PASS"
+          }
+        ]
       },
-      "expect": { "value": 2, "matches": ["S2", "S4"] }
+      "expect": {
+        "value": 2,
+        "matches": ["S2", "S4"]
+      }
     },
     {
       "name": "field against another field (odMin < odMax)",
@@ -133,9 +194,18 @@
         "field": "x",
         "aggregate": "count",
         "combinator": "and",
-        "conditions": [{ "field": "odMin", "op": "lt", "valueField": "odMax" }]
+        "conditions": [
+          {
+            "field": "odMin",
+            "op": "lt",
+            "valueField": "odMax"
+          }
+        ]
       },
-      "expect": { "value": 2, "matches": ["S1", "S3"] }
+      "expect": {
+        "value": 2,
+        "matches": ["S1", "S3"]
+      }
     },
     {
       "name": "field equals another field",
@@ -144,10 +214,17 @@
         "aggregate": "count",
         "combinator": "and",
         "conditions": [
-          { "field": "boxState", "op": "eq", "valueField": "pinState" }
+          {
+            "field": "boxState",
+            "op": "eq",
+            "valueField": "pinState"
+          }
         ]
       },
-      "expect": { "value": 2, "matches": ["S3", "S4"] }
+      "expect": {
+        "value": 2,
+        "matches": ["S3", "S4"]
+      }
     },
     {
       "name": "numeric op ignores non-numeric and empty values",
@@ -155,9 +232,18 @@
         "field": "x",
         "aggregate": "count",
         "combinator": "and",
-        "conditions": [{ "field": "wall", "op": "gte", "value": "7" }]
+        "conditions": [
+          {
+            "field": "wall",
+            "op": "gte",
+            "value": "7"
+          }
+        ]
       },
-      "expect": { "value": 3, "matches": ["S1", "S2", "S4"] }
+      "expect": {
+        "value": 3,
+        "matches": ["S1", "S2", "S4"]
+      }
     },
     {
       "name": "in a list",
@@ -166,10 +252,17 @@
         "aggregate": "count",
         "combinator": "and",
         "conditions": [
-          { "field": "$disposition", "op": "in", "values": ["REWORK", "SCRAP"] }
+          {
+            "field": "$disposition",
+            "op": "in",
+            "values": ["REWORK", "SCRAP"]
+          }
         ]
       },
-      "expect": { "value": 1, "matches": ["S2"] }
+      "expect": {
+        "value": 1,
+        "matches": ["S2"]
+      }
     },
     {
       "name": "boolean field",
@@ -177,9 +270,18 @@
         "field": "x",
         "aggregate": "count",
         "combinator": "and",
-        "conditions": [{ "field": "inService", "op": "eq", "value": "true" }]
+        "conditions": [
+          {
+            "field": "inService",
+            "op": "eq",
+            "value": "true"
+          }
+        ]
       },
-      "expect": { "value": 2, "matches": ["S1", "S3"] }
+      "expect": {
+        "value": 2,
+        "matches": ["S1", "S3"]
+      }
     },
     {
       "name": "contains is case-insensitive",
@@ -188,10 +290,17 @@
         "aggregate": "count",
         "combinator": "and",
         "conditions": [
-          { "field": "note", "op": "contains", "value": "PITTING" }
+          {
+            "field": "note",
+            "op": "contains",
+            "value": "PITTING"
+          }
         ]
       },
-      "expect": { "value": 1, "matches": ["S1"] }
+      "expect": {
+        "value": 1,
+        "matches": ["S1"]
+      }
     },
     {
       "name": "empty",
@@ -199,9 +308,17 @@
         "field": "x",
         "aggregate": "count",
         "combinator": "and",
-        "conditions": [{ "field": "note", "op": "empty" }]
+        "conditions": [
+          {
+            "field": "note",
+            "op": "empty"
+          }
+        ]
       },
-      "expect": { "value": 3, "matches": ["S2", "S3", "S4"] }
+      "expect": {
+        "value": 3,
+        "matches": ["S2", "S3", "S4"]
+      }
     },
     {
       "name": "percent of all serials",
@@ -209,9 +326,18 @@
         "field": "x",
         "aggregate": "percent",
         "combinator": "and",
-        "conditions": [{ "field": "boxState", "op": "eq", "value": "REPAIR" }]
+        "conditions": [
+          {
+            "field": "boxState",
+            "op": "eq",
+            "value": "REPAIR"
+          }
+        ]
       },
-      "expect": { "value": 50, "matches": ["S1", "S3"] }
+      "expect": {
+        "value": 50,
+        "matches": ["S1", "S3"]
+      }
     },
     {
       "name": "sum over matches, skipping non-numeric",
@@ -222,7 +348,10 @@
         "combinator": "and",
         "conditions": []
       },
-      "expect": { "value": 24.5, "matches": ["S1", "S2", "S3", "S4"] }
+      "expect": {
+        "value": 24.5,
+        "matches": ["S1", "S2", "S3", "S4"]
+      }
     },
     {
       "name": "average over matches",
@@ -231,9 +360,18 @@
         "aggregate": "avg",
         "of": "odMax",
         "combinator": "and",
-        "conditions": [{ "field": "boxState", "op": "eq", "value": "REPAIR" }]
+        "conditions": [
+          {
+            "field": "boxState",
+            "op": "eq",
+            "value": "REPAIR"
+          }
+        ]
       },
-      "expect": { "value": 12.5, "matches": ["S1", "S3"] }
+      "expect": {
+        "value": 12.5,
+        "matches": ["S1", "S3"]
+      }
     },
     {
       "name": "min",
@@ -244,7 +382,10 @@
         "combinator": "and",
         "conditions": []
       },
-      "expect": { "value": 9, "matches": ["S1", "S2", "S3", "S4"] }
+      "expect": {
+        "value": 9,
+        "matches": ["S1", "S2", "S3", "S4"]
+      }
     },
     {
       "name": "max",
@@ -255,7 +396,10 @@
         "combinator": "and",
         "conditions": []
       },
-      "expect": { "value": 13, "matches": ["S1", "S2", "S3", "S4"] }
+      "expect": {
+        "value": 13,
+        "matches": ["S1", "S2", "S3", "S4"]
+      }
     },
     {
       "name": "avg with nothing to average is null",
@@ -264,9 +408,18 @@
         "aggregate": "avg",
         "of": "odMin",
         "combinator": "and",
-        "conditions": [{ "field": "boxState", "op": "eq", "value": "NOPE" }]
+        "conditions": [
+          {
+            "field": "boxState",
+            "op": "eq",
+            "value": "NOPE"
+          }
+        ]
       },
-      "expect": { "value": null, "matches": [] }
+      "expect": {
+        "value": null,
+        "matches": []
+      }
     },
     {
       "name": "sum with no matches is 0",
@@ -275,9 +428,114 @@
         "aggregate": "sum",
         "of": "wall",
         "combinator": "and",
-        "conditions": [{ "field": "boxState", "op": "eq", "value": "NOPE" }]
+        "conditions": [
+          {
+            "field": "boxState",
+            "op": "eq",
+            "value": "NOPE"
+          }
+        ]
       },
-      "expect": { "value": 0, "matches": [] }
+      "expect": {
+        "value": 0,
+        "matches": []
+      }
+    },
+    {
+      "name": "connections rejected: OR over box and pin counts each connection once (a joint can add 2)",
+      "rule": {
+        "field": "x",
+        "aggregate": "countFields",
+        "combinator": "or",
+        "conditions": [
+          {
+            "field": "boxState",
+            "op": "eq",
+            "value": "REPAIR"
+          },
+          {
+            "field": "pinState",
+            "op": "eq",
+            "value": "REPAIR"
+          }
+        ]
+      },
+      "expect": {
+        "value": 4,
+        "matches": ["S1", "S2", "S3"]
+      }
+    },
+    {
+      "name": "the same OR rule counted by serials counts joints, not connections",
+      "rule": {
+        "field": "x",
+        "aggregate": "count",
+        "combinator": "or",
+        "conditions": [
+          {
+            "field": "boxState",
+            "op": "eq",
+            "value": "REPAIR"
+          },
+          {
+            "field": "pinState",
+            "op": "eq",
+            "value": "REPAIR"
+          }
+        ]
+      },
+      "expect": {
+        "value": 3,
+        "matches": ["S1", "S2", "S3"]
+      }
+    },
+    {
+      "name": "AND: a serial adds all its fields or none",
+      "rule": {
+        "field": "x",
+        "aggregate": "countFields",
+        "combinator": "and",
+        "conditions": [
+          {
+            "field": "boxState",
+            "op": "eq",
+            "value": "REPAIR"
+          },
+          {
+            "field": "pinState",
+            "op": "eq",
+            "value": "REPAIR"
+          }
+        ]
+      },
+      "expect": {
+        "value": 2,
+        "matches": ["S3"]
+      }
+    },
+    {
+      "name": "a field named in two conditions still counts once per serial",
+      "rule": {
+        "field": "x",
+        "aggregate": "countFields",
+        "combinator": "or",
+        "conditions": [
+          {
+            "field": "boxState",
+            "op": "eq",
+            "value": "REPAIR"
+          },
+          {
+            "field": "boxState",
+            "op": "ne",
+            "value": "OK"
+          }
+        ]
+      },
+      "expect": {
+        "value": 2,
+        "matches": ["S1", "S3"]
+      }
     }
   ]
 }

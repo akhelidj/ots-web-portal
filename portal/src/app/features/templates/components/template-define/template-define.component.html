@@ -766,6 +766,18 @@
                   </select>
                 </label>
 
+                @if (draft.aggregate === 'countFields') {
+                  <p
+                    class="text-xs text-neutral-500 sm:self-end"
+                    [attr.data-testid]="'stat-fields-hint-' + row.token"
+                  >
+                    Each distinct field in the conditions counts once per
+                    serial, so a joint with a rejected box and a rejected pin
+                    adds 2. Two conditions on the same field still count that
+                    field once.
+                  </p>
+                }
+
                 @if (needsNumberField(draft)) {
                   <label class="flex flex-col gap-1">
                     <span class="text-xs font-semibold text-gray-600"
@@ -786,15 +798,32 @@
                 }
               </div>
 
-              <ng-container
-                [ngTemplateOutlet]="conditionsEditor"
-                [ngTemplateOutletContext]="{
-                  draft: draft,
-                  key: row.token,
-                  lead: 'Count serials where',
-                  empty: 'No conditions — every serial is counted.',
-                }"
-              ></ng-container>
+              @if (draft.aggregate === 'manual') {
+                <p
+                  class="text-xs text-neutral-500"
+                  [attr.data-testid]="'stat-manual-hint-' + row.token"
+                >
+                  Nothing is calculated. Whoever may edit the report types this
+                  value on its statistics card. Use it for figures no rule can
+                  express.
+                </p>
+              } @else {
+                <ng-container
+                  [ngTemplateOutlet]="conditionsEditor"
+                  [ngTemplateOutletContext]="{
+                    draft: draft,
+                    key: row.token,
+                    lead:
+                      draft.aggregate === 'countFields'
+                        ? 'Count every field that satisfies'
+                        : 'Count serials where',
+                    empty:
+                      draft.aggregate === 'countFields'
+                        ? 'Add at least one condition — the statistic counts the fields they are on.'
+                        : 'No conditions — every serial is counted.',
+                  }"
+                ></ng-container>
+              }
             </div>
           }
 

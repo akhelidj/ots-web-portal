@@ -177,11 +177,54 @@ describe('TemplateDefineComponent — Statistics step (ADR-0015)', () => {
     expect(c.buildDto().statistics).toEqual([
       {
         field: 'boxRepair',
-        aggregate: 'count',
+        aggregate: 'countFields', // the default: count fields, not joints
         combinator: 'and',
         conditions: [{ field: 'boxState', op: 'eq', value: 'REPAIR' }],
       },
     ]);
+  });
+
+  it('counts matching serials when the author picks that instead', async () => {
+    const f = await render();
+    const c = f.componentInstance;
+    await makeStatisticField(f);
+    await toStatisticsStep(f);
+    await select(f, '[data-testid="stat-aggregate-{{boxRepair}}"]', 'count');
+    expect(q(f, '[data-testid="stat-fields-hint-{{boxRepair}}"]')).toBeNull();
+    expect(c.statisticsStepValid()).toBe(true); // no conditions: every serial
+    expect(c.buildDto().statistics?.[0]?.aggregate).toBe('count');
+  });
+
+  it('lets the author enter a statistic manually: no conditions, valid at once', async () => {
+    const f = await render();
+    const c = f.componentInstance;
+    await makeStatisticField(f);
+    await toStatisticsStep(f);
+    await select(f, '[data-testid="stat-aggregate-{{boxRepair}}"]', 'manual');
+    expect(
+      q(f, '[data-testid="stat-manual-hint-{{boxRepair}}"]'),
+    ).not.toBeNull();
+    expect(q(f, '[data-testid="stat-add-cond-{{boxRepair}}"]')).toBeNull();
+    expect(c.statisticsStepValid()).toBe(true);
+    expect(c.buildDto().statistics).toEqual([
+      {
+        field: 'boxRepair',
+        aggregate: 'manual',
+        combinator: 'and',
+        conditions: [],
+      },
+    ]);
+  });
+
+  it('counting fields explains itself and needs a condition', async () => {
+    const f = await render();
+    const c = f.componentInstance;
+    await makeStatisticField(f);
+    await toStatisticsStep(f);
+    expect(
+      q(f, '[data-testid="stat-fields-hint-{{boxRepair}}"]'),
+    ).not.toBeNull();
+    expect(c.statisticsStepValid()).toBe(false);
   });
 
   it('blocks Next while a condition is unfinished', async () => {
@@ -307,6 +350,8 @@ describe('statistic drafts', () => {
 
   it('is complete only when every part is filled against existing fields', () => {
     const d = emptyDraft();
+    expect(draftComplete(d, FIELDS)).toBe(false); // counting fields needs a condition
+    d.aggregate = 'count';
     expect(draftComplete(d, FIELDS)).toBe(true); // no conditions → every serial
     d.conditions.push({
       field: 'box',
@@ -331,7 +376,9 @@ describe('statistic drafts', () => {
       conditions: [{ field: 'box', op: 'eq', value: 'REPAIR' }],
     });
     expect(describeDraft(d, FIELDS)).toBe(
-      'Count of matching serials — where Box is “REPAIR”',
+      'Count of matching serials (joints) — where Box is “REPAIR”',
     );
+    d.aggregate = 'countFields';
+    expect(describeDraft(d, FIELDS)).toContain('Count of matching fields');
   });
 });

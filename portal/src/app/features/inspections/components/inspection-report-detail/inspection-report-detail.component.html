@@ -1064,7 +1064,9 @@
               <app-report-statistics
                 variant="ops"
                 [statistics]="statistics()"
+                [canEditManual]="canEditManualStatistics()"
                 (statisticOpen)="openStatisticModal($event)"
+                (manualSave)="onSaveManualStatistic($event)"
               />
             }
 

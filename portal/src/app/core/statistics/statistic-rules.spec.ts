@@ -30,6 +30,14 @@ describe('statistic rules — shared vectors', () => {
     );
   });
 
+  it('a manual statistic computes nothing: its value is typed, not derived', () => {
+    const out = evaluateStatistic(
+      { field: 'x', aggregate: 'manual', combinator: 'and', conditions: [] },
+      [{ serial: 'S1' }, { serial: 'S2' }],
+    );
+    expect(out).toEqual({ field: 'x', value: null, matches: [] });
+  });
+
   it('formats values for display and export', () => {
     expect(formatStatisticValue({ aggregate: 'count' }, 3)).toBe('3');
     expect(formatStatisticValue({ aggregate: 'count' }, 0)).toBe('0');

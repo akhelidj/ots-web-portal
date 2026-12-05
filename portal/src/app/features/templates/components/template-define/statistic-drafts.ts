@@ -39,12 +39,20 @@ export interface StatFieldInfo {
 
 export const AGGREGATE_OPTIONS: { value: StatisticAggregate; label: string }[] =
   [
-    { value: 'count', label: 'Count of matching serials' },
+    {
+      value: 'countFields',
+      label: 'Count of matching fields (one joint can count several)',
+    },
+    { value: 'count', label: 'Count of matching serials (joints)' },
     { value: 'percent', label: 'Percentage of all serials' },
     { value: 'sum', label: 'Sum of a number field' },
     { value: 'avg', label: 'Average of a number field' },
     { value: 'min', label: 'Smallest value of a number field' },
     { value: 'max', label: 'Largest value of a number field' },
+    {
+      value: 'manual',
+      label: 'Entered manually (no conditions) — typed on the report',
+    },
   ];
 
 export const NUMERIC_AGGREGATE_VALUES = ['sum', 'avg', 'min', 'max'];
@@ -94,7 +102,12 @@ export const isUnary = (op: string): boolean => UNARY.has(op);
 export const canCompareToField = (op: string): boolean => COMPARE_OPS.has(op);
 
 export function emptyDraft(): StatisticDraft {
-  return { aggregate: 'count', of: '', combinator: 'and', conditions: [] };
+  return {
+    aggregate: 'countFields',
+    of: '',
+    combinator: 'and',
+    conditions: [],
+  };
 }
 
 export function newCondition(field?: StatFieldInfo): ConditionDraft {
@@ -157,7 +170,9 @@ export function ruleFromDraft(
     aggregate: d.aggregate,
     ...(NUMERIC_AGGREGATE_VALUES.includes(d.aggregate) ? { of: d.of } : {}),
     combinator: d.combinator,
-    conditions: d.conditions.map(conditionFromDraft),
+    // A manual statistic is typed, not computed: it carries no conditions.
+    conditions:
+      d.aggregate === 'manual' ? [] : d.conditions.map(conditionFromDraft),
   };
 }
 
@@ -166,7 +181,10 @@ export function draftComplete(
   d: StatisticDraft,
   fields: StatFieldInfo[],
 ): boolean {
+  if (d.aggregate === 'manual') return true;
   const byKey = new Map(fields.map((f) => [f.key, f]));
+  // Counting fields needs fields to count: at least one condition.
+  if (d.aggregate === 'countFields' && d.conditions.length === 0) return false;
   if (NUMERIC_AGGREGATE_VALUES.includes(d.aggregate)) {
     if (byKey.get(d.of)?.type !== 'number') return false;
   }
@@ -187,6 +205,7 @@ export function describeDraft(
   d: StatisticDraft,
   fields: StatFieldInfo[],
 ): string {
+  if (d.aggregate === 'manual') return 'Entered manually on the report';
   const label = (key: string) =>
     fields.find((f) => f.key === key)?.label || key || '(field?)';
   const agg = AGGREGATE_OPTIONS.find((a) => a.value === d.aggregate)?.label;
