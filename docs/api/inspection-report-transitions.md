@@ -49,7 +49,7 @@ Child reports have their own matrix (`CHILD_REPORT_TRANSITIONS`): `DRAFT → IN_
 
 ## 3. Get Transition History
 
-`GET /inspection-reports/:id/transitions` — newest first.
+`GET /inspection-reports/:id/transitions` — newest first. `userName` is who acted (their name, else their email; `null` for a removed user) — every role that can read the history gets it, since only admins can read the user list.
 
 ```json
 [
@@ -59,6 +59,7 @@ Child reports have their own matrix (`CHILD_REPORT_TRANSITIONS`): `DRAFT → IN_
     "fromStatus": "READY_FOR_INSPECTION",
     "toStatus": "IN_INSPECTION",
     "userId": "user-uuid",
+    "userName": "Ada Lovelace",
     "timestamp": "2026-02-23T14:00:00.000Z",
     "reason": null,
     "previousActiveStatus": null

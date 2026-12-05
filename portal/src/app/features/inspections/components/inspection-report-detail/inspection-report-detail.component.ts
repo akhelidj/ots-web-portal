@@ -1197,11 +1197,17 @@ export class InspectionReportDetailComponent
     // Enrich logs with user names
     const enrichedLogs = [];
     for (const log of logs) {
-      let userName = 'Unknown';
-      if (log.userId) {
+      let userName = log.userName || '';
+      if (!userName && log.userId) {
         const u = await this.userRepo.getById(log.userId);
         if (u) userName = u.name || u.email;
       }
+      // A transition made offline by the signed-in user is not on the server yet.
+      if (!userName && log.userId === this.session.profile()?.id) {
+        userName =
+          this.session.profile()?.name || this.session.profile()?.email || '';
+      }
+      userName ||= 'Unknown';
       enrichedLogs.push({ ...log, userName });
     }
     // Sort by timestamp desc for timeline feel (newest first)
@@ -1229,19 +1235,21 @@ export class InspectionReportDetailComponent
           batchStatus: snMap.get(sn.id),
         }));
 
-      let submittedByName = 'Unknown';
-      if (batch.submittedByUserId) {
+      let submittedByName = batch.submittedByName || '';
+      if (!submittedByName && batch.submittedByUserId) {
         const u = await this.userRepo.getById(batch.submittedByUserId);
         if (u) submittedByName = u.name || u.email;
       }
 
-      let reviewedByName = 'Unknown';
-      if (batch.reviewedByUserId) {
+      let reviewedByName = batch.reviewedByName || '';
+      if (!reviewedByName && batch.reviewedByUserId) {
         const reviewer = await this.userRepo.getById(batch.reviewedByUserId);
         if (reviewer) {
           reviewedByName = reviewer.name || reviewer.email;
         }
       }
+      submittedByName ||= 'Unknown';
+      reviewedByName ||= 'Unknown';
 
       enrichedBatches.push({
         batch,
