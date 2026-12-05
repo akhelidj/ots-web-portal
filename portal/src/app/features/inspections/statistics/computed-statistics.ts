@@ -5,12 +5,12 @@ import {
 import {
   resolveDisposition,
   TemplateFormDefinition,
-} from '@portal/features/templates/schemas/definition-to-form-schema';
+} from '@portal/core/schemas/definition-to-form-schema';
 import {
   evaluateStatistic,
   formatStatisticValue,
   StatisticSerial,
-} from './statistic-rules';
+} from '../../../core/statistics/statistic-rules';
 
 /** Id prefix of a computed statistic card (the stored free-entry ones use UUIDs). */
 export const COMPUTED_STATISTIC_PREFIX = 'stat:';

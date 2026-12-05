@@ -7,7 +7,7 @@ import {
   ChildSnapshot,
 } from '../common/inspection-data.types';
 import { assembleSnapshotHeader } from '../common/snapshot-header';
-import { resolveDisposition } from '../workflow/approval-gate';
+import { resolveDisposition } from '../common/approval-gate';
 import { isFieldSignatureSlot } from '../signatures/signature-slots';
 
 @Injectable()

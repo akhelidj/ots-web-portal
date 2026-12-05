@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { InspectionData } from '../common/inspection-data.types';
+import { InspectionData } from './inspection-data.types';
 
 /** The minimal serial shape the gate reads (Prisma `SerialNumber` satisfies it). */
 export interface SerialRow {

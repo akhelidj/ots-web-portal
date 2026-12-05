@@ -32,8 +32,8 @@ import { SerialInspectionReactiveFormComponent } from '@portal/features/inspecti
 import {
   TemplateFormDefinition,
   definitionToFormSchema,
-} from '@portal/features/templates/schemas/definition-to-form-schema';
-import { SectionSchema } from '@portal/features/templates/schemas/drill-pipe-v1.schema';
+} from '@portal/core/schemas/definition-to-form-schema';
+import { SectionSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
 import {
   HeaderReportView,
   InspectionReportHeaderComponent,

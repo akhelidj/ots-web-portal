@@ -18,7 +18,7 @@
  */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { InspectionReportHeaderEditComponent } from './inspection-report-header-edit.component';
-import { TemplateFormDefinition } from '@portal/features/templates/schemas/definition-to-form-schema';
+import { TemplateFormDefinition } from '@portal/core/schemas/definition-to-form-schema';
 
 /**
  * A synthetic, NON-drill-pipe flat definition. Its header labels ("Cert Number",

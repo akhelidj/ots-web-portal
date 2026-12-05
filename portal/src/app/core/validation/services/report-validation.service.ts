@@ -3,13 +3,13 @@ import {
   LocalInspectionReport,
   LocalSerialNumber,
 } from '@portal/core/offline/models/types';
-import { FormSchema } from '@portal/features/templates/schemas/drill-pipe-v1.schema';
+import { FormSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
 import {
   definitionToFormSchema,
   dispositionRequired,
   resolveDisposition,
   TemplateFormDefinition,
-} from '@portal/features/templates/schemas/definition-to-form-schema';
+} from '@portal/core/schemas/definition-to-form-schema';
 
 export interface ValidationIssue {
   code: string;

@@ -18,7 +18,7 @@ import { InspectionReportStatus as S, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { InspectionReportWorkflowService } from '../workflow/inspection-report-workflow.service';
 import { RevisionService } from '../revision/revision.service';
-import { GateDefinition } from '../workflow/approval-gate';
+import { GateDefinition } from '../common/approval-gate';
 import { SignaturesService, SignatureActor } from './signatures.service';
 import { AttachmentStorage } from '../storage/attachment-storage.types';
 import {

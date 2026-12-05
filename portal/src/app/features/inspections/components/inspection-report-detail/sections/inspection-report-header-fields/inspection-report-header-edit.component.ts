@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { sameContent } from '@portal/shared/utils/same-content';
+import { sameContent } from '@portal/core/utils/same-content';
 import {
   AbstractControl,
   FormBuilder,
@@ -20,16 +20,16 @@ import {
 import {
   FieldSchema,
   FormSchema,
-} from '@portal/features/templates/schemas/drill-pipe-v1.schema';
+} from '@portal/core/schemas/drill-pipe-v1.schema';
 import {
   TemplateFormDefinition,
   definitionToFormSchema,
   SystemRoleValues,
-} from '@portal/features/templates/schemas/definition-to-form-schema';
+} from '@portal/core/schemas/definition-to-form-schema';
 import {
   isObjectListRowEmpty,
   toObjectListRow,
-} from '@portal/features/templates/schemas/object-list-field';
+} from '@portal/core/schemas/object-list-field';
 import { DefinitionFieldInputComponent } from '@portal/features/inspections/components/definition-field-input/definition-field-input.component';
 import { SystemFieldRowComponent } from './system-field-row.component';
 

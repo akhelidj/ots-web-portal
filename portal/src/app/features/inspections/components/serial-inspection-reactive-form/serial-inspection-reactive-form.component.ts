@@ -19,13 +19,13 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { FormSchema } from '@portal/features/templates/schemas/drill-pipe-v1.schema';
+import { FormSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
 import {
   TemplateFormDefinition,
   definitionToFormSchema,
-} from '@portal/features/templates/schemas/definition-to-form-schema';
-import { toObjectListRow } from '@portal/features/templates/schemas/object-list-field';
-import { sameContent } from '@portal/shared/utils/same-content';
+} from '@portal/core/schemas/definition-to-form-schema';
+import { toObjectListRow } from '@portal/core/schemas/object-list-field';
+import { sameContent } from '@portal/core/utils/same-content';
 import { DefinitionFieldInputComponent } from '@portal/features/inspections/components/definition-field-input/definition-field-input.component';
 
 /**

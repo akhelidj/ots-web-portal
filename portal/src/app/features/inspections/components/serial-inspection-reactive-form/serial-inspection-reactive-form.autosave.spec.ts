@@ -6,7 +6,7 @@
  */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { SerialInspectionReactiveFormComponent } from './serial-inspection-reactive-form.component';
-import { TemplateFormDefinition } from '@portal/features/templates/schemas/definition-to-form-schema';
+import { TemplateFormDefinition } from '@portal/core/schemas/definition-to-form-schema';
 
 const DEFINITION: TemplateFormDefinition = {
   templateKey: 'ARBITRARY_REPORT',

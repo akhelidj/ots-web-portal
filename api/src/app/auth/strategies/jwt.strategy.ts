@@ -3,7 +3,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { UserRole } from '@prisma/client';
-import { AuthenticatedUser } from '../authenticated-request';
+import { AuthenticatedUser } from '../../common/authenticated-request';
 import { PrismaService } from '../../prisma/prisma.service';
 
 /**

@@ -1,4 +1,4 @@
-import { ReportLifecycleRailComponent } from '@portal/shared/components/report-lifecycle-rail/report-lifecycle-rail.component';
+import { ReportLifecycleRailComponent } from '@portal/features/inspections/components/report-lifecycle-rail/report-lifecycle-rail.component';
 import {
   Component,
   inject,
@@ -85,9 +85,9 @@ import {
   definitionToFormSchema,
   resolveDisposition,
   SystemRoleValues,
-} from '@portal/features/templates/schemas/definition-to-form-schema';
+} from '@portal/core/schemas/definition-to-form-schema';
 import { computeStatistics } from '@portal/features/inspections/statistics/computed-statistics';
-import { SectionSchema } from '@portal/features/templates/schemas/drill-pipe-v1.schema';
+import { SectionSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
 import { eventLabel } from '@portal/features/metrics/report-timeline';
 import { InspectionReportHeaderComponent } from './sections/inspection-report-header/inspection-report-header.component';
 import { InspectionReportHeaderFieldsComponent } from './sections/inspection-report-header-fields/inspection-report-header-fields.component';

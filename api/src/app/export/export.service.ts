@@ -31,7 +31,7 @@ import {
 } from '@prisma/client';
 import { InspectionData, Snapshot } from '../common/inspection-data.types';
 import { assembleSnapshotHeader } from '../common/snapshot-header';
-import { resolveDisposition } from '../workflow/approval-gate';
+import { resolveDisposition } from '../common/approval-gate';
 import { embedSignatures, SignatureImage } from './signature-embed';
 import { PdfConverterService } from './pdf-converter.service';
 import { prepareWorkbookForPdf } from './pdf-page-setup';
