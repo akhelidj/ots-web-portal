@@ -27,6 +27,8 @@ type ApprovalBatchView = {
 })
 export class InspectionReportApprovalBatchesComponent {
   @Input() userRole = '';
+  /** Off on a customer's screen: never who submitted or reviewed. */
+  @Input() showNames = true;
   @Input() roleRoute = '';
   @Input() batches: ApprovalBatchView[] = [];
   @Input() selectedIds: ReadonlySet<string> = new Set<string>();

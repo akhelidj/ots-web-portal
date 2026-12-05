@@ -1197,6 +1197,11 @@ export class InspectionReportDetailComponent
     // Enrich logs with user names
     const enrichedLogs = [];
     for (const log of logs) {
+      // A customer sees stages only, never who handled them.
+      if (this.isCustomer()) {
+        enrichedLogs.push({ ...log, userName: '' });
+        continue;
+      }
       let userName = log.userName || '';
       if (!userName && log.userId) {
         const u = await this.userRepo.getById(log.userId);

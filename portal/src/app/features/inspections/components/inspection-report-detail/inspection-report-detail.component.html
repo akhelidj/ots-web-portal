@@ -1149,6 +1149,7 @@
             <app-inspection-report-approval-batches
               [userRole]="userRole()"
               [roleRoute]="userRole().toLowerCase()"
+              [showNames]="!isCustomer()"
               [batches]="approvalBatches()"
               [selectedIds]="selectedInBatch()"
               [isActioning]="isActioningBatch"
@@ -1236,6 +1237,7 @@
           <div class="animate-in fade-in duration-300">
             <app-inspection-report-transition-history
               [logs]="enrichedTransitionLogs()"
+              [showNames]="!isCustomer()"
             />
           </div>
         }

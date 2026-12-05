@@ -60,11 +60,13 @@
           <div class="min-w-0 flex-grow pb-2">
             <!-- Header: Name + Time -->
             <div class="flex items-center justify-between gap-2 mb-1">
-              <span
-                class="text-sm font-bold text-gray-900 group-hover:text-primary transition-colors truncate"
-              >
-                {{ log.userName || 'System' }}
-              </span>
+              @if (showNames) {
+                <span
+                  class="text-sm font-bold text-gray-900 group-hover:text-primary transition-colors truncate"
+                >
+                  {{ log.userName || 'System' }}
+                </span>
+              }
               <span
                 class="text-[10px] sm:hidden font-bold text-gray-400 uppercase tracking-tighter shrink-0"
               >

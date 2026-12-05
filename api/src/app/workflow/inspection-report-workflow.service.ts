@@ -162,7 +162,10 @@ export class InspectionReportWorkflowService {
     };
   }
 
-  async getTransitions(user: { tenantId: string }, reportId: string) {
+  async getTransitions(
+    user: { tenantId: string; role?: UserRole },
+    reportId: string,
+  ) {
     // Escalate tenant validation
     const report = await this.prisma.inspectionReport.findFirst({
       where: { id: reportId, tenantId: user.tenantId },
@@ -185,22 +188,25 @@ export class InspectionReportWorkflowService {
     });
 
     // Who did it, by name: the portal cannot look users up itself (the user list is
-    // admin-only), so the history carries the names it needs.
-    const actors = await this.prisma.user.findMany({
-      where: {
-        tenantId: user.tenantId,
-        id: {
-          in: [
-            ...new Set(
-              transitionLogs
-                .map((l) => l.userId)
-                .filter((id): id is string => id !== null),
-            ),
-          ],
-        },
-      },
-      select: { id: true, name: true, email: true },
-    });
+    // admin-only), so the history carries the names it needs — except for a customer.
+    const actors =
+      user.role === UserRole.CUSTOMER
+        ? []
+        : await this.prisma.user.findMany({
+            where: {
+              tenantId: user.tenantId,
+              id: {
+                in: [
+                  ...new Set(
+                    transitionLogs
+                      .map((l) => l.userId)
+                      .filter((id): id is string => id !== null),
+                  ),
+                ],
+              },
+            },
+            select: { id: true, name: true, email: true },
+          });
     const nameOf = new Map(actors.map((u) => [u.id, u.name || u.email]));
 
     return transitionLogs.map((log) => {
@@ -219,7 +225,11 @@ export class InspectionReportWorkflowService {
       }
       return {
         ...log,
-        userName: (log.userId && nameOf.get(log.userId)) || null,
+        // A customer sees the stages, never who handled them.
+        userName:
+          user.role === UserRole.CUSTOMER
+            ? null
+            : (log.userId && nameOf.get(log.userId)) || null,
         reason: minDiff < 10000 && closestAudit ? closestAudit.reason : null,
       };
     });

@@ -331,6 +331,32 @@ describe('InspectionReport workflow state transitions (foundation baseline) [int
         'bob@example.com',
       );
     });
+
+    it('never names the actor to a customer: stages only', async () => {
+      const { tenant, report } = await newDraftReport();
+      const named = await prisma.user.create({
+        data: {
+          email: 'ada@example.com',
+          name: 'Ada Lovelace',
+          role: UserRole.ADMIN,
+          tenantId: tenant.id,
+          passwordHash: 'x',
+        },
+      });
+      await workflow.transition(
+        { id: named.id, tenantId: tenant.id, role: UserRole.ADMIN },
+        report.id,
+        InspectionReportStatus.RECEIVED,
+        1,
+      );
+      const history = await workflow.getTransitions(
+        { tenantId: tenant.id, role: UserRole.CUSTOMER },
+        report.id,
+      );
+      expect(history).toHaveLength(1);
+      expect(history[0]?.toStatus).toBe(InspectionReportStatus.RECEIVED);
+      expect(history[0]?.userName).toBeNull();
+    });
   });
 
   describe('illegal transitions are rejected', () => {
