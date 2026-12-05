@@ -15,7 +15,7 @@
  */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { InspectionReportHeaderFieldsComponent } from './inspection-report-header-fields.component';
-import { TemplateFormDefinition } from '@portal/features/templates/schemas/definition-to-form-schema';
+import { TemplateFormDefinition } from '@portal/core/schemas/definition-to-form-schema';
 
 /**
  * A REGION (drill-pipe-shaped) definition with section-less header fields — the shape the

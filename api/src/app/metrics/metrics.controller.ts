@@ -2,7 +2,7 @@ import { Controller, Get, Req, UseGuards } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
-import { AuthenticatedRequest } from '../auth/authenticated-request';
+import { AuthenticatedRequest } from '../common/authenticated-request';
 import { MetricsService } from './metrics.service';
 
 /** Admin-only operational metrics. */

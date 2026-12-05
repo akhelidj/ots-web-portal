@@ -23,6 +23,8 @@ defects and constraints, see [`../KNOWN-ISSUES.md`](../KNOWN-ISSUES.md).
   naming. (See ADR-0005.)
 - [REWORK Rules Consumer](rework-rules-consumer.md) — the rules interpreter behind
   rework child reports and its equivalence proof. (See ADR-0010.)
+- [Module Boundaries](module-boundaries.md) — layering rules and the architecture guard
+  tests that enforce them (no cycles; `core ← shared ← features`).
 
 Signatures ([ADR-0012](../adr/0012-signatures.md)) and free-entry statistics
 ([ADR-0013](../adr/0013-free-entry-report-statistics.md)) are documented in their ADRs and

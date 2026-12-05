@@ -14,7 +14,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { InspectionData } from '../common/inspection-data.types';
-import { resolveDisposition } from '../workflow/approval-gate';
+import { resolveDisposition } from '../common/approval-gate';
 
 @Injectable()
 export class ChildReportsService {

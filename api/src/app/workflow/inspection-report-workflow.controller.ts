@@ -1,7 +1,7 @@
 import { Controller, Post, Get, Body, Param, Req } from '@nestjs/common';
 import { InspectionReportWorkflowService } from './inspection-report-workflow.service';
 import { InspectionReportStatus } from '@prisma/client';
-import { AuthenticatedRequest } from '../auth/authenticated-request';
+import { AuthenticatedRequest } from '../common/authenticated-request';
 
 interface TransitionRequestDto {
   toStatus: InspectionReportStatus;

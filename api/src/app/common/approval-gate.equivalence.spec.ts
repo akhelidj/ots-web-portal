@@ -19,7 +19,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { BadRequestException } from '@nestjs/common';
 import { SerialDisposition } from '@prisma/client';
-import { InspectionData } from '../common/inspection-data.types';
+import { InspectionData } from './inspection-data.types';
 import {
   engineGate,
   enforce,

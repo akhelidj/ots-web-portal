@@ -8,7 +8,7 @@
  * each is sent whole (server value overlaid with the chosen leaves) because the API replaces
  * a top-level JSON value rather than merging into it.
  */
-import { sameContent } from '@portal/shared/utils/same-content';
+import { sameContent } from '@portal/core/utils/same-content';
 
 export type Side = 'mine' | 'server';
 

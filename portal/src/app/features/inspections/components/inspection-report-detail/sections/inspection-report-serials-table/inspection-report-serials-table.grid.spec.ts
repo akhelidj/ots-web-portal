@@ -5,7 +5,7 @@
  */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { LocalSerialNumber } from '@portal/core/offline/models/types';
-import { SectionSchema } from '@portal/features/templates/schemas/drill-pipe-v1.schema';
+import { SectionSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
 import {
   GridRowSave,
   InspectionReportSerialsTableComponent,

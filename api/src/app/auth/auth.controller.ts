@@ -15,7 +15,7 @@ import { AuthService } from './auth.service';
 import { AuthGuard } from '@nestjs/passport';
 import { Public } from '../common/decorators/public.decorator';
 import { AllowWithoutSignature } from '../common/decorators/allow-without-signature.decorator';
-import { AuthenticatedRequest } from './authenticated-request';
+import { AuthenticatedRequest } from '../common/authenticated-request';
 
 @Controller('auth')
 export class AuthController {

@@ -1,7 +1,7 @@
 import { Controller, Post, Get, Body, Param, Req } from '@nestjs/common';
 import { ChildReportWorkflowService } from './child-report-workflow.service';
 import { ChildReportStatus } from '@prisma/client';
-import { AuthenticatedRequest } from '../auth/authenticated-request';
+import { AuthenticatedRequest } from '../common/authenticated-request';
 
 interface TransitionRequestDto {
   toStatus: ChildReportStatus;

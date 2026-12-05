@@ -12,7 +12,7 @@ import type { Response } from 'express';
 import { UserRole } from '@prisma/client';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
-import { AuthenticatedRequest } from '../auth/authenticated-request';
+import { AuthenticatedRequest } from '../common/authenticated-request';
 import { CustomerBrandingService } from './customer-branding.service';
 
 /**

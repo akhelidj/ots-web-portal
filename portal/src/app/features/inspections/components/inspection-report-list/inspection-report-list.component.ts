@@ -1,5 +1,5 @@
 import { RevealDirective } from '@portal/shared/directives/reveal.directive';
-import { ReportLifecycleRailComponent } from '@portal/shared/components/report-lifecycle-rail/report-lifecycle-rail.component';
+import { ReportLifecycleRailComponent } from '@portal/features/inspections/components/report-lifecycle-rail/report-lifecycle-rail.component';
 import {
   Component,
   inject,

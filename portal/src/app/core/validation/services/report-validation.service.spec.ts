@@ -2,7 +2,7 @@ import {
   ReportValidationService,
   ValidationResult,
 } from './report-validation.service';
-import { DRILL_PIPE_V1_SCHEMA } from '@portal/features/templates/schemas/drill-pipe-v1.schema';
+import { DRILL_PIPE_V1_SCHEMA } from '@portal/core/schemas/drill-pipe-v1.schema';
 import {
   LocalInspectionReport,
   LocalSerialNumber,

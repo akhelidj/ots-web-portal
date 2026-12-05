@@ -6,7 +6,7 @@ import { environment } from '@app-env/environment';
 import type {
   StatisticCondition,
   StatisticDefinition,
-} from '@portal/features/inspections/statistics/statistic-rules';
+} from '@portal/core/statistics/statistic-rules';
 import { APP_ROLES } from '@portal/core/constants/app.constants';
 import {
   DataHydrationContext,

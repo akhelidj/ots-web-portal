@@ -1,9 +1,9 @@
 import { LocalSerialNumber } from '@portal/core/offline/models/types';
-import { SectionSchema } from '@portal/features/templates/schemas/drill-pipe-v1.schema';
+import { SectionSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
 import {
   serialReworkLabel,
   TemplateFormDefinition,
-} from '@portal/features/templates/schemas/definition-to-form-schema';
+} from '@portal/core/schemas/definition-to-form-schema';
 
 /**
  * Shared, definition-driven serial-matrix derivation.

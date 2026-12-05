@@ -11,9 +11,7 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '@app-env/environment';
 import { APP_ROLES } from '@portal/core/constants/app.constants';
 import { SessionService } from '@portal/core/auth/services/session.service';
-import { brandPalette, isBrandColor } from './brand-palette';
-
-export type ThemeMode = 'light' | 'dark';
+import { brandPalette, isBrandColor, type ThemeMode } from './brand-palette';
 
 /** `GET /me/branding` — the signed-in customer's branding. */
 export interface CustomerBranding {

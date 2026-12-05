@@ -14,6 +14,7 @@ Working reference for this monorepo: fast orientation that points into the autho
 
 ## Architecture Spine
 
+- **Module boundaries are test-enforced** ([`docs/architecture/module-boundaries.md`](docs/architecture/module-boundaries.md)): `architecture.spec.ts` in each app fails on any import cycle, on portal layering violations (`core ← shared ← features`, feature→feature only via an allow-list) and on API foundation modules importing business modules. Put shared pieces in the lowest layer that serves them (`core/schemas`, `core/statistics`, API `common/`).
 - **`PrismaService` is the single DB gateway** — every backend service depends on it; nothing else touches the DB.
 - **Optimistic concurrency, everywhere:** read-compare-then-guarded-write. Client sends last-known `version`; server compares the freshly-read row (→ `ConflictException`) **and** re-checks inside the txn with `updateMany({ where: { version } })`, throwing again if `count === 0`. Every write does `version + 1`. Follow this pattern for any new mutable entity.
 - **Auth is default-deny.** A global JWT guard — `DefaultDenyGuard` at `api/src/app/common/guards/default-deny.guard.ts` — authenticates every route; RBAC via `@Roles()` + `RolesGuard`. **New public routes must be marked `@Public`** or they silently 401.

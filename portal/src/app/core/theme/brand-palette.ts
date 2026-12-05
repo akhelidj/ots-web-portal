@@ -9,7 +9,9 @@
  * as inline custom properties on <html>, overriding the stylesheet defaults.
  */
 
-import type { ThemeMode } from './theme.service';
+/** The two colour schemes. Lives here (not in ThemeService) so the palette maths depends on
+ *  nothing but itself. */
+export type ThemeMode = 'light' | 'dark';
 
 export type PaletteVars = Record<string, string>;
 

@@ -17,7 +17,7 @@ import { InspectionReportStatus, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { InspectionReportWorkflowService } from './inspection-report-workflow.service';
 import { RevisionService } from '../revision/revision.service';
-import { GateDefinition } from './approval-gate';
+import { GateDefinition } from '../common/approval-gate';
 import { INSPECTOR_SIGNATURE_SLOT } from '../signatures/freeze-signature';
 import { seedTenant, resetInspectionDomain } from '../../../test/seed-helpers';
 
