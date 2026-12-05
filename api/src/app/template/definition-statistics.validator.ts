@@ -3,6 +3,7 @@ import {
   CONDITION_OPS,
   DISPOSITION_FIELD,
   FIELD_COUNT_AGGREGATE,
+  MANUAL_AGGREGATE,
   NUMERIC_AGGREGATES,
   NUMERIC_OPS,
   STATISTIC_AGGREGATES,
@@ -89,6 +90,11 @@ export function validateStatistics(candidate: CandidateDefinition): Outcome {
       }
     } else if (r.of !== undefined) {
       return fail(`${label} (${r.aggregate}) cannot name a field in "of".`);
+    }
+    if (r.aggregate === MANUAL_AGGREGATE && r.conditions?.length > 0) {
+      return fail(
+        `${label} is entered by hand in the report header, so it cannot have conditions.`,
+      );
     }
     if (r.aggregate === FIELD_COUNT_AGGREGATE && r.conditions.length === 0) {
       return fail(

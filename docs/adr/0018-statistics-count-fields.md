@@ -24,3 +24,11 @@ Entering a statistic manually (no conditions) and an explicit "points to serials
 ## Consequences
 
 "Connections rejected" is expressible. Authors choose between joints and fields explicitly, and the two answers differ only when one serial can satisfy several of the rule's fields.
+
+## Addendum — manual statistics
+
+Some figures no rule can express. A statistic may therefore use the `manual` aggregate: no
+conditions, nothing computed. Its value is typed on the report's statistics card by whoever may
+edit the report header, and saved under the statistic's key in the report's `headerData` — no new
+storage, no change to the sync core. The export reads it from the snapshot header, so a revision
+export freezes it with the rest. Validation: a `manual` rule may not carry conditions or `of`.

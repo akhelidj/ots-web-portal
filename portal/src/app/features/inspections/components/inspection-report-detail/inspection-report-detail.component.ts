@@ -573,10 +573,44 @@ export class InspectionReportDetailComponent
       ? computeStatistics(
           this.report()?.definitionJson as TemplateFormDefinition | null,
           this.serials(),
+          (this.report()?.headerData as Record<string, unknown> | null) ??
+            undefined,
         )
       : []),
     ...(this.report()?.statistics ?? []),
   ]);
+
+  /** A manual statistic is typed by whoever may edit the report's header. */
+  public canEditManualStatistics(): boolean {
+    return (
+      this.isInspectorCapable() &&
+      !!this.uiState?.actions?.['IR_EDIT_META']?.visible
+    );
+  }
+
+  /** Save a manual statistic's typed value into the report's header data (merged). */
+  public async onSaveManualStatistic(e: {
+    field: string;
+    value: string;
+  }): Promise<void> {
+    this.formError = '';
+    try {
+      const r = this.report();
+      const merged: Record<string, unknown> = {
+        ...(r?.headerData && typeof r.headerData === 'object'
+          ? (r.headerData as Record<string, unknown>)
+          : {}),
+        [e.field]: e.value,
+      };
+      await this.irService.saveReportUpdates(this.reportId, {
+        headerData: merged,
+      });
+      await this.refreshData();
+    } catch (error) {
+      this.formError =
+        (error as Error).message || 'Failed to save the statistic.';
+    }
+  }
 
   // Serials modal — opened by clicking a statistic that lists serials.
   public activeStatistic = signal<ReportStatistic | null>(null);

@@ -19,6 +19,7 @@ export const DISPOSITION_FIELD = '$disposition';
 export const STATISTIC_AGGREGATES = [
   'count',
   'countFields',
+  'manual',
   'percent',
   'sum',
   'avg',
@@ -75,6 +76,12 @@ export interface StatisticCondition {
 
 /** Aggregates that count, and therefore need at least one condition to count fields of. */
 export const FIELD_COUNT_AGGREGATE = 'countFields';
+
+/**
+ * The fallback for a figure no rule can express: nothing is computed, the value is typed into
+ * the report's header (like any metadata field). A manual rule carries no conditions.
+ */
+export const MANUAL_AGGREGATE = 'manual';
 
 export interface StatisticDefinition {
   /** Key of the header field (type `statistic`) this rule belongs to. */
@@ -213,6 +220,8 @@ export function evaluateStatistic(
     case 'count':
       value = matched.length;
       break;
+    case 'manual':
+      return { field: rule.field, value: null, matches: [] };
     case 'countFields':
       value = serials.reduce((sum, s) => sum + fieldHits(rule, s), 0);
       break;

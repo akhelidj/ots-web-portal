@@ -115,4 +115,38 @@ describe('computeStatistics (ADR-0015)', () => {
       computeStatistics({ ...DEFINITION, statistics: undefined }, serials),
     ).toEqual([]);
   });
+
+  describe('a manual statistic', () => {
+    const MANUAL = {
+      ...DEFINITION,
+      fields: [stat('visual', 'Visual rejects')],
+      statistics: [
+        {
+          field: 'visual',
+          aggregate: 'manual',
+          combinator: 'and',
+          conditions: [],
+        },
+      ],
+    } as unknown as TemplateFormDefinition;
+
+    it('shows what was typed on the report, with no serials', () => {
+      expect(computeStatistics(MANUAL, serials, { visual: ' 7 ' })).toEqual([
+        {
+          id: 'stat:visual',
+          label: 'Visual rejects',
+          value: '7',
+          serials: [],
+          manualField: 'visual',
+        },
+      ]);
+    });
+
+    it('shows a dash until something is typed', () => {
+      expect(computeStatistics(MANUAL, serials)[0]).toMatchObject({
+        value: '—',
+        manualField: 'visual',
+      });
+    });
+  });
 });

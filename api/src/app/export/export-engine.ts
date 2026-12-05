@@ -4,6 +4,7 @@ import { expandRegionAndSubstitute } from './mappings/xlsx-token-engine';
 import {
   evaluateStatistic,
   formatStatisticValue,
+  MANUAL_AGGREGATE,
   StatisticDefinition,
 } from '../statistics/statistic-rules';
 import {
@@ -119,6 +120,11 @@ function statisticText(
 ): string {
   const rule = def.statistics?.find((s) => s.field === field);
   if (!rule) return '';
+  // A manual statistic is typed into the report header, not computed.
+  if (rule.aggregate === MANUAL_AGGREGATE) {
+    const typed = (snapshot.header as Record<string, unknown>)[field];
+    return typed === null || typed === undefined ? '' : String(typed).trim();
+  }
   const result = evaluateStatistic(rule, snapshot.serialNumbers);
   return formatStatisticValue(rule, result.value);
 }

@@ -798,21 +798,32 @@
                 }
               </div>
 
-              <ng-container
-                [ngTemplateOutlet]="conditionsEditor"
-                [ngTemplateOutletContext]="{
-                  draft: draft,
-                  key: row.token,
-                  lead:
-                    draft.aggregate === 'countFields'
-                      ? 'Count every field that satisfies'
-                      : 'Count serials where',
-                  empty:
-                    draft.aggregate === 'countFields'
-                      ? 'Add at least one condition — the statistic counts the fields they are on.'
-                      : 'No conditions — every serial is counted.',
-                }"
-              ></ng-container>
+              @if (draft.aggregate === 'manual') {
+                <p
+                  class="text-xs text-neutral-500"
+                  [attr.data-testid]="'stat-manual-hint-' + row.token"
+                >
+                  Nothing is calculated. Whoever may edit the report types this
+                  value on its statistics card. Use it for figures no rule can
+                  express.
+                </p>
+              } @else {
+                <ng-container
+                  [ngTemplateOutlet]="conditionsEditor"
+                  [ngTemplateOutletContext]="{
+                    draft: draft,
+                    key: row.token,
+                    lead:
+                      draft.aggregate === 'countFields'
+                        ? 'Count every field that satisfies'
+                        : 'Count serials where',
+                    empty:
+                      draft.aggregate === 'countFields'
+                        ? 'Add at least one condition — the statistic counts the fields they are on.'
+                        : 'No conditions — every serial is counted.',
+                  }"
+                ></ng-container>
+              }
             </div>
           }
 

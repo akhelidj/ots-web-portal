@@ -161,6 +161,20 @@ describe('statistics authoring (ADR-0015)', () => {
     expect(verdict(dto([{ ...rule, of: 'odMin' }])).ok).toBe(false); // "of" is for sum/avg/min/max only
   });
 
+  it('accepts a manual statistic with no conditions, and refuses one with conditions', () => {
+    const manual: StatisticDefinition = {
+      field: 'boxRepair',
+      aggregate: 'manual',
+      combinator: 'and',
+      conditions: [],
+    };
+    expect(verdict(dto([manual]))).toEqual({ ok: true });
+    const bad = verdict(dto([{ ...manual, conditions: BOX_RULE.conditions }]));
+    expect(bad.ok).toBe(false);
+    expect(JSON.stringify(bad)).toContain('cannot have conditions');
+    expect(verdict(dto([{ ...manual, of: 'odMax' }])).ok).toBe(false);
+  });
+
   it('accepts a numeric aggregate over a number field', () => {
     expect(
       verdict(dto([{ ...BOX_RULE, aggregate: 'avg', of: 'odMax' }])),

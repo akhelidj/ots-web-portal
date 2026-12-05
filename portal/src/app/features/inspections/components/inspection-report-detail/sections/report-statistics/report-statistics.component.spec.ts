@@ -47,6 +47,42 @@ describe('ReportStatisticsComponent (read-only cards)', () => {
     },
   );
 
+  describe('a manual statistic', () => {
+    const MANUAL: ReportStatistic = {
+      id: 'stat:visual',
+      label: 'Visual rejects',
+      value: '—',
+      serials: [],
+      manualField: 'visual',
+    };
+    const input = () =>
+      el().querySelector<HTMLInputElement>(
+        '[data-testid="manual-stat-visual"]',
+      );
+
+    it('is typed into the card by someone who may edit, and saved on change', () => {
+      c.statistics = [MANUAL];
+      c.canEditManual = true;
+      const saved: { field: string; value: string }[] = [];
+      c.manualSave.subscribe((e) => saved.push(e));
+      f.detectChanges();
+      const box = input();
+      expect(box).not.toBeNull();
+      expect(box?.value).toBe('');
+      box!.value = ' 7 ';
+      box!.dispatchEvent(new Event('change'));
+      expect(saved).toEqual([{ field: 'visual', value: '7' }]);
+    });
+
+    it('is read-only for everyone else', () => {
+      c.statistics = [MANUAL];
+      c.canEditManual = false;
+      f.detectChanges();
+      expect(input()).toBeNull();
+      expect(el().textContent).toContain('Visual rejects');
+    });
+  });
+
   it('only a card with serials is clickable, and it emits the statistic', () => {
     c.statistics = STATS;
     const opened: ReportStatistic[] = [];

@@ -87,9 +87,21 @@
                 class="page-section p-5 flex flex-col justify-center text-center items-center"
               >
                 <span class="stat-label">{{ stat.label }}</span>
-                <span class="stat-value text-3xl text-neutral-900">{{
-                  stat.value
-                }}</span>
+                @if (stat.manualField && canEditManual) {
+                  <input
+                    type="text"
+                    class="stat-value text-3xl text-neutral-900 w-full text-center bg-transparent border-b border-neutral-300 focus:outline-none focus:border-primary"
+                    [attr.data-testid]="'manual-stat-' + stat.manualField"
+                    [attr.aria-label]="stat.label"
+                    [value]="stat.value === '—' ? '' : stat.value"
+                    (change)="saveManual(stat, $any($event.target).value)"
+                    (keydown.enter)="$any($event.target).blur()"
+                  />
+                } @else {
+                  <span class="stat-value text-3xl text-neutral-900">{{
+                    stat.value
+                  }}</span>
+                }
               </div>
             }
           }

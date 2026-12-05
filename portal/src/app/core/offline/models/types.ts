@@ -22,6 +22,8 @@ export interface ReportStatistic {
   label: string;
   value: string;
   serials: string[];
+  /** Set on a manual statistic (typed, not computed): the report header key its value lives under. */
+  manualField?: string;
 }
 
 export interface LocalInspectionReport {

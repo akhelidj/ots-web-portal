@@ -9,6 +9,7 @@ import {
 import {
   evaluateStatistic,
   formatStatisticValue,
+  MANUAL_AGGREGATE,
   StatisticSerial,
 } from '../../../core/statistics/statistic-rules';
 
@@ -25,6 +26,7 @@ export const COMPUTED_STATISTIC_PREFIX = 'stat:';
 export function computeStatistics(
   definition: TemplateFormDefinition | null | undefined,
   serials: readonly LocalSerialNumber[],
+  headerData: Record<string, unknown> = {},
 ): ReportStatistic[] {
   const rules = definition?.statistics ?? [];
   if (rules.length === 0) return [];
@@ -41,6 +43,21 @@ export function computeStatistics(
   return rules.flatMap((rule) => {
     const label = labels.get(rule.field);
     if (label === undefined) return [];
+    if (rule.aggregate === MANUAL_AGGREGATE) {
+      const typed = headerData[rule.field];
+      return [
+        {
+          id: `${COMPUTED_STATISTIC_PREFIX}${rule.field}`,
+          label,
+          value:
+            typed === null || typed === undefined || String(typed).trim() === ''
+              ? '—'
+              : String(typed).trim(),
+          serials: [],
+          manualField: rule.field,
+        },
+      ];
+    }
     const result = evaluateStatistic(rule, rows);
     return [
       {

@@ -195,6 +195,27 @@ describe('TemplateDefineComponent — Statistics step (ADR-0015)', () => {
     expect(c.buildDto().statistics?.[0]?.aggregate).toBe('count');
   });
 
+  it('lets the author enter a statistic manually: no conditions, valid at once', async () => {
+    const f = await render();
+    const c = f.componentInstance;
+    await makeStatisticField(f);
+    await toStatisticsStep(f);
+    await select(f, '[data-testid="stat-aggregate-{{boxRepair}}"]', 'manual');
+    expect(
+      q(f, '[data-testid="stat-manual-hint-{{boxRepair}}"]'),
+    ).not.toBeNull();
+    expect(q(f, '[data-testid="stat-add-cond-{{boxRepair}}"]')).toBeNull();
+    expect(c.statisticsStepValid()).toBe(true);
+    expect(c.buildDto().statistics).toEqual([
+      {
+        field: 'boxRepair',
+        aggregate: 'manual',
+        combinator: 'and',
+        conditions: [],
+      },
+    ]);
+  });
+
   it('counting fields explains itself and needs a condition', async () => {
     const f = await render();
     const c = f.componentInstance;

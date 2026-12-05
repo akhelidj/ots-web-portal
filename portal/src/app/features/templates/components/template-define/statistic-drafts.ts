@@ -49,6 +49,10 @@ export const AGGREGATE_OPTIONS: { value: StatisticAggregate; label: string }[] =
     { value: 'avg', label: 'Average of a number field' },
     { value: 'min', label: 'Smallest value of a number field' },
     { value: 'max', label: 'Largest value of a number field' },
+    {
+      value: 'manual',
+      label: 'Entered manually (no conditions) — typed on the report',
+    },
   ];
 
 export const NUMERIC_AGGREGATE_VALUES = ['sum', 'avg', 'min', 'max'];
@@ -166,7 +170,9 @@ export function ruleFromDraft(
     aggregate: d.aggregate,
     ...(NUMERIC_AGGREGATE_VALUES.includes(d.aggregate) ? { of: d.of } : {}),
     combinator: d.combinator,
-    conditions: d.conditions.map(conditionFromDraft),
+    // A manual statistic is typed, not computed: it carries no conditions.
+    conditions:
+      d.aggregate === 'manual' ? [] : d.conditions.map(conditionFromDraft),
   };
 }
 
@@ -175,6 +181,7 @@ export function draftComplete(
   d: StatisticDraft,
   fields: StatFieldInfo[],
 ): boolean {
+  if (d.aggregate === 'manual') return true;
   const byKey = new Map(fields.map((f) => [f.key, f]));
   // Counting fields needs fields to count: at least one condition.
   if (d.aggregate === 'countFields' && d.conditions.length === 0) return false;
@@ -198,6 +205,7 @@ export function describeDraft(
   d: StatisticDraft,
   fields: StatFieldInfo[],
 ): string {
+  if (d.aggregate === 'manual') return 'Entered manually on the report';
   const label = (key: string) =>
     fields.find((f) => f.key === key)?.label || key || '(field?)';
   const agg = AGGREGATE_OPTIONS.find((a) => a.value === d.aggregate)?.label;
