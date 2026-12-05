@@ -2686,6 +2686,31 @@ html[data-theme] h4 {
   padding-right: env(safe-area-inset-right, 0px);
 }
 
+/* The serials table reads as a real grid: a line between every row and column, a stronger
+   header, a closing line under the last row. Unlayered so it wins over the utility borders;
+   the fill-target dashed border and the empty-state row are left alone. */
+.serials-grid {
+  border: 1px solid #9ca3af;
+}
+.serials-grid th,
+.serials-grid td:not([colspan]) {
+  border-right: 1px solid #d1d5db;
+}
+.serials-grid td:not([colspan]):not(.border-dashed) {
+  border-bottom: 1px solid #d1d5db;
+}
+.serials-grid thead th {
+  border-bottom: 1px solid #9ca3af;
+  color: #1f2937;
+  background-color: #f3f4f6;
+}
+.serials-grid tbody td:not([colspan]) {
+  color: #111827;
+}
+.serials-grid tbody tr:last-child td:not([colspan]):not(.border-dashed) {
+  border-bottom: 1px solid #9ca3af;
+}
+
 /* iOS Safari zooms the page when a focused field's text is under 16px. Keep fields at 16px on
    touch screens (pinch-zoom itself stays available). */
 @media (hover: none) and (pointer: coarse) {
