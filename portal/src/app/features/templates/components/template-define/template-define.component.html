@@ -1271,9 +1271,7 @@
             <label class="flex flex-col gap-1">
               <span class="text-xs font-semibold text-gray-600">Value</span>
               <input
-                [type]="
-                  fieldInfo(cond.field)?.type === 'number' ? 'number' : 'text'
-                "
+                [type]="valueInputType(cond)"
                 [(ngModel)]="cond.value"
                 class="field-control"
                 aria-label="Value"

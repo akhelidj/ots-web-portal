@@ -18,6 +18,8 @@ const TOKENS: ExtractedToken[] = [
   { token: '{{sn}}', cell: 'A2', row: 2 },
   { token: '{{emi}}', cell: 'B2', row: 2 },
   { token: '{{wall}}', cell: 'C2', row: 2 },
+  { token: '{{seen}}', cell: 'D2', row: 2 },
+  { token: '{{note}}', cell: 'E2', row: 2 },
 ];
 
 describe('TemplateDefineComponent — Follow-up step (ADR-0017)', () => {
@@ -83,6 +85,9 @@ describe('TemplateDefineComponent — Follow-up step (ADR-0017)', () => {
     await type(f, '[data-testid="serial-options-{{emi}}"]', 'PASS, REWORK');
     await type(f, '[data-testid="serial-label-{{wall}}"]', 'Wall');
     await select(f, '[data-testid="serial-type-{{wall}}"]', 'number');
+    await type(f, '[data-testid="serial-label-{{seen}}"]', 'Seen on');
+    await select(f, '[data-testid="serial-type-{{seen}}"]', 'date');
+    await type(f, '[data-testid="serial-label-{{note}}"]', 'Note');
     await click(f, '[data-testid="wizard-next"]'); // → Follow-up
   }
 
@@ -146,6 +151,21 @@ describe('TemplateDefineComponent — Follow-up step (ADR-0017)', () => {
       childType: 'SCRAP',
       reportNumberSuffix: '_scrap',
     });
+  });
+
+  it('the value input follows the tested field type, like a statistic', async () => {
+    const f = await render();
+    await toFollowUpStep(f);
+    await click(f, '[data-testid="rework-enabled"]');
+    const value = () => q(f, '[data-testid="stat-cond-value"]') as HTMLElement;
+    await select(f, '[data-testid="stat-cond-field"]', 'emi');
+    expect(value().tagName).toBe('SELECT');
+    await select(f, '[data-testid="stat-cond-field"]', 'wall');
+    expect((value() as HTMLInputElement).type).toBe('number');
+    await select(f, '[data-testid="stat-cond-field"]', 'seen');
+    expect((value() as HTMLInputElement).type).toBe('date');
+    await select(f, '[data-testid="stat-cond-field"]', 'note');
+    expect((value() as HTMLInputElement).type).toBe('text');
   });
 
   it('can compare one serial field with another, like a statistic', async () => {
