@@ -957,6 +957,12 @@ export class TemplateDefineComponent implements OnInit {
     return this.statFields().find((f) => f.key === key);
   }
 
+  /** The native input that fits the tested field: number, date picker, or plain text. */
+  public valueInputType(cond: ConditionDraft): 'number' | 'date' | 'text' {
+    const type = this.fieldInfo(cond.field)?.type;
+    return type === 'number' ? 'number' : type === 'date' ? 'date' : 'text';
+  }
+
   public opsForCondition(cond: ConditionDraft): ConditionOp[] {
     return opsFor(this.fieldInfo(cond.field)?.type ?? 'text');
   }
