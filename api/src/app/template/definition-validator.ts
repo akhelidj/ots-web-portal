@@ -8,7 +8,10 @@ import {
 } from '../export/export-engine';
 import { engineGate, GateDefinition } from '../workflow/approval-gate';
 import { AUTHORABLE_SIGNERS } from '../signatures/signature-slots';
-import { validateStatistics } from './definition-statistics.validator';
+import {
+  validateConditions,
+  validateStatistics,
+} from './definition-statistics.validator';
 import { selectUpsertRule } from '../child-reports/rework-rules.interpreter';
 import { Snapshot } from '../common/inspection-data.types';
 import { InspectionReportStatus } from '@prisma/client';
@@ -328,14 +331,27 @@ export function validateDefinition(
   // 2+ upsert rules) throws and refuses the whole candidate at WRITE time, so a broken
   // rework rule can never reach a live report and fail at rework-sync runtime. The
   // interpreter is the oracle: this check cannot drift from what the live path accepts.
+  let reworkRule: ReturnType<typeof selectUpsertRule>;
   try {
-    selectUpsertRule(candidate.rules);
+    reworkRule = selectUpsertRule(candidate.rules);
   } catch (err) {
     return {
       ok: false,
       check: 'rework-rules',
       reason: `The rework rule is invalid: ${(err as Error).message}`,
     };
+  }
+  // A condition-list trigger (ADR-0017) reads serial fields exactly like a statistic does,
+  // so it is held to the same grammar: real serial fields, operators and values that fit.
+  if (reworkRule?.when.kind === 'conditions') {
+    const conditions = validateConditions(
+      candidate,
+      'The follow-up report rule',
+      'rework-rules',
+      reworkRule.when.combinator,
+      reworkRule.when.conditions,
+    );
+    if (!conditions.ok) return conditions;
   }
 
   return { ok: true };

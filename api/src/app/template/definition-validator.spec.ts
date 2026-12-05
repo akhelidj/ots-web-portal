@@ -456,6 +456,104 @@ describe('validateDefinition — rework rule (slice A) [unit]', () => {
 });
 
 /**
+ * ADR-0017 — the follow-up report trigger is a CONDITION LIST (the statistics grammar), so
+ * "when this serial matches ..." can combine several tests, compare two fields, test the
+ * disposition, etc. The builder emits it, the interpreter parses it, and the SAME condition
+ * validator that guards statistics refuses a bad one at write time.
+ */
+describe('validateDefinition — follow-up report conditions (ADR-0017) [unit]', () => {
+  function condDto(
+    over: Partial<NonNullable<DefineTemplateDto['reworkRule']>> = {},
+  ): DefineTemplateDto {
+    return {
+      ...validDto(),
+      reworkRule: {
+        combinator: 'or',
+        conditions: [
+          { field: 'emi', op: 'eq', value: 'FAIL' },
+          { field: 'emi', op: 'in', values: ['FAIL', 'PASS'] },
+        ],
+        childType: 'REWORK',
+        ...over,
+      },
+    };
+  }
+
+  it('the builder writes the condition list, with no legacy field/value', () => {
+    const rule = buildDefinition(META, condDto()).rules[0] as {
+      when: Record<string, unknown>;
+    };
+    expect(rule.when).toEqual({
+      combinator: 'or',
+      conditions: [
+        { field: 'emi', op: 'eq', value: 'FAIL' },
+        { field: 'emi', op: 'in', values: ['FAIL', 'PASS'] },
+      ],
+    });
+  });
+
+  it('accepts a well-formed condition list', () => {
+    expect(
+      validateDefinition(buildDefinition(META, condDto()), TOKENS),
+    ).toEqual({ ok: true });
+  });
+
+  it('refuses an empty list — it would raise a follow-up for every serial', () => {
+    expect(
+      validateDefinition(
+        buildDefinition(META, condDto({ conditions: [] })),
+        TOKENS,
+      ),
+    ).toMatchObject({ ok: false, check: 'rework-rules' });
+  });
+
+  it('refuses a condition on a field the serial does not have', () => {
+    expect(
+      validateDefinition(
+        buildDefinition(
+          META,
+          condDto({
+            conditions: [{ field: 'nope', op: 'eq', value: 'x' }],
+          }),
+        ),
+        TOKENS,
+      ),
+    ).toMatchObject({ ok: false, check: 'rework-rules' });
+  });
+
+  it('refuses an operator that does not fit the field, and a bad combinator', () => {
+    expect(
+      validateDefinition(
+        buildDefinition(
+          META,
+          condDto({ conditions: [{ field: 'emi', op: 'gt', value: '1' }] }),
+        ),
+        TOKENS,
+      ),
+    ).toMatchObject({ ok: false, check: 'rework-rules' });
+    expect(
+      validateDefinition(
+        buildDefinition(
+          META,
+          condDto({ combinator: 'xor' as unknown as 'and' }),
+        ),
+        TOKENS,
+      ),
+    ).toMatchObject({ ok: false, check: 'rework-rules' });
+  });
+
+  it('the legacy single field/equals shape is untouched', () => {
+    const dto: DefineTemplateDto = {
+      ...validDto(),
+      reworkRule: { field: 'emi', equals: 'REWORK', childType: 'REWORK' },
+    };
+    expect(
+      (buildDefinition(META, dto).rules[0] as { when: unknown }).when,
+    ).toEqual({ field: 'emi', op: 'eq', value: 'REWORK' });
+  });
+});
+
+/**
  * Field ROLES — a header field bound to a system-derived value via the engine's existing
  * computed tokens. The builder maps the role onto the computed name (no new computed
  * names); the validator enforces header-scope, a known role, role uniqueness, and — now —

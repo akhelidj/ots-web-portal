@@ -17,10 +17,12 @@ import { AppRole } from '@portal/core/constants/app.constants';
       <ul class="mt-4 space-y-2 text-sm text-neutral-700">
         <li>
           <strong>Automatic creation:</strong> The report's template can define
-          a rework rule (a field and the value that triggers it). Serials that
-          match are gathered automatically into one child report whose number is
-          the parent's plus a suffix. If a serial stops matching it is removed,
-          and an untouched child report with no serials disappears.
+          a follow-up rule: one or more conditions on the serial fields (for
+          example EMI is FAIL, or wall is less than 8), combined with all / any.
+          Serials that match are gathered automatically into one child report
+          whose number is the parent's plus a suffix. If a serial stops matching
+          it is removed, and an untouched child report with no serials
+          disappears.
         </li>
         @if (role === 'CUSTOMER') {
           <li>

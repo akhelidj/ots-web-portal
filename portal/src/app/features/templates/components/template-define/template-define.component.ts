@@ -47,7 +47,10 @@ import {
   StatFieldInfo,
   StatisticDraft,
 } from './statistic-drafts';
-import type { ConditionOp } from '@portal/features/inspections/statistics/statistic-rules';
+import type {
+  ConditionOp,
+  StatisticCondition,
+} from '@portal/features/inspections/statistics/statistic-rules';
 
 /**
  * Phase D — the Define-Template wizard, reshaped to a fixed FOUR-step flow that mirrors
@@ -118,12 +121,6 @@ export const HEADER_ROLE_OPTIONS: { value: FieldRole; label: string }[] = [
   { value: 'supervisorSignatureDate', label: 'Supervisor signature date' },
 ];
 
-/** One trigger-field choice for the rework rule (see the region-mode dropdown). */
-export interface TriggerFieldOption {
-  key: string;
-  label: string;
-}
-
 /**
  * One row of the describe state — one per extracted token. A token is claimed by AT MOST
  * one step: `header` true → a header field; otherwise it is a serial candidate and `serial`
@@ -151,20 +148,21 @@ export interface DescribeRow {
 }
 
 export type WizardStepKey =
-  'detect' | 'header' | 'serial' | 'statistics' | 'review';
+  'detect' | 'header' | 'serial' | 'statistics' | 'followup' | 'review';
 
 export interface WizardStep {
   key: WizardStepKey;
   label: string;
 }
 
-/** The base four-step sequence. A fifth, Statistics, is spliced in before Review only when
- *  a metadata field has type `statistic` (see `steps`), so templates without them are
- *  unchanged. */
+/** The base five-step sequence. Statistics is spliced in before Follow-up only when a
+ *  metadata field has type `statistic` (see `steps`), so templates without them skip it.
+ *  Follow-up is always shown: its first question is simply "do you want one?". */
 const BASE_STEPS: WizardStep[] = [
   { key: 'detect', label: 'Detect Tokens' },
   { key: 'header', label: 'Metadata' },
   { key: 'serial', label: 'Serial' },
+  { key: 'followup', label: 'Follow-up' },
   { key: 'review', label: 'Review & Save' },
 ];
 const STATISTICS_STEP: WizardStep = { key: 'statistics', label: 'Statistics' };
@@ -191,9 +189,13 @@ export const STEP_GUIDE: Record<
     question: 'How should each statistic be calculated?',
     hint: 'Describe a rule for every statistic field; it is computed from the serials.',
   },
+  followup: {
+    question: 'Should a follow-up report be raised automatically?',
+    hint: 'Optional. Choose which serials get one (for example a rework report). Skip it if you do not need it.',
+  },
   review: {
     question: 'Ready to save?',
-    hint: 'Name the template, set the export and follow-up options, then check the summary.',
+    hint: 'Name the template, set the export option, then check the summary.',
   },
 };
 
@@ -247,10 +249,11 @@ export class TemplateDefineComponent implements OnInit {
   // already notified by the DOM event, and two-way binding needs a plain field).
   public displayName = '';
   public reworkEnabled = false;
+  /** Which serials raise the follow-up report — the SAME condition list as a statistic's
+   *  (ADR-0017), edited by the same shared editor in the Follow-up step. */
+  public reworkDraft: StatisticDraft = emptyDraft();
   /** The sheet holds ONE serial: export emits one file per serial (`region.singleSerial`). */
   public singleSerial = false;
-  public reworkField = '';
-  public reworkEquals = '';
   public reworkChildType: ChildReportTypeChoice = 'REWORK';
   public reworkSuffix = '';
 
@@ -287,12 +290,12 @@ export class TemplateDefineComponent implements OnInit {
 
   public readonly currentStep = signal(0);
 
-  /** The wizard's steps: the base four, plus Statistics before Review when a metadata field
-   *  is a `statistic`. A METHOD (like the other row-derived checks): rows are edited in place
-   *  through ngModel, so a cached signal derivation would never see a type change. */
+  /** The wizard's steps: the base five, plus Statistics before Follow-up when a metadata
+   *  field is a `statistic`. A METHOD (like the other row-derived checks): rows are edited in
+   *  place through ngModel, so a cached signal derivation would never see a type change. */
   public steps(): WizardStep[] {
     return this.rows().some((r) => r.header && r.type === 'statistic')
-      ? [...BASE_STEPS.slice(0, -1), STATISTICS_STEP, ...BASE_STEPS.slice(-1)]
+      ? [...BASE_STEPS.slice(0, -2), STATISTICS_STEP, ...BASE_STEPS.slice(-2)]
       : BASE_STEPS;
   }
 
@@ -357,6 +360,10 @@ export class TemplateDefineComponent implements OnInit {
         return this.statisticsStepValid()
           ? ''
           : 'Finish the rule for every statistic.';
+      case 'followup':
+        return this.followUpStepValid()
+          ? ''
+          : 'Add at least one condition, and finish each one.';
       default:
         return '';
     }
@@ -515,12 +522,22 @@ export class TemplateDefineComponent implements OnInit {
     if (matched === 0) return;
     this.displayName = def.displayName ?? '';
     this.hydrateRework(def);
+    // The follow-up rule only survives when every field it tests is still a serial field.
+    const serialKeys = new Set(
+      rows
+        .filter((r) => r.serial && !r.header && r.role !== 'serialNumber')
+        .map((r) => strip(r.token)),
+    );
     if (
       this.reworkEnabled &&
-      !rows.some((r) => strip(r.token) === this.reworkField)
+      !this.reworkDraft.conditions.every(
+        (c) =>
+          serialKeys.has(c.field) &&
+          (c.rhs !== 'field' || serialKeys.has(c.valueField)),
+      )
     ) {
       this.reworkEnabled = false;
-      this.reworkField = '';
+      this.reworkDraft = emptyDraft();
     }
   }
 
@@ -545,22 +562,51 @@ export class TemplateDefineComponent implements OnInit {
   }
 
   /** Reverse-map the stored rework rule (`rules[0]`, the interpreter's `when`/`then` shape)
-   *  back onto the recap's scalar fields. Absent/malformed → no rule. */
+   *  back onto the Follow-up step. Both stored triggers load: the condition list (ADR-0017)
+   *  and the original single `field eq value` (shown as one "is" condition). Absent or
+   *  malformed -> no rule. */
   private hydrateRework(def: StoredDefinition): void {
     const rule = Array.isArray(def.rules) ? def.rules[0] : undefined;
     const r = (rule ?? {}) as {
-      when?: { field?: string; value?: unknown };
+      when?: {
+        field?: string;
+        value?: unknown;
+        combinator?: 'and' | 'or';
+        conditions?: StatisticCondition[];
+      };
       then?: { childType?: string; reportNumberSuffix?: string };
     };
-    const field = r.when?.field;
     const childType = r.then?.childType;
-    if (!field || !childType) {
+    const when = r.when;
+    let draft: StatisticDraft | undefined;
+    if (when?.conditions && when.combinator) {
+      draft = draftFromRule({
+        field: '',
+        aggregate: 'count',
+        combinator: when.combinator,
+        conditions: when.conditions,
+      });
+    } else if (when?.field) {
+      draft = draftFromRule({
+        field: '',
+        aggregate: 'count',
+        combinator: 'and',
+        conditions: [
+          {
+            field: when.field,
+            op: 'eq',
+            value: when.value == null ? '' : String(when.value),
+          },
+        ],
+      });
+    }
+    if (!draft || !childType) {
       this.reworkEnabled = false;
+      this.reworkDraft = emptyDraft();
       return;
     }
     this.reworkEnabled = true;
-    this.reworkField = field;
-    this.reworkEquals = r.when?.value == null ? '' : String(r.when.value);
+    this.reworkDraft = draft;
     this.reworkChildType = CHILD_REPORT_TYPES.includes(
       childType as ChildReportTypeChoice,
     )
@@ -794,20 +840,6 @@ export class TemplateDefineComponent implements OnInit {
     return token.replace(/^\{\{\s*/, '').replace(/\s*\}\}$/, '');
   }
 
-  /**
-   * The fields eligible as a rework trigger — the included SERIAL fields (what the
-   * interpreter matches on), minus the `serialNumber` marker (an identity, not a datum).
-   * A METHOD so it reflects in-place row edits by the time the author reaches Review.
-   */
-  public triggerFieldOptions(): TriggerFieldOption[] {
-    return this.serialRows()
-      .filter((r) => r.role !== 'serialNumber')
-      .map((r) => ({
-        key: this.stripToken(r.token),
-        label: r.label.trim() || r.token,
-      }));
-  }
-
   // ---------------------------------------------------------------------------
   // Per-step validity — ONE source of truth (gates "Next"; `submit()` reuses these).
   // ---------------------------------------------------------------------------
@@ -977,6 +1009,33 @@ export class TemplateDefineComponent implements OnInit {
     );
   }
 
+  /** Follow-up step: when on, at least one condition, each complete over fields that still
+   *  exist. Off -> nothing to check. */
+  public followUpStepValid(): boolean {
+    if (!this.reworkEnabled) return true;
+    return (
+      this.reworkDraft.conditions.length > 0 &&
+      draftComplete(this.reworkDraft, this.statFields())
+    );
+  }
+
+  /** The follow-up trigger in words ("where EMI is FAIL OR Wall is less than 8"). */
+  public followUpSummary(): string {
+    return describeDraft(this.reworkDraft, this.statFields()).replace(
+      /^.*? — /,
+      '',
+    );
+  }
+
+  /** Turning the follow-up on starts with one blank condition, so the author lands on
+   *  something to fill in rather than an empty list. */
+  public onFollowUpToggled(): void {
+    if (this.reworkEnabled && this.reworkDraft.conditions.length === 0) {
+      this.addCondition(this.reworkDraft);
+    }
+    this.clearSubmitFeedback();
+  }
+
   /** Plain-English summary of one statistic's rule, for the Review recap. */
   public statisticSummary(row: DescribeRow): string {
     return describeDraft(this.draftFor(row), this.statFields());
@@ -992,6 +1051,8 @@ export class TemplateDefineComponent implements OnInit {
         return this.serialStepValid();
       case 'statistics':
         return this.statisticsStepValid();
+      case 'followup':
+        return this.followUpStepValid();
       case 'review':
         return this.canSave();
     }
@@ -1068,6 +1129,7 @@ export class TemplateDefineComponent implements OnInit {
       this.headerStepValid() &&
       this.serialStepValid() &&
       this.statisticsStepValid() &&
+      this.followUpStepValid() &&
       this.missingHeaderRoles().length === 0
     );
   }
@@ -1129,9 +1191,10 @@ export class TemplateDefineComponent implements OnInit {
       );
     }
     if (this.reworkEnabled) {
+      const trigger = ruleFromDraft('', this.reworkDraft);
       dto.reworkRule = {
-        field: this.reworkField,
-        equals: this.reworkEquals.trim(),
+        combinator: trigger.combinator,
+        conditions: trigger.conditions,
         childType: this.reworkChildType,
       };
       // Always suffixed: a bare suffix would give the child the parent's exact number.

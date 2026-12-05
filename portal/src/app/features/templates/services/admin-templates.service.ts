@@ -3,7 +3,10 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { signal } from '@angular/core';
 import { environment } from '@app-env/environment';
-import type { StatisticDefinition } from '@portal/features/inspections/statistics/statistic-rules';
+import type {
+  StatisticCondition,
+  StatisticDefinition,
+} from '@portal/features/inspections/statistics/statistic-rules';
 import { APP_ROLES } from '@portal/core/constants/app.constants';
 import {
   DataHydrationContext,
@@ -115,14 +118,15 @@ export interface OpsTokenField {
 /** The child report types a rework rule may upsert. Mirrors the API's ChildReportType. */
 export type ChildReportTypeChoice = 'REWORK' | 'SCRAP' | 'HOLD';
 
-/** The ops-authorable slice of an `upsertChildReport` rule (slice A) — only the shape the
- *  server's ReworkRulesInterpreter consumes. Mirrors the API's OpsReworkRule. `op`/`action`/
- *  `membership` are fixed server-side and NOT authored here. */
+/** The ops-authorable slice of an `upsertChildReport` rule — only the shape the server's
+ *  ReworkRulesInterpreter consumes. Mirrors the API's OpsReworkRule. The trigger is the SAME
+ *  condition list a statistic uses (ADR-0017); `op`/`action`/`membership` are fixed
+ *  server-side and NOT authored here. */
 export interface OpsReworkRule {
-  /** The field key (token-derived) whose per-serial value triggers the rule. */
-  field: string;
-  /** The value that field must strictly equal for a serial to match. */
-  equals: string;
+  /** How the conditions combine. */
+  combinator: 'and' | 'or';
+  /** The serials that raise the follow-up report: field / test / value (or other field). */
+  conditions: StatisticCondition[];
   /** The child report type to upsert. */
   childType: ChildReportTypeChoice;
   /** Optional suffix appended to the parent reportNumber for the child. */

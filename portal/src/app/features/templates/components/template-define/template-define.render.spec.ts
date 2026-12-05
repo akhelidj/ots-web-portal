@@ -62,9 +62,9 @@ describe('TemplateDefineComponent — zoneless DOM rendering (stuck-loading regr
     await fixture.componentInstance.load();
     await fixture.whenStable();
 
-    // Stuck-loading no more: the wizard shows its FIRST step (Detect Tokens), always 4 steps.
+    // Stuck-loading no more: the wizard shows its FIRST step (Detect Tokens), always 5 steps.
     expect(html().textContent).not.toContain('Loading tokens');
-    expect(html().textContent).toContain('Step 1 of 4');
+    expect(html().textContent).toContain('Step 1 of 5');
     expect(html().textContent).toContain('Detect Tokens');
     // The read-only detect inventory renders every token.
     expect(
@@ -82,7 +82,7 @@ describe('TemplateDefineComponent — zoneless DOM rendering (stuck-loading regr
     ).click();
     await fixture.whenStable();
 
-    expect(html().textContent).toContain('Step 2 of 4');
+    expect(html().textContent).toContain('Step 2 of 5');
     const include = html().querySelector(
       '[data-testid="header-include-{{poNumber}}"]',
     ) as HTMLInputElement;

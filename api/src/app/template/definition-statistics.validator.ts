@@ -5,6 +5,7 @@ import {
   NUMERIC_AGGREGATES,
   NUMERIC_OPS,
   STATISTIC_AGGREGATES,
+  StatisticCondition,
   UNARY_OPS,
 } from '../statistics/statistic-rules';
 import { CandidateDefinition } from './definition-authoring.types';
@@ -70,6 +71,39 @@ export function validateStatistics(candidate: CandidateDefinition): Outcome {
     );
   }
 
+  const { readable, typeOf } = conditionContext(candidate);
+
+  for (const r of rules) {
+    const label = `Statistic "${r.field}"`;
+    if (!(STATISTIC_AGGREGATES as readonly string[]).includes(r.aggregate)) {
+      return fail(
+        `${label} has unknown aggregate "${String(r.aggregate)}". Allowed: ${STATISTIC_AGGREGATES.join(', ')}.`,
+      );
+    }
+    if (NUMERIC_AGGREGATES.has(r.aggregate)) {
+      if (!r.of || !readable(r.of) || typeOf(r.of) !== 'number') {
+        return fail(
+          `${label} (${r.aggregate}) must name a number item field in "of".`,
+        );
+      }
+    } else if (r.of !== undefined) {
+      return fail(`${label} (${r.aggregate}) cannot name a field in "of".`);
+    }
+    const checked = validateConditions(
+      candidate,
+      label,
+      'statistics',
+      r.combinator,
+      r.conditions,
+    );
+    if (!checked.ok) return checked;
+  }
+
+  return { ok: true };
+}
+
+/** The serial fields a condition may read, and what kind each is (shared by every rule type). */
+function conditionContext(candidate: CandidateDefinition) {
   const items = new Map(
     candidate.fields
       .filter((f) => f.scope === 'item' && f.role !== 'serialNumber')
@@ -89,131 +123,130 @@ export function validateStatistics(candidate: CandidateDefinition): Outcome {
     key === DISPOSITION_FIELD
       ? Object.values(SerialDisposition)
       : items.get(key)?.options;
+  return { readable, typeOf, optionsOf };
+}
 
-  for (const r of rules) {
-    const label = `Statistic "${r.field}"`;
-    if (!(STATISTIC_AGGREGATES as readonly string[]).includes(r.aggregate)) {
+/**
+ * Check one condition list (combinator + conditions) against the template's serial fields.
+ * The ONE condition grammar shared by statistics (ADR-0015) and the follow-up report
+ * trigger (ADR-0017). `label` prefixes every message; `check` names the failing check.
+ */
+export function validateConditions(
+  candidate: CandidateDefinition,
+  label: string,
+  check: string,
+  combinator: unknown,
+  conditions: unknown,
+): Outcome {
+  const { readable, typeOf, optionsOf } = conditionContext(candidate);
+  const fail = (reason: string): Outcome => ({ ok: false, check, reason });
+  if (combinator !== 'and' && combinator !== 'or') {
+    return fail(`${label} must combine its conditions with "and" or "or".`);
+  }
+  if (!Array.isArray(conditions) || conditions.length > MAX_CONDITIONS) {
+    return fail(
+      `${label} needs a list of at most ${MAX_CONDITIONS} conditions.`,
+    );
+  }
+
+  for (const c of conditions as StatisticCondition[]) {
+    if (!c || typeof c.field !== 'string' || !readable(c.field)) {
       return fail(
-        `${label} has unknown aggregate "${String(r.aggregate)}". Allowed: ${STATISTIC_AGGREGATES.join(', ')}.`,
+        `${label} tests "${String(c?.field)}", which is not a serial field of this template.`,
       );
     }
-    if (NUMERIC_AGGREGATES.has(r.aggregate)) {
-      if (!r.of || !readable(r.of) || typeOf(r.of) !== 'number') {
-        return fail(
-          `${label} (${r.aggregate}) must name a number item field in "of".`,
-        );
-      }
-    } else if (r.of !== undefined) {
-      return fail(`${label} (${r.aggregate}) cannot name a field in "of".`);
-    }
-    if (r.combinator !== 'and' && r.combinator !== 'or') {
-      return fail(`${label} must combine its conditions with "and" or "or".`);
-    }
-    if (!Array.isArray(r.conditions) || r.conditions.length > MAX_CONDITIONS) {
+    if (!(CONDITION_OPS as readonly string[]).includes(c.op)) {
       return fail(
-        `${label} needs a list of at most ${MAX_CONDITIONS} conditions.`,
+        `${label} uses unknown operator "${String(c.op)}". Allowed: ${CONDITION_OPS.join(', ')}.`,
+      );
+    }
+    const ftype = typeOf(c.field);
+    if (NUMERIC_OPS.has(c.op) && ftype !== 'number') {
+      return fail(
+        `${label}: "${c.op}" needs a number field; "${c.field}" is ${ftype}.`,
+      );
+    }
+    if (c.op === 'contains' && ftype !== 'text') {
+      return fail(
+        `${label}: "contains" needs a text field; "${c.field}" is ${ftype}.`,
       );
     }
 
-    for (const c of r.conditions) {
-      if (!c || typeof c.field !== 'string' || !readable(c.field)) {
-        return fail(
-          `${label} tests "${String(c?.field)}", which is not a serial field of this template.`,
-        );
-      }
-      if (!(CONDITION_OPS as readonly string[]).includes(c.op)) {
-        return fail(
-          `${label} uses unknown operator "${String(c.op)}". Allowed: ${CONDITION_OPS.join(', ')}.`,
-        );
-      }
-      const ftype = typeOf(c.field);
-      if (NUMERIC_OPS.has(c.op) && ftype !== 'number') {
-        return fail(
-          `${label}: "${c.op}" needs a number field; "${c.field}" is ${ftype}.`,
-        );
-      }
-      if (c.op === 'contains' && ftype !== 'text') {
-        return fail(
-          `${label}: "contains" needs a text field; "${c.field}" is ${ftype}.`,
-        );
-      }
-
-      if (UNARY_OPS.has(c.op)) {
-        if (
-          c.value !== undefined ||
-          c.values !== undefined ||
-          c.valueField !== undefined
-        ) {
-          return fail(`${label}: "${c.op}" takes no value.`);
-        }
-        continue;
-      }
-      if (c.op === 'in') {
-        if (
-          !Array.isArray(c.values) ||
-          c.values.length === 0 ||
-          c.values.some(
-            (v) =>
-              typeof v !== 'string' || v === '' || v.length > MAX_VALUE_LENGTH,
-          ) ||
-          c.value !== undefined ||
-          c.valueField !== undefined
-        ) {
-          return fail(`${label}: "in" needs a non-empty list of values.`);
-        }
-        const opts = optionsOf(c.field);
-        if (opts && c.values.some((v) => !opts.includes(v))) {
-          return fail(
-            `${label}: every value tested on "${c.field}" must be one of its options (${opts.join(', ')}).`,
-          );
-        }
-        continue;
-      }
-
-      // Comparison ops: exactly one right-hand side — a literal OR another serial field.
-      const hasValue = c.value !== undefined;
-      const hasField = c.valueField !== undefined;
-      if (hasValue === hasField || c.values !== undefined) {
-        return fail(
-          `${label}: "${c.op}" on "${c.field}" needs exactly one of a value or another field.`,
-        );
-      }
-      if (hasField) {
-        if (!readable(c.valueField!)) {
-          return fail(
-            `${label} compares with "${c.valueField}", which is not a serial field of this template.`,
-          );
-        }
-        if (NUMERIC_OPS.has(c.op) && typeOf(c.valueField!) !== 'number') {
-          return fail(`${label}: "${c.op}" needs number fields on both sides.`);
-        }
-        continue;
-      }
+    if (UNARY_OPS.has(c.op)) {
       if (
-        typeof c.value !== 'string' ||
-        c.value === '' ||
-        c.value.length > MAX_VALUE_LENGTH
+        c.value !== undefined ||
+        c.values !== undefined ||
+        c.valueField !== undefined
       ) {
-        return fail(`${label}: the value tested on "${c.field}" is invalid.`);
+        return fail(`${label}: "${c.op}" takes no value.`);
       }
-      if (NUMERIC_OPS.has(c.op) && !Number.isFinite(Number(c.value))) {
-        return fail(`${label}: "${c.value}" is not a number.`);
+      continue;
+    }
+    if (c.op === 'in') {
+      if (
+        !Array.isArray(c.values) ||
+        c.values.length === 0 ||
+        c.values.some(
+          (v) =>
+            typeof v !== 'string' || v === '' || v.length > MAX_VALUE_LENGTH,
+        ) ||
+        c.value !== undefined ||
+        c.valueField !== undefined
+      ) {
+        return fail(`${label}: "in" needs a non-empty list of values.`);
       }
-      if (ftype === 'number' && !Number.isFinite(Number(c.value))) {
-        return fail(`${label}: "${c.value}" is not a number.`);
-      }
-      if (ftype === 'boolean' && c.value !== 'true' && c.value !== 'false') {
+      const opts = optionsOf(c.field);
+      if (opts && c.values.some((v) => !opts.includes(v))) {
         return fail(
-          `${label}: "${c.field}" is yes/no; test it against true or false.`,
+          `${label}: every value tested on "${c.field}" must be one of its options (${opts.join(', ')}).`,
         );
       }
-      if (ftype === 'select') {
-        const opts = optionsOf(c.field);
-        if (opts && !opts.includes(c.value)) {
-          return fail(
-            `${label}: "${c.value}" is not one of the options of "${c.field}" (${opts.join(', ')}).`,
-          );
-        }
+      continue;
+    }
+
+    // Comparison ops: exactly one right-hand side — a literal OR another serial field.
+    const hasValue = c.value !== undefined;
+    const hasField = c.valueField !== undefined;
+    if (hasValue === hasField || c.values !== undefined) {
+      return fail(
+        `${label}: "${c.op}" on "${c.field}" needs exactly one of a value or another field.`,
+      );
+    }
+    if (hasField) {
+      if (!readable(c.valueField!)) {
+        return fail(
+          `${label} compares with "${c.valueField}", which is not a serial field of this template.`,
+        );
+      }
+      if (NUMERIC_OPS.has(c.op) && typeOf(c.valueField!) !== 'number') {
+        return fail(`${label}: "${c.op}" needs number fields on both sides.`);
+      }
+      continue;
+    }
+    if (
+      typeof c.value !== 'string' ||
+      c.value === '' ||
+      c.value.length > MAX_VALUE_LENGTH
+    ) {
+      return fail(`${label}: the value tested on "${c.field}" is invalid.`);
+    }
+    if (NUMERIC_OPS.has(c.op) && !Number.isFinite(Number(c.value))) {
+      return fail(`${label}: "${c.value}" is not a number.`);
+    }
+    if (ftype === 'number' && !Number.isFinite(Number(c.value))) {
+      return fail(`${label}: "${c.value}" is not a number.`);
+    }
+    if (ftype === 'boolean' && c.value !== 'true' && c.value !== 'false') {
+      return fail(
+        `${label}: "${c.field}" is yes/no; test it against true or false.`,
+      );
+    }
+    if (ftype === 'select') {
+      const opts = optionsOf(c.field);
+      if (opts && !opts.includes(c.value)) {
+        return fail(
+          `${label}: "${c.value}" is not one of the options of "${c.field}" (${opts.join(', ')}).`,
+        );
       }
     }
   }
