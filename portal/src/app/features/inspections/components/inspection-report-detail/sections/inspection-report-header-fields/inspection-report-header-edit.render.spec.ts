@@ -313,4 +313,35 @@ describe('InspectionReportHeaderEditComponent — generic definition-driven head
       )?.value,
     ).toBe('UT-9');
   });
+
+  it('lays the fields out as a responsive grid (like the read view), a repeating list taking the full row', async () => {
+    const fixture = setup();
+    const c = fixture.componentInstance;
+    const el = () => fixture.nativeElement as HTMLElement;
+    c.definition = SYNTHETIC;
+    c.data = {};
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+
+    const section = el().querySelector<HTMLElement>(
+      '[data-testid^="header-edit-section-"]',
+    );
+    const grid = section?.querySelector<HTMLElement>(':scope > .grid');
+    // Sections stack; the fields inside each flow 1 / 2 / 3 columns instead of one thin column.
+    expect(grid?.classList.contains('grid-cols-1')).toBe(true);
+    expect(grid?.classList.contains('sm:grid-cols-2')).toBe(true);
+    expect(grid?.classList.contains('lg:grid-cols-3')).toBe(true);
+    const cell = (key: string) =>
+      el().querySelector<HTMLElement>(
+        `[data-testid="header-edit-field-${key}"]`,
+      );
+    expect(cell('certNumber')?.parentElement).toBe(grid);
+    expect(cell('certNumber')?.classList.contains('col-span-full')).toBe(false);
+    expect(cell('attachments')?.classList.contains('col-span-full')).toBe(true);
+    // The sections are no longer side-by-side columns: the form's direct children hold no grid.
+    const formGrids = Array.from(
+      el().querySelectorAll<HTMLElement>('form > .grid'),
+    );
+    expect(formGrids).toHaveLength(0);
+  });
 });
