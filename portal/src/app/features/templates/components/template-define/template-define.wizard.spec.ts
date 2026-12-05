@@ -4,7 +4,7 @@
  * zoneless scheduler only re-renders on those or on signal writes; a manual detectChanges()
  * would mask real wiring, so this spec uses autoDetectChanges() + whenStable() only.
  *
- * Behaviours asserted (the new four-step shape — Detect → Header → Serial → Review):
+ * Behaviours asserted (the five-step shape — Detect → Header → Serial → Follow-up → Review):
  *   - Always FOUR steps; Detect is read-only and never blocks Next.
  *   - Scope is DERIVED: a token checked on Header exports `header`; everything else is a
  *     pre-checked serial (`item`) field.
@@ -94,19 +94,20 @@ describe('TemplateDefineComponent — wizard step gating + derived scope', () =>
     await f.whenStable();
   }
 
-  it('always has four steps; Detect is read-only and Next advances to Header', async () => {
+  it('always has five steps; Detect is read-only and Next advances to Header', async () => {
     const f = await render();
     expect(f.componentInstance.steps().map((s) => s.key)).toEqual([
       'detect',
       'header',
       'serial',
+      'followup',
       'review',
     ]);
-    expect(el(f).textContent).toContain('Step 1 of 4 — Detect Tokens');
+    expect(el(f).textContent).toContain('Step 1 of 5 — Detect Tokens');
     // Detect has no editable controls; Next is enabled straight away.
     expect(nextBtn(f)!.disabled).toBe(false);
     await clickNext(f);
-    expect(el(f).textContent).toContain('Step 2 of 4 — Metadata');
+    expect(el(f).textContent).toContain('Step 2 of 5 — Metadata');
   });
 
   it('derived scope: a token checked on Header leaves the serial set; the rest are pre-checked serials', async () => {
@@ -137,7 +138,7 @@ describe('TemplateDefineComponent — wizard step gating + derived scope', () =>
     const f = await render();
     await clickNext(f); // → Header (claim nothing → all serial)
     await clickNext(f); // → Serial
-    expect(el(f).textContent).toContain('Step 3 of 4 — Serial');
+    expect(el(f).textContent).toContain('Step 3 of 5 — Serial');
 
     // {{sn}} is the default serialNumber marker; the other serial fields are unlabelled.
     expect(nextBtn(f)!.disabled).toBe(true);
@@ -359,6 +360,7 @@ describe('TemplateDefineComponent — mandatory ten-role SAVE gate (live-verify)
     await typeInto(f, '[data-testid="serial-label-{{sn}}"]', 'Serial Number');
     expect(f.componentInstance.serialStepValid()).toBe(true);
 
+    await clickNext(f); // → Follow-up (optional, off)
     await clickNext(f); // → Review
     expect(f.componentInstance.canSave()).toBe(true);
     expect(saveBtn(f)!.disabled).toBe(false);
@@ -407,6 +409,7 @@ describe('TemplateDefineComponent — mandatory ten-role SAVE gate (live-verify)
 
     await clickNext(f); // → Serial
     await typeInto(f, '[data-testid="serial-label-{{sn}}"]', 'Serial Number');
+    await clickNext(f); // → Follow-up
     await clickNext(f); // → Review
 
     // Save invariant bites here: button disabled, canSave false, nothing sent.

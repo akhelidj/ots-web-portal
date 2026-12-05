@@ -1,5 +1,8 @@
 import type { SignatureSigner } from '../signatures/signature-slots';
-import type { StatisticDefinition } from '../statistics/statistic-rules';
+import type {
+  StatisticCondition,
+  StatisticDefinition,
+} from '../statistics/statistic-rules';
 
 /**
  * Phase D step 2a — the ops-authored template description accepted by
@@ -216,16 +219,27 @@ export interface DefineTemplateDto {
   statistics?: StatisticDefinition[];
 }
 
-/** The ops-authorable slice of an `upsertChildReport` rule (the supported shape only). */
+/**
+ * The ops-authorable slice of an `upsertChildReport` rule. The trigger is EITHER the
+ * condition list the template's statistics use (`combinator` + `conditions`, ADR-0017 —
+ * what the wizard authors) OR the original single `field` + `equals` pair (kept so older
+ * clients and stored definitions keep working). One of the two must be supplied.
+ */
 export interface OpsReworkRule {
   /**
-   * The field key (token-derived, e.g. `"emiResult"`) whose per-serial value triggers
-   * the rule. Resolved against each serial's `inspectionData` by the interpreter; for a
-   * describe-authored template this is the single-segment stripped-token key.
+   * Legacy single trigger: the field key (token-derived, e.g. `"emiResult"`) whose
+   * per-serial value must strictly equal `equals`.
    */
-  field: string;
-  /** The value that field must strictly equal for a serial to match (`when.value`). */
-  equals: string;
+  field?: string;
+  /** Legacy single trigger: the value that field must strictly equal (`when.value`). */
+  equals?: string;
+  /** Condition-list trigger: how the conditions combine. */
+  combinator?: 'and' | 'or';
+  /**
+   * Condition-list trigger: the same conditions as a statistic — field / test / value (or
+   * another field), over the serial's item fields or its disposition. At least one.
+   */
+  conditions?: StatisticCondition[];
   /** The child report type to upsert — a `ChildReportType` (REWORK | SCRAP | HOLD). */
   childType: string;
   /** Optional suffix appended to the parent reportNumber when the child is created. */

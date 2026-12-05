@@ -5,7 +5,11 @@ import {
   FieldInputType,
   FieldRole,
 } from './drill-pipe-v1.schema';
-import type { StatisticDefinition } from '@portal/features/inspections/statistics/statistic-rules';
+import { serialMatches } from '@portal/features/inspections/statistics/statistic-rules';
+import type {
+  StatisticCondition,
+  StatisticDefinition,
+} from '@portal/features/inspections/statistics/statistic-rules';
 
 /**
  * A resolved value for a system-owned (roled) header field, derived once in the detail
@@ -130,21 +134,35 @@ export function resolveDisposition(
 /**
  * The rework-trigger rule's flag for a serial: returns the rule's child type label
  * (e.g. `'Rework'`) when the serial matches the template's `upsertChildReport` rule —
- * the same strict `field === value` match the server uses to put it in the child
- * report — else `null`. A serial with no disposition, or any other value, is `null`.
+ * the same match the server uses to put it in the child report — else `null`. The trigger
+ * is either the original strict `field === value`, or a condition list (ADR-0017) judged by
+ * the shared statistics evaluator. A serial that matches neither is `null`.
  */
 export function serialReworkLabel(
   data: unknown,
   definition: TemplateFormDefinition | null | undefined,
+  disposition?: string | null,
 ): string | null {
   for (const raw of definition?.rules ?? []) {
     const rule = raw as {
-      when?: { field?: string; value?: unknown };
+      when?: {
+        field?: string;
+        value?: unknown;
+        combinator?: 'and' | 'or';
+        conditions?: StatisticCondition[];
+      };
       then?: { action?: string; childType?: string };
     };
-    if (rule?.then?.action !== 'upsertChildReport' || !rule.when?.field)
-      continue;
-    if (walkPath(data, rule.when.field) !== rule.when.value) continue;
+    if (rule?.then?.action !== 'upsertChildReport' || !rule.when) continue;
+    const when = rule.when;
+    const matches = when.conditions
+      ? when.combinator !== undefined &&
+        serialMatches(
+          { combinator: when.combinator, conditions: when.conditions },
+          { serial: '', disposition, inspectionData: data },
+        )
+      : !!when.field && walkPath(data, when.field) === when.value;
+    if (!matches) continue;
     const t = rule.then.childType ?? 'REWORK';
     return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
   }

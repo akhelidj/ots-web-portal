@@ -235,11 +235,18 @@ export function buildDefinition(
   const rules: unknown[] = dto.reworkRule
     ? [
         {
-          when: {
-            field: dto.reworkRule.field,
-            op: 'eq',
-            value: dto.reworkRule.equals,
-          },
+          // Condition list (ADR-0017) when authored; otherwise the original single
+          // `field eq value` shape, byte-identical to before.
+          when: dto.reworkRule.conditions
+            ? {
+                combinator: dto.reworkRule.combinator,
+                conditions: dto.reworkRule.conditions,
+              }
+            : {
+                field: dto.reworkRule.field,
+                op: 'eq',
+                value: dto.reworkRule.equals,
+              },
           then: {
             action: 'upsertChildReport',
             childType: dto.reworkRule.childType,

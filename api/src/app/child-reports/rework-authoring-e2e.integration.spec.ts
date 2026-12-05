@@ -341,4 +341,65 @@ describe('rework authoring — end-to-end, template-agnostic [integration]', () 
       await childWithMembers(report.id, ChildReportType.REWORK),
     ).toBeNull();
   });
+
+  it('TEMPLATE C (ADR-0017): a condition list — several tests, one number comparison — picks the serials', async () => {
+    const tenant = await seedTenant(prisma);
+    const key = 'PIPE_REPORT';
+    const dto: DefineTemplateDto = {
+      displayName: 'Pipe Inspection',
+      region: { id: 'rows', marker: '{{sn}}' },
+      fields: [
+        ...MANDATORY_ROLE_FIELDS,
+        {
+          token: '{{emi}}',
+          label: 'EMI',
+          type: 'select',
+          required: false,
+          scope: 'item',
+          section: 'Body',
+          options: ['PASS', 'FAIL'],
+        },
+        {
+          token: '{{wall}}',
+          label: 'Wall',
+          type: 'number',
+          required: false,
+          scope: 'item',
+          section: 'Body',
+        },
+      ],
+      // FAIL on EMI, OR a wall thinner than 8 — the same grammar as a statistic.
+      reworkRule: {
+        combinator: 'or',
+        conditions: [
+          { field: 'emi', op: 'eq', value: 'FAIL' },
+          { field: 'wall', op: 'lt', value: '8' },
+        ],
+        childType: 'REWORK',
+        reportNumberSuffix: '_rw',
+      },
+    };
+    await authorAndPersist(
+      tenant.id,
+      key,
+      dto,
+      new Set(['{{sn}}', '{{emi}}', '{{wall}}', ...MANDATORY_ROLE_TOKENS]),
+    );
+
+    const report = await seedReport(tenant.id, key, 'RPT-C');
+    await seedSerial(tenant.id, report.id, 'P-1', { emi: 'FAIL', wall: 9 }); // emi
+    await seedSerial(tenant.id, report.id, 'P-2', { emi: 'PASS', wall: 7.5 }); // wall
+    await seedSerial(tenant.id, report.id, 'P-3', { emi: 'PASS', wall: 9 }); // neither
+    await seedSerial(tenant.id, report.id, 'P-4', { emi: 'PASS' }); // wall missing
+
+    await service.syncReworkChildReport(tenant.id, report.id);
+
+    expect(await childWithMembers(report.id, ChildReportType.REWORK)).toEqual({
+      type: ChildReportType.REWORK,
+      status: 'DRAFT',
+      version: 1,
+      reportNumber: 'RPT-C_rw',
+      members: ['P-1', 'P-2'],
+    });
+  });
 });

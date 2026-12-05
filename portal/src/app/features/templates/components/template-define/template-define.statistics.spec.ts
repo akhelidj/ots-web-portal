@@ -1,7 +1,7 @@
 /**
  * The Define-Template wizard's Statistics step (ADR-0015), DOM-level.
  *
- * A metadata field of type `statistic` adds a fifth step before Review. There the author
+ * A metadata field of type `statistic` adds a step before Follow-up. There the author
  * builds one rule per statistic — conditions over serial fields (against a value or against
  * another serial field), combined with AND/OR, plus how the matches are summarised. Driven
  * through real DOM events (autoDetectChanges + whenStable only: the zoneless scheduler is
@@ -141,6 +141,7 @@ describe('TemplateDefineComponent — Statistics step (ADR-0015)', () => {
       'detect',
       'header',
       'serial',
+      'followup',
       'review',
     ]);
     await makeStatisticField(f);
@@ -149,6 +150,7 @@ describe('TemplateDefineComponent — Statistics step (ADR-0015)', () => {
       'header',
       'serial',
       'statistics',
+      'followup',
       'review',
     ]);
     expect(

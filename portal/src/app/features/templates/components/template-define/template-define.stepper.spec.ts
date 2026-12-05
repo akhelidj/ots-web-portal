@@ -84,7 +84,7 @@ describe('TemplateDefineComponent — progress rail and guidance', () => {
     expect(railBtn(f, 'detect').disabled).toBe(false);
     railBtn(f, 'detect').click();
     await f.whenStable();
-    expect(el(f).textContent).toContain('Step 1 of 4 — Detect Tokens');
+    expect(el(f).textContent).toContain('Step 1 of 5 — Detect Tokens');
   });
 
   it('only unlocks later steps when every step before them is valid', async () => {

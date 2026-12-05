@@ -378,4 +378,26 @@ describe('serialReworkLabel', () => {
       serialReworkLabel({ body: { emiResult: 'REWORK' } }, null),
     ).toBeNull();
   });
+
+  it('reads a condition-list trigger the way the server does (ADR-0017)', () => {
+    const listDef = {
+      ...def,
+      rules: [
+        {
+          when: {
+            combinator: 'or',
+            conditions: [
+              { field: 'emi', op: 'eq', value: 'FAIL' },
+              { field: 'wall', op: 'lt', value: '8' },
+            ],
+          },
+          then: { action: 'upsertChildReport', childType: 'SCRAP' },
+        },
+      ],
+    } as unknown as TemplateFormDefinition;
+    expect(serialReworkLabel({ emi: 'FAIL', wall: 9 }, listDef)).toBe('Scrap');
+    expect(serialReworkLabel({ emi: 'PASS', wall: 7 }, listDef)).toBe('Scrap');
+    expect(serialReworkLabel({ emi: 'PASS', wall: 9 }, listDef)).toBeNull();
+    expect(serialReworkLabel({ emi: 'PASS' }, listDef)).toBeNull();
+  });
 });

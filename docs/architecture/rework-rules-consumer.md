@@ -36,6 +36,13 @@ sub-decision 1); the definition declares only the varying fields.
 (`SerialDisposition.REWORK`). This is the `when` predicate
 (`body.emiResult`, `op: eq`, `value: REWORK`) applied per item (`scope: item`).
 
+> **Condition-list trigger ([ADR-0017](../adr/0017-follow-up-report-conditions.md)).** `when` may
+> instead be `{ combinator: 'and' | 'or', conditions: [...] }` — the same conditions as a
+> statistic, evaluated per serial by the shared `serialMatches` (text-normalised comparison,
+> `$disposition` readable). An empty list is refused. The original `{ field, op: 'eq', value }`
+> keeps its strict `===` match unchanged. Everything below (the branches and reconciliation) is
+> identical for both shapes.
+
 **Branch on (match set, existing REWORK child):**
 
 | Match set | Existing REWORK child | Behavior                                                                                                                                                                    |

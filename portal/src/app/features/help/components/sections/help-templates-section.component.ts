@@ -40,18 +40,20 @@ import { AppRole } from '@portal/core/constants/app.constants';
             describe the whole report, with system roles such as customer,
             report number, PO number, inspector, supervisor, inspection date and
             inspector signature), <em>Serial</em> (fields recorded for every
-            serial; exactly one is the Serial Number) and
-            <em>Review &amp; Save</em>. Metadata fields can also be
+            serial; exactly one is the Serial Number), a <em>Follow-up</em> step
+            and <em>Review &amp; Save</em>. Metadata fields can also be
             <em>Customer signature</em> fields, optionally required for export.
             Field types are named in plain words (Text, Number, Yes / No, Choice
             from a list, Date, List of tools, Customer signature, Statistic).
-            The review step can add a display name and a follow-up report rule
-            (the serial field to watch, the answer that triggers it, the kind of
-            report to create and an optional number suffix). It also has a
-            <em>single serial</em> option for templates whose sheet holds one
-            serial: a report with several serials then exports one file per
-            serial (see Exports). A saved definition is read-only. A version
-            with no definition can never back a report.
+            The Follow-up step asks whether a follow-up report should be raised
+            automatically. If so, you choose which serials get one with the same
+            conditions a statistic uses (a field, a test, a value or another
+            field, combined with all / any), the kind of report to create and an
+            optional number suffix. The review step can add a display name. It
+            also has a <em>single serial</em> option for templates whose sheet
+            holds one serial: a report with several serials then exports one
+            file per serial (see Exports). A saved definition is read-only. A
+            version with no definition can never back a report.
           </p>
         </div>
         @if (role === 'SUPERVISOR') {
