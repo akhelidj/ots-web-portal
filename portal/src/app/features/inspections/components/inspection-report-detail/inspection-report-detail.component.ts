@@ -136,6 +136,14 @@ const INSPECTOR_WIDTH_KEY = 'ots_cx_inspector_width';
 const INSPECTOR_MIN_WIDTH = 352;
 const INSPECTOR_DEFAULT_WIDTH = 440;
 
+/** Report statuses before any inspection work exists (see `inspectionStarted`). */
+const PRE_INSPECTION_STATUSES: readonly string[] = [
+  REPORT_STATUSES.DRAFT,
+  REPORT_STATUSES.RECEIVED,
+  REPORT_STATUSES.READY_FOR_CLEANING,
+  REPORT_STATUSES.READY_FOR_INSPECTION,
+];
+
 @Component({
   selector: 'app-inspection-report-detail',
   standalone: true,
@@ -554,11 +562,19 @@ export class InspectionReportDetailComponent
   // Statistics (ADR-0015): COMPUTED from the report's serials by the template's statistic
   // rules, so they follow every serial edit. Statistics typed under ADR-0013 (free entry)
   // stay on reports that have them, as read-only history after the computed ones.
+  // They only mean something once the inspection has started: before that (draft, received,
+  // cleaning, ready for inspection) every serial is empty, so no computed figure is shown.
+  public inspectionStarted = computed<boolean>(
+    () => !PRE_INSPECTION_STATUSES.includes(this.report()?.status ?? ''),
+  );
+
   public statistics = computed<ReportStatistic[]>(() => [
-    ...computeStatistics(
-      this.report()?.definitionJson as TemplateFormDefinition | null,
-      this.serials(),
-    ),
+    ...(this.inspectionStarted()
+      ? computeStatistics(
+          this.report()?.definitionJson as TemplateFormDefinition | null,
+          this.serials(),
+        )
+      : []),
     ...(this.report()?.statistics ?? []),
   ]);
 

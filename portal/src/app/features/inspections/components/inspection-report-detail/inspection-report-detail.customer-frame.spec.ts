@@ -170,6 +170,50 @@ describe('InspectionReportDetailComponent — customer app frame', () => {
     expect(c.findingSerials().map((s) => s.value)).toEqual(['SN-4']);
   });
 
+  it('computes template statistics only once the inspection has started', () => {
+    const c = create('INSPECTOR');
+    c.serials.set([
+      { ...sn('a', 'SN-1'), inspectionJson: { box: 'REPAIR' } },
+    ] as LocalSerialNumber[]);
+    const definitionJson = {
+      templateKey: 'T',
+      templateVersion: 1,
+      regions: [{ id: 'serials' }],
+      fields: [
+        {
+          key: 'boxRepair',
+          label: 'Box repair',
+          type: 'statistic',
+          required: false,
+          scope: 'header',
+        },
+      ],
+      statistics: [
+        {
+          field: 'boxRepair',
+          aggregate: 'count',
+          combinator: 'and',
+          conditions: [{ field: 'box', op: 'eq', value: 'REPAIR' }],
+        },
+      ],
+    };
+    const withStatus = (status: string) =>
+      c.report.set({
+        id: 'ir-1',
+        status,
+        definitionJson,
+      } as unknown as LocalInspectionReport);
+
+    for (const status of ['DRAFT', 'RECEIVED', 'READY_FOR_INSPECTION']) {
+      withStatus(status);
+      expect(c.statistics()).toEqual([]);
+    }
+    for (const status of ['IN_INSPECTION', 'PENDING_APPROVAL', 'APPROVED']) {
+      withStatus(status);
+      expect(c.statistics().map((x) => x.value)).toEqual(['1']);
+    }
+  });
+
   it('labels history events in customer language, without timing analytics', () => {
     const c = create('CUSTOMER');
     expect(c.historyEventLabel('RECEIVED')).toBe('Pipe received');
