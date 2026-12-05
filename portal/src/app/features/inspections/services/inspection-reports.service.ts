@@ -254,7 +254,8 @@ export class InspectionReportsService implements DataHydrationSource {
 
       const toUpsert: LocalTransitionLog[] = [];
       for (const lg of logs) {
-        if (!localMap.has(lg.id)) {
+        // Also refresh a cached log that predates `userName`, so history shows names.
+        if (!localMap.has(lg.id) || !localMap.get(lg.id)?.userName) {
           toUpsert.push(lg);
         }
       }
@@ -279,7 +280,15 @@ export class InspectionReportsService implements DataHydrationSource {
 
       for (const b of batches) {
         // Upsert Batch
+        const named = b as LocalInspectionApprovalBatch & {
+          submittedByUser?: { name: string | null; email: string } | null;
+          reviewedByUser?: { name: string | null; email: string } | null;
+        };
         const batchData = {
+          submittedByName:
+            named.submittedByUser?.name || named.submittedByUser?.email || null,
+          reviewedByName:
+            named.reviewedByUser?.name || named.reviewedByUser?.email || null,
           id: b.id,
           tenantId: b.tenantId,
           inspectionReportId: reportId,

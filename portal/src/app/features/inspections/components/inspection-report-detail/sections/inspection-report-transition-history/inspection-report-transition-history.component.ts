@@ -12,5 +12,7 @@ import { LocalTransitionLog } from '@portal/core/offline/models/types';
   },
 })
 export class InspectionReportTransitionHistoryComponent {
+  /** Off on a customer's screen: stages only, never who handled them. */
+  @Input() showNames = true;
   @Input() logs: (LocalTransitionLog & { userName?: string })[] = [];
 }

@@ -16,9 +16,11 @@
             class="bg-gray-50 px-4 py-3 border-b border-gray-200 flex flex-wrap justify-between items-center gap-4"
           >
             <div class="flex flex-col">
-              <span class="text-sm font-bold text-gray-900"
-                >Batch submitted by {{ batchItem.submittedByName }}</span
-              >
+              <span class="text-sm font-bold text-gray-900">{{
+                showNames
+                  ? 'Batch submitted by ' + batchItem.submittedByName
+                  : 'Batch submitted'
+              }}</span>
               <span class="text-xs text-gray-500">{{
                 batchItem.batch.submittedAt | date: 'medium'
               }}</span>

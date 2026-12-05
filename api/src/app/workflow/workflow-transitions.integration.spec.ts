@@ -286,6 +286,79 @@ describe('InspectionReport workflow state transitions (foundation baseline) [int
     });
   });
 
+  describe('history names who acted', () => {
+    it('returns the actor name (email as fallback) with every transition, for any role that can read the history', async () => {
+      const { tenant, report } = await newDraftReport();
+      const named = await prisma.user.create({
+        data: {
+          email: 'ada@example.com',
+          name: 'Ada Lovelace',
+          role: UserRole.ADMIN,
+          tenantId: tenant.id,
+          passwordHash: 'x',
+        },
+      });
+      const unnamed = await prisma.user.create({
+        data: {
+          email: 'bob@example.com',
+          role: UserRole.ADMIN,
+          tenantId: tenant.id,
+          passwordHash: 'x',
+        },
+      });
+      await workflow.transition(
+        { id: named.id, tenantId: tenant.id, role: UserRole.ADMIN },
+        report.id,
+        InspectionReportStatus.RECEIVED,
+        1,
+      );
+      await workflow.transition(
+        { id: unnamed.id, tenantId: tenant.id, role: UserRole.ADMIN },
+        report.id,
+        InspectionReportStatus.READY_FOR_CLEANING,
+        2,
+      );
+
+      const history = await workflow.getTransitions(
+        { tenantId: tenant.id },
+        report.id,
+      );
+      const byTo = Object.fromEntries(history.map((h) => [h.toStatus, h]));
+      expect(byTo[InspectionReportStatus.RECEIVED]?.userName).toBe(
+        'Ada Lovelace',
+      );
+      expect(byTo[InspectionReportStatus.READY_FOR_CLEANING]?.userName).toBe(
+        'bob@example.com',
+      );
+    });
+
+    it('never names the actor to a customer: stages only', async () => {
+      const { tenant, report } = await newDraftReport();
+      const named = await prisma.user.create({
+        data: {
+          email: 'ada@example.com',
+          name: 'Ada Lovelace',
+          role: UserRole.ADMIN,
+          tenantId: tenant.id,
+          passwordHash: 'x',
+        },
+      });
+      await workflow.transition(
+        { id: named.id, tenantId: tenant.id, role: UserRole.ADMIN },
+        report.id,
+        InspectionReportStatus.RECEIVED,
+        1,
+      );
+      const history = await workflow.getTransitions(
+        { tenantId: tenant.id, role: UserRole.CUSTOMER },
+        report.id,
+      );
+      expect(history).toHaveLength(1);
+      expect(history[0]?.toStatus).toBe(InspectionReportStatus.RECEIVED);
+      expect(history[0]?.userName).toBeNull();
+    });
+  });
+
   describe('illegal transitions are rejected', () => {
     it('rejects an edge not in the matrix (DRAFT → APPROVED for ADMIN) with ForbiddenException', async () => {
       const { tenant, report } = await newDraftReport();
