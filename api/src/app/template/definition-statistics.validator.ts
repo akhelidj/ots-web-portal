@@ -111,12 +111,14 @@ function conditionContext(candidate: CandidateDefinition) {
   );
   // The disposition is only readable when the template designates where it lives.
   const hasDisposition = candidate.disposition !== undefined;
-  const readable = (key: string): boolean =>
-    (key === DISPOSITION_FIELD && hasDisposition) ||
-    (items.has(key) &&
-      !['signature', 'object-list', 'statistic'].includes(
-        items.get(key)!.type,
-      ));
+  const readable = (key: string): boolean => {
+    if (key === DISPOSITION_FIELD && hasDisposition) return true;
+    const item = items.get(key);
+    return (
+      item !== undefined &&
+      !['signature', 'object-list', 'statistic'].includes(item.type)
+    );
+  };
   const typeOf = (key: string): string =>
     key === DISPOSITION_FIELD ? 'select' : (items.get(key)?.type ?? 'text');
   const optionsOf = (key: string): string[] | undefined =>
@@ -212,13 +214,13 @@ export function validateConditions(
         `${label}: "${c.op}" on "${c.field}" needs exactly one of a value or another field.`,
       );
     }
-    if (hasField) {
-      if (!readable(c.valueField!)) {
+    if (c.valueField !== undefined) {
+      if (!readable(c.valueField)) {
         return fail(
           `${label} compares with "${c.valueField}", which is not a serial field of this template.`,
         );
       }
-      if (NUMERIC_OPS.has(c.op) && typeOf(c.valueField!) !== 'number') {
+      if (NUMERIC_OPS.has(c.op) && typeOf(c.valueField) !== 'number') {
         return fail(`${label}: "${c.op}" needs number fields on both sides.`);
       }
       continue;

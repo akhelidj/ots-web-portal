@@ -32,7 +32,7 @@ import {
   UpdateCustomerDto,
   UpdateCustomerActiveDto,
 } from './dto/update-customer.dto';
-import { AuthenticatedRequest } from '../auth/authenticated-request';
+import { AuthenticatedRequest } from '../common/authenticated-request';
 
 @UseGuards(RolesGuard)
 @Controller('customers')

@@ -7,13 +7,13 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { FormSchema } from '@portal/features/templates/schemas/drill-pipe-v1.schema';
+import { FormSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
 import {
   TemplateFormDefinition,
   definitionToFormSchema,
   SystemRoleValues,
-} from '@portal/features/templates/schemas/definition-to-form-schema';
-import { formatObjectListRow } from '@portal/features/templates/schemas/object-list-field';
+} from '@portal/core/schemas/definition-to-form-schema';
+import { formatObjectListRow } from '@portal/core/schemas/object-list-field';
 import { SystemFieldRowComponent } from './system-field-row.component';
 
 /**

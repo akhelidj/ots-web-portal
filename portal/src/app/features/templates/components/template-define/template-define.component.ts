@@ -22,7 +22,7 @@ import {
   SignatureSigner,
   StoredDefinition,
 } from '@portal/features/templates/services/admin-templates.service';
-import {} from '@portal/features/templates/schemas/definition-to-form-schema';
+import {} from '@portal/core/schemas/definition-to-form-schema';
 import { ToastService } from '@portal/shared/toast/toast.service';
 import {
   childReportTypeLabel,
@@ -50,7 +50,7 @@ import {
 import type {
   ConditionOp,
   StatisticCondition,
-} from '@portal/features/inspections/statistics/statistic-rules';
+} from '@portal/core/statistics/statistic-rules';
 
 /**
  * Phase D — the Define-Template wizard, reshaped to a fixed FOUR-step flow that mirrors

@@ -5,11 +5,11 @@ import {
   FieldInputType,
   FieldRole,
 } from './drill-pipe-v1.schema';
-import { serialMatches } from '@portal/features/inspections/statistics/statistic-rules';
+import { serialMatches } from '@portal/core/statistics/statistic-rules';
 import type {
   StatisticCondition,
   StatisticDefinition,
-} from '@portal/features/inspections/statistics/statistic-rules';
+} from '@portal/core/statistics/statistic-rules';
 
 /**
  * A resolved value for a system-owned (roled) header field, derived once in the detail

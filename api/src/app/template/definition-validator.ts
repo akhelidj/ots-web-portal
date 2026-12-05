@@ -6,7 +6,7 @@ import {
   COMPUTED_NAMES,
   ExportDefinition,
 } from '../export/export-engine';
-import { engineGate, GateDefinition } from '../workflow/approval-gate';
+import { engineGate, GateDefinition } from '../common/approval-gate';
 import { AUTHORABLE_SIGNERS } from '../signatures/signature-slots';
 import {
   validateConditions,

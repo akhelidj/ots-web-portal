@@ -10,7 +10,7 @@ import {
   EquipmentService,
   ToolGroup,
 } from '@portal/features/equipment/services/equipment.service';
-import { FieldSchema } from '@portal/features/templates/schemas/drill-pipe-v1.schema';
+import { FieldSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
 
 const FIELD: FieldSchema = {
   key: 'equipmentUsed',

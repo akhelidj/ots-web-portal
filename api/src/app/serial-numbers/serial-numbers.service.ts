@@ -13,7 +13,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { InspectionData } from '../common/inspection-data.types';
-import { resolveDisposition } from '../workflow/approval-gate';
+import { resolveDisposition } from '../common/approval-gate';
 
 @Injectable()
 export class SerialNumbersService {

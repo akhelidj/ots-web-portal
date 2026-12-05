@@ -1,7 +1,7 @@
 import { Controller, Get, Param, Request, Res } from '@nestjs/common';
 import { Response } from 'express';
 import { FilesService } from './files.service';
-import { AuthenticatedRequest } from '../auth/authenticated-request';
+import { AuthenticatedRequest } from '../common/authenticated-request';
 
 @Controller('api/files')
 export class FilesController {

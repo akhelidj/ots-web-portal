@@ -1,5 +1,5 @@
 import { LocalSerialNumber } from '@portal/core/offline/models/types';
-import { TemplateFormDefinition } from '@portal/features/templates/schemas/definition-to-form-schema';
+import { TemplateFormDefinition } from '@portal/core/schemas/definition-to-form-schema';
 import { computeStatistics } from './computed-statistics';
 
 const sn = (

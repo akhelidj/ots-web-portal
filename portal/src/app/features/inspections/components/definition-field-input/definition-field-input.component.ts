@@ -8,11 +8,11 @@ import {
   FormGroup,
   ReactiveFormsModule,
 } from '@angular/forms';
-import { FieldSchema } from '@portal/features/templates/schemas/drill-pipe-v1.schema';
+import { FieldSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
 import {
   toObjectListRow,
   isObjectListRowEmpty,
-} from '@portal/features/templates/schemas/object-list-field';
+} from '@portal/core/schemas/object-list-field';
 import {
   EquipmentService,
   Tool,

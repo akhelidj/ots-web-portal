@@ -23,7 +23,7 @@ import {
 } from './workflow.policy';
 import { RevisionService } from '../revision/revision.service';
 import { resolveInspectorUserId } from '../inspection-reports/last-inspector';
-import { engineGate, enforce, GateDefinition } from './approval-gate';
+import { engineGate, enforce, GateDefinition } from '../common/approval-gate';
 import {
   freezeSignatureForReport,
   INSPECTOR_SIGNATURE_SLOT,

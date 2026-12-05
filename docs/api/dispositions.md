@@ -4,7 +4,7 @@ A serial's disposition is one of `PASS`, `REWORK`, `SCRAP`, `HOLD` (the `SerialD
 
 ## Where disposition comes from
 
-`Template.definitionJson.disposition.source` is an ordered list of dotted paths into `inspectionData` (first truthy wins). The drill-pipe definition uses `["body.emiResult"]`. Every server surface reads it through the single resolver `resolveDisposition(data, definition)` (`api/src/app/workflow/approval-gate.ts`):
+`Template.definitionJson.disposition.source` is an ordered list of dotted paths into `inspectionData` (first truthy wins). The drill-pipe definition uses `["body.emiResult"]`. Every server surface reads it through the single resolver `resolveDisposition(data, definition)` (`api/src/app/common/approval-gate.ts`):
 
 - `PATCH /serial-numbers/:id` — syncs the denormalised `SerialNumber.disposition` column from `inspectionData`; a value outside the enum is `400`.
 - the `PENDING_APPROVAL` gate, revision snapshots, the export sort, and the child-report column sync.

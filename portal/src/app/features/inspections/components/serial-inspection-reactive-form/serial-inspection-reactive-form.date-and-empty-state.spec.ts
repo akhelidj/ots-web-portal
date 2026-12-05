@@ -19,7 +19,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { SerialInspectionReactiveFormComponent } from './serial-inspection-reactive-form.component';
-import { TemplateFormDefinition } from '@portal/features/templates/schemas/definition-to-form-schema';
+import { TemplateFormDefinition } from '@portal/core/schemas/definition-to-form-schema';
 
 function loadDrillDefinition(): TemplateFormDefinition {
   const rel = 'api/src/app/template/definitions/drill-pipe-v1.definition.json';

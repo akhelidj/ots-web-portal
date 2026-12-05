@@ -3,7 +3,7 @@ import type {
   StatisticAggregate,
   StatisticCondition,
   StatisticDefinition,
-} from '@portal/features/inspections/statistics/statistic-rules';
+} from '@portal/core/statistics/statistic-rules';
 
 /**
  * Editing state for ONE statistic rule in the wizard's Statistics step (ADR-0015). Plain

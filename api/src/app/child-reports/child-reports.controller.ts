@@ -12,7 +12,7 @@ import {
 import { ChildReportsService } from './child-reports.service';
 import { ChildReportStatus, SerialDisposition, UserRole } from '@prisma/client';
 import { InspectionData } from '../common/inspection-data.types';
-import { AuthenticatedRequest } from '../auth/authenticated-request';
+import { AuthenticatedRequest } from '../common/authenticated-request';
 
 /** A CUSTOMER only ever sees their own customer's reports; staff are unscoped. */
 function customerScope(req: AuthenticatedRequest): string | undefined {
