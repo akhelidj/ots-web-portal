@@ -91,7 +91,11 @@
         "buildTarget": "portal:build",
         "staticFilePath": "dist/portal/browser",
         "spa": true
-      }
+      },
+      "readyWhen": {
+        "signal": true
+      },
+      "dependsOn": ["build"]
     },
     "sync-version": {
       "executor": "nx:run-commands",
