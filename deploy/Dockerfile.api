@@ -5,7 +5,7 @@
 # Targets:
 #   app      (used by the `api` service) — the running API.
 #   migrate  — same image plus the Prisma CLI, used only for `prisma migrate deploy`.
-FROM node:20.19.3-alpine AS app
+FROM node:24.23.0-alpine AS app
 WORKDIR /app
 ENV NODE_ENV=production
 RUN apk add --no-cache openssl libc6-compat
