@@ -1543,6 +1543,33 @@ export class InspectionReportsService implements DataHydrationSource {
     return attachment;
   }
 
+  /** Remove an attachment (online-only, like upload) and drop it from the local cache. */
+  public async deleteAttachment(
+    reportId: string,
+    attachmentId: string,
+  ): Promise<void> {
+    if (!this.canUseNetwork) {
+      throw new AttachmentUploadOfflineError(
+        'Removing an attachment is only available while online.',
+      );
+    }
+    await firstValueFrom(
+      this.http.delete(
+        `${environment.apiUrl}/inspection-reports/${reportId}/attachments/${attachmentId}`,
+      ),
+    );
+    this.connectivity.markApiReachable();
+    const existing = await this.irRepo.getById(reportId);
+    if (existing) {
+      await this.irRepo.upsert({
+        ...existing,
+        attachments: (existing.attachments ?? []).filter(
+          (a) => a.id !== attachmentId,
+        ),
+      });
+    }
+  }
+
   /**
    * Fetch an attachment's bytes through HttpClient so the JWT interceptor
    * applies — the `/api/files/attachments/:id` endpoint is auth-guarded, so a

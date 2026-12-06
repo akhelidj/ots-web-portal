@@ -288,6 +288,56 @@ export class InspectionReportsService {
     }
   }
 
+  /** Remove an attachment (a mistaken upload). Same lock rule as adding one. */
+  async removeAttachment(
+    tenantId: string,
+    id: string,
+    attachmentId: string,
+    userId?: string,
+  ) {
+    const report = await this.prisma.inspectionReport.findFirst({
+      where: { id, tenantId },
+    });
+    if (!report) {
+      throw new NotFoundException(`InspectionReport ${id} not found`);
+    }
+    if (
+      report.status === InspectionReportStatus.APPROVED ||
+      report.status === InspectionReportStatus.CLOSED
+    ) {
+      throw new BadRequestException(
+        'Cannot remove attachment: Inspection Report is locked.',
+      );
+    }
+    const attachment = await this.prisma.attachment.findFirst({
+      where: { id: attachmentId, inspectionReportId: id },
+    });
+    if (!attachment) {
+      throw new NotFoundException(`Attachment ${attachmentId} not found`);
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.attachment.delete({ where: { id: attachmentId } });
+      await recordAudit(tx, {
+        action: 'DELETE',
+        entity: 'Attachment',
+        entityId: attachmentId,
+        tenantId,
+        userId: userId ?? null,
+        reason: `Removed attachment ${attachment.filename}`,
+        inspectionReportId: id,
+      });
+    });
+    // After the row is gone: a failed file delete leaves an orphan file, never a dangling row.
+    await this.filesService.removeAttachmentBinary({
+      tenantId,
+      customerId: report.customerId,
+      reportId: id,
+      attachmentId,
+    });
+    return { id: attachmentId };
+  }
+
   async createReport(
     tenantId: string,
     userId: string,

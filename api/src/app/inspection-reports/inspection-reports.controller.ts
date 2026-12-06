@@ -171,6 +171,26 @@ export class InspectionReportsController {
     );
   }
 
+  @Roles(
+    UserRole.ADMIN,
+    UserRole.RECEIVER,
+    UserRole.INSPECTOR,
+    UserRole.SUPERVISOR,
+  )
+  @Delete(':id/attachments/:attachmentId')
+  async deleteAttachment(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Param('attachmentId') attachmentId: string,
+  ) {
+    return this.reportsService.removeAttachment(
+      req.user.tenantId,
+      id,
+      attachmentId,
+      req.user.sub || req.user.id,
+    );
+  }
+
   @Roles(UserRole.ADMIN, UserRole.INSPECTOR, UserRole.SUPERVISOR)
   @Post(':id/approval-batches')
   async createApprovalBatch(

@@ -157,11 +157,11 @@
   @if (attachments().length || pendingName()) {
     <ul class="mt-4 flex flex-col gap-2">
       @for (attachment of attachments(); track attachment.id) {
-        <li>
+        <li class="flex items-center gap-2">
           <button
             type="button"
             (click)="download(attachment)"
-            class="flex w-full min-h-[44px] items-center gap-3 rounded-md border border-border bg-card p-2 text-left text-card-foreground hover:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            class="flex min-w-0 flex-1 min-h-[44px] items-center gap-3 rounded-md border border-border bg-card p-2 text-left text-card-foreground hover:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
             @if (thumbReady(attachment.id)) {
               <img
@@ -222,6 +222,17 @@
               {{ attachment.filename }}
             </span>
           </button>
+          @if (!viewerOnly()) {
+            <button
+              type="button"
+              class="btn btn-secondary min-h-[44px] shrink-0"
+              [attr.aria-label]="'Remove ' + attachment.filename"
+              [disabled]="isDisabled()"
+              (click)="remove(attachment)"
+            >
+              Remove
+            </button>
+          }
         </li>
       }
 
