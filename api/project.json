@@ -63,7 +63,8 @@
         "command": "jest --config ./api/jest.integration.config.ts",
         "cwd": ".",
         "env": {
-          "TS_NODE_COMPILER_OPTIONS": "{\"moduleResolution\":\"node10\",\"module\":\"commonjs\",\"customConditions\":null}"
+          "TS_NODE_COMPILER_OPTIONS": "{\"moduleResolution\":\"node10\",\"module\":\"commonjs\",\"customConditions\":null}",
+          "NODE_OPTIONS": "--experimental-vm-modules"
         },
         "passWithNoTests": true,
         "runInBand": true
@@ -84,6 +85,14 @@
         },
         "production": {
           "buildTarget": "api:build:production"
+        }
+      }
+    },
+    "test": {
+      "options": {
+        "env": {
+          "...": true,
+          "NODE_OPTIONS": "--experimental-vm-modules"
         }
       }
     }
