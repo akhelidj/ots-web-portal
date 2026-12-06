@@ -2,7 +2,7 @@
 
 ## Setup
 
-- Node `20.19.3` (see `.nvmrc`), then `npm ci` (this also installs the git hooks).
+- Node `24.23.0` (see `.nvmrc`), then `npm ci` (this also installs the git hooks).
 - `docker compose up -d` for the dev Postgres; copy `api/.env.example` to `api/.env`; `npm run db:migrate`.
 - `npm run start:api` and `npm run start:portal`.
 
