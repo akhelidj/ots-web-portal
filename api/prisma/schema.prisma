@@ -244,6 +244,7 @@ model InspectionReport {
   // Serials are referenced by their serial text (stable across offline remaps).
   statistics            Json?
   attachments           Attachment[]
+  fieldImages           FieldImage[]
   auditLogs             AuditLog[]
   childReports          ChildReport[]
   customer              Customer?                       @relation(fields: [customerId], references: [id], onDelete: SetNull)
@@ -319,6 +320,21 @@ model Attachment {
   inspectionReportId String
   createdAt          DateTime         @default(now())
   inspectionReport   InspectionReport @relation(fields: [inspectionReportId], references: [id])
+}
+
+/// A picture typed into an `image` template field (header or per serial). The field's value
+/// is this row's id; the bytes live in the attachment storage under the same id. The export
+/// puts the picture in the token's cell.
+model FieldImage {
+  id                 String           @id @default(uuid())
+  tenantId           String
+  filename           String
+  contentType        String
+  inspectionReportId String
+  createdAt          DateTime         @default(now())
+  inspectionReport   InspectionReport @relation(fields: [inspectionReportId], references: [id])
+
+  @@index([inspectionReportId])
 }
 
 model InspectionReportTransitionLog {

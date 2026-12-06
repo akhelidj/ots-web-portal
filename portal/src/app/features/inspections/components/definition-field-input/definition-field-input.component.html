@@ -76,6 +76,16 @@
   </label>
 
   @switch (field.inputType) {
+    @case ('image') {
+      <app-field-image
+        [imageId]="scalarControl.value || ''"
+        [reportId]="reportId"
+        [editable]="scalarControl.enabled"
+        [label]="field.label"
+        [inputId]="inputId"
+        (imageIdChange)="setImage($event)"
+      />
+    }
     @case ('boolean') {
       <!-- Reconciled boolean control: tri-state Yes/No/blank select (one control
            everywhere), so an unanswered boolean stays distinct from an explicit No. -->

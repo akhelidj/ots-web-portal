@@ -36,7 +36,8 @@ export type OpsFieldType =
   | 'date'
   | 'object-list'
   | 'signature'
-  | 'statistic';
+  | 'statistic'
+  | 'image';
 
 /**
  * A `signature` field is not a form input: it marks WHERE a signature picture lands in the
@@ -258,6 +259,8 @@ export interface CandidateExportEntry {
   signature?: string;
   /** Key of the `statistic` field whose computed value goes here (ADR-0015). */
   statistic?: string;
+  /** The value read by `field` is a picture id: the export puts the picture in this cell. */
+  image?: boolean;
 }
 
 /** The engine-shaped definition the builder produces and the validator/engine read. */

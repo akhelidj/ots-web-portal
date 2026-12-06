@@ -7,7 +7,9 @@ export type FieldInputType =
   // Phase D step 2 — generic array type: a repeated `{ name, number? }` group
   // rendered with a structured array editor and consumed by the export transforms
   // as an array. Any array field uses it (no field-name special-casing).
-  | 'object-list';
+  | 'object-list'
+  // A picture the user adds; the value is the picture's id and the export places it.
+  | 'image';
 
 /**
  * A field's SYSTEM role (mirrors the API's FieldRole). The eight HEADER roles are

@@ -82,6 +82,8 @@ export function formatCellValue(value: unknown, col: GridColumnInfo): string {
   if (col.inputType === 'boolean') {
     return value === true || value === 'true' ? 'Yes' : 'No';
   }
+  // A picture's value is its id; the grid only says one is there.
+  if (col.inputType === 'image') return 'Picture';
   return String(value);
 }
 
@@ -145,7 +147,7 @@ export function coerceCellText(
 
 /** Whether the grid can edit this column at all (lists keep their own editor). */
 export function isGridEditableColumn(col: GridColumnInfo): boolean {
-  return col.inputType !== 'object-list';
+  return col.inputType !== 'object-list' && col.inputType !== 'image';
 }
 
 /**
