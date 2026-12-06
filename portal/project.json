@@ -9,6 +9,8 @@
     "build": {
       "executor": "@angular/build:application",
       "outputs": ["{options.outputPath}"],
+      "defaultConfiguration": "production",
+      "dependsOn": ["sync-version"],
       "options": {
         "outputPath": "dist/portal",
         "browser": "portal/src/main.ts",
@@ -51,13 +53,13 @@
           "extractLicenses": false,
           "sourceMap": true
         }
-      },
-      "defaultConfiguration": "production",
-      "dependsOn": ["sync-version"]
+      }
     },
     "serve": {
       "continuous": true,
       "executor": "@angular/build:dev-server",
+      "defaultConfiguration": "development",
+      "dependsOn": ["sync-version"],
       "configurations": {
         "production": {
           "buildTarget": "portal:build:production"
@@ -65,9 +67,7 @@
         "development": {
           "buildTarget": "portal:build:development"
         }
-      },
-      "defaultConfiguration": "development",
-      "dependsOn": ["sync-version"]
+      }
     },
     "typecheck": {
       "executor": "nx:run-commands",
@@ -82,12 +82,6 @@
       }
     },
     "test": {
-      "executor": "@nx/jest:jest",
-      "outputs": ["{workspaceRoot}/coverage/portal"],
-      "options": {
-        "jestConfig": "portal/jest.config.ts",
-        "passWithNoTests": true
-      },
       "dependsOn": ["sync-version"]
     },
     "serve-static": {

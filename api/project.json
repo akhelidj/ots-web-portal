@@ -56,19 +56,15 @@
         "parallel": false
       }
     },
-    "test": {
-      "executor": "@nx/jest:jest",
-      "outputs": ["{workspaceRoot}/coverage/api"],
-      "options": {
-        "jestConfig": "api/jest.config.ts",
-        "passWithNoTests": true
-      }
-    },
     "test-integration": {
-      "executor": "@nx/jest:jest",
+      "executor": "nx:run-commands",
       "outputs": ["{workspaceRoot}/coverage/api-integration"],
       "options": {
-        "jestConfig": "api/jest.integration.config.ts",
+        "command": "jest --config ./api/jest.integration.config.ts",
+        "cwd": ".",
+        "env": {
+          "TS_NODE_COMPILER_OPTIONS": "{\"moduleResolution\":\"node10\",\"module\":\"commonjs\",\"customConditions\":null}"
+        },
         "passWithNoTests": true,
         "runInBand": true
       }
