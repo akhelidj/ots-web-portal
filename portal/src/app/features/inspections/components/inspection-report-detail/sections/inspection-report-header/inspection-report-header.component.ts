@@ -6,6 +6,11 @@ import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { APP_ROLES } from '@portal/core/constants/app.constants';
+import {
+  WorkflowActionsComponent,
+  WorkflowTransitionChoice,
+  WorkflowTransitionRequest,
+} from '../workflow-actions/workflow-actions.component';
 /** The few fields the header reads — a parent report or a child report both satisfy it. */
 export interface HeaderReportView {
   reportNumber?: string | null;
@@ -17,7 +22,12 @@ export interface HeaderReportView {
 @Component({
   selector: 'app-inspection-report-header',
   standalone: true,
-  imports: [CommonModule, RouterModule, ExportSplitButtonComponent],
+  imports: [
+    CommonModule,
+    RouterModule,
+    ExportSplitButtonComponent,
+    WorkflowActionsComponent,
+  ],
   templateUrl: './inspection-report-header.component.html',
   host: {
     class: 'block w-full',
@@ -40,18 +50,20 @@ export class InspectionReportHeaderComponent {
   @Input() showCustomerExport = false;
   @Input() canExport = false;
   @Input() exportDisabledReason = '';
-  @Input() hasWorkflowActions = false;
+  /** The workflow steps the user may take; the header shows them as actions. */
+  @Input() transitions: WorkflowTransitionChoice[] = [];
+  @Input() canPublish = false;
+  @Input() isPublishing = false;
+  @Input() approveBlocked = false;
+  @Input() pendingStatus: string | null = null;
 
   @Output() export = new EventEmitter<ExportFormat>();
-  @Output() openWorkflow = new EventEmitter<void>();
+  @Output() runTransition = new EventEmitter<WorkflowTransitionRequest>();
+  @Output() publish = new EventEmitter<void>();
 
   protected readonly APP_ROLES = APP_ROLES;
 
   protected onExport(format: ExportFormat): void {
     this.export.emit(format);
-  }
-
-  protected onOpenWorkflow(): void {
-    this.openWorkflow.emit();
   }
 }

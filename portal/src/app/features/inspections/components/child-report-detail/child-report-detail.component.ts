@@ -423,8 +423,6 @@ export class ChildReportDetailComponent implements OnInit, OnDestroy {
   private refreshQueued = false;
   private isDestroyed = false;
 
-  public isWorkflowModalOpen = signal(false);
-
   public get isOnline(): boolean {
     return this.connectivity.isOnline();
   }
@@ -746,13 +744,15 @@ export class ChildReportDetailComponent implements OnInit, OnDestroy {
     }
   }
 
-  public openReasonSelect(transition: {
-    toStatus: string;
-    requiresReason: boolean;
-  }): void {
-    this.selectedTransition.set(transition);
-    this.formReason.set('');
+  /** Run a workflow step picked in the header (with its reason when one is required). */
+  public async onRunTransition(request: {
+    transition: { toStatus: string; requiresReason: boolean; label?: string };
+    reason: string;
+  }): Promise<void> {
+    this.selectedTransition.set(request.transition);
+    this.formReason.set(request.reason);
     this.formError.set('');
+    await this.onTransition();
   }
 
   public async onTransition() {

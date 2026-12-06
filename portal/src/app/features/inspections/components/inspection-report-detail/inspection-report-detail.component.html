@@ -587,12 +587,14 @@
           "
           [canExport]="exportAllowed"
           [exportDisabledReason]="exportBlockedReason"
-          [hasWorkflowActions]="
-            !isCustomer() &&
-            (allowedTransitions.length > 0 || canPublishReport())
-          "
+          [transitions]="isCustomer() ? [] : allowedTransitions"
+          [canPublish]="!isCustomer() && canPublishReport()"
+          [isPublishing]="isPublishingReport()"
+          [approveBlocked]="!validationResult || !validationResult.isReady"
+          [pendingStatus]="reportData.pendingTransitionToStatus ?? null"
           (export)="exportReport($event)"
-          (openWorkflow)="isWorkflowModalOpen.set(true)"
+          (runTransition)="onRunTransition($event)"
+          (publish)="onPublishReport()"
         />
       </div>
 
@@ -1630,95 +1632,6 @@
           <button (click)="closeHistory()" class="btn btn-secondary">
             Close
           </button>
-        </div>
-      </div>
-    </div>
-  }
-
-  <!-- Workflow Actions Modal -->
-  @if (isWorkflowModalOpen()) {
-    <div
-      class="fixed inset-0 !h-[100dvh] w-screen z-[150] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 sm:p-6 animate-in fade-in"
-      (click)="isWorkflowModalOpen.set(false)"
-      (keydown.escape)="isWorkflowModalOpen.set(false)"
-      tabindex="0"
-      role="button"
-      aria-label="Close Workflow Modal"
-    >
-      <div
-        class="bg-gray-50 rounded-2xl shadow-2xl w-full max-w-4xl flex flex-col max-h-[85vh] overflow-hidden animate-in zoom-in-95 duration-300 cursor-default"
-        (click)="$event.stopPropagation()"
-        (keydown)="$event.stopPropagation()"
-        tabindex="-1"
-        role="region"
-        aria-label="Workflow Actions Dialog"
-      >
-        <div
-          class="px-6 py-4 bg-white border-b border-neutral-100 flex justify-between items-center shrink-0 shadow-sm z-10"
-        >
-          <h2 class="text-xl text-gray-900 flex items-center gap-3">
-            <span class="p-2 bg-accent/10 rounded-lg">
-              <svg
-                class="h-6 w-6 text-accent"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-                ></path>
-              </svg>
-            </span>
-            Workflow Actions
-          </h2>
-          <button
-            (click)="isWorkflowModalOpen.set(false)"
-            class="p-2 hover:bg-neutral-100 rounded-none transition-colors text-neutral-400 hover:text-neutral-900"
-          >
-            <svg
-              class="w-6 h-6"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M6 18L18 6M6 6l12 12"
-              ></path>
-            </svg>
-          </button>
-        </div>
-
-        <div class="flex-grow overflow-y-auto p-2 sm:p-4 custom-scrollbar">
-          <app-inspection-report-transition-actions
-            [report]="reportData"
-            [expanded]="true"
-            [isFixed]="false"
-            [allowedTransitions]="allowedTransitions"
-            [selectedTransition]="selectedTransition"
-            [formReason]="formReason"
-            [formError]="formError"
-            [validationResult]="validationResult"
-            [isOnline]="isOnline"
-            [showExport]="!!uiState?.actions?.['ADMIN_EXPORT']?.visible"
-            [canExport]="exportAllowed"
-            [exportDisabledReason]="exportBlockedReason"
-            [isExporting]="isExporting"
-            [canPublish]="canPublishReport()"
-            [isPublishing]="isPublishingReport()"
-            (expandedChange)="isTransitionExpanded = $event"
-            (export)="exportReport($event)"
-            (publish)="onPublishReport(); isWorkflowModalOpen.set(false)"
-            (selectTransition)="openReasonSelect($event)"
-            (formReasonChange)="formReason = $event"
-            (confirmTransition)="onTransition(); isWorkflowModalOpen.set(false)"
-            (cancelTransition)="selectedTransition = null; formReason = ''"
-          />
         </div>
       </div>
     </div>
