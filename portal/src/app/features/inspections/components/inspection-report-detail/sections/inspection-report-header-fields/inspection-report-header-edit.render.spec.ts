@@ -102,12 +102,15 @@ describe('InspectionReportHeaderEditComponent — generic definition-driven head
     ).toBeNull();
     expect(el().textContent).not.toContain('Result');
 
-    // The object-list seeded one row through the GENERIC array editor.
+    // The object-list seeded one row through the GENERIC array editor; a row that carries
+    // a batch number is plain text (label + number), never an input.
     expect(
-      el().querySelector<HTMLInputElement>(
-        '[data-testid="header-edit-attachments-name-0"]',
-      )?.value,
-    ).toBe('Sling');
+      el().querySelector('[data-testid="header-edit-attachments-item-0"]')
+        ?.textContent,
+    ).toContain('Sling');
+    expect(
+      el().querySelector('[data-testid="header-edit-attachments-number-0"]'),
+    ).toBeNull();
 
     // Edit the scalar and add a second object-list row via real DOM events.
     typeInto(el(), '[data-testid="header-edit-input-certNumber"]', 'CERT-2');
@@ -119,7 +122,6 @@ describe('InspectionReportHeaderEditComponent — generic definition-driven head
       .click();
     await fixture.whenStable();
     typeInto(el(), '[data-testid="header-edit-attachments-name-1"]', 'Hook');
-    typeInto(el(), '[data-testid="header-edit-attachments-number-1"]', 'H-9');
 
     // Save.
     el()
@@ -135,7 +137,7 @@ describe('InspectionReportHeaderEditComponent — generic definition-driven head
     expect(Array.isArray(map['attachments'])).toBe(true);
     expect(map['attachments']).toEqual([
       { name: 'Sling', number: 'S-1' },
-      { name: 'Hook', number: 'H-9' },
+      { name: 'Hook', number: '' },
     ]);
   });
 
@@ -302,16 +304,14 @@ describe('InspectionReportHeaderEditComponent — generic definition-driven head
     expect(
       el().querySelector('[data-testid="header-edit-input-grade"]'),
     ).not.toBeNull();
+    const item = el().querySelector(
+      '[data-testid="header-edit-equipmentUsed-item-0"]',
+    );
+    expect(item?.textContent).toContain('UT Gauge');
+    expect(item?.textContent).toContain('UT-9');
     expect(
-      el().querySelector<HTMLInputElement>(
-        '[data-testid="header-edit-equipmentUsed-name-0"]',
-      )?.value,
-    ).toBe('UT Gauge');
-    expect(
-      el().querySelector<HTMLInputElement>(
-        '[data-testid="header-edit-equipmentUsed-number-0"]',
-      )?.value,
-    ).toBe('UT-9');
+      el().querySelector('[data-testid="header-edit-equipmentUsed-number-0"]'),
+    ).toBeNull();
   });
 
   it('lays the fields out as a responsive grid (like the read view), a repeating list taking the full row', async () => {

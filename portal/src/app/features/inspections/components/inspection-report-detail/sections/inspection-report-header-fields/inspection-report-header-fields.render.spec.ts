@@ -117,7 +117,7 @@ describe('InspectionReportHeaderFieldsComponent — definition-driven header ren
     expect(
       html().querySelector('[data-testid="header-value-equipmentUsed"]')
         ?.textContent,
-    ).toContain('UT Gauge #UT-9');
+    ).toContain('UT Gauge — UT-9');
 
     // Item-scope fields must NOT appear in the header view (scope filter is load-bearing).
     expect(

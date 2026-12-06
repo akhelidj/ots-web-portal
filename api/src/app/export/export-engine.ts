@@ -179,6 +179,16 @@ function applyTransform(
         .filter((s) => s !== '')
         .join(t.separator as string);
     }
+    case 'objectListNumbers': {
+      // Equipment lists export the BATCH NUMBER only: no name, no symbol. A row with no
+      // number (a name-only entry such as an inspection method) falls back to its name, so
+      // such a list still exports; an empty row contributes nothing.
+      const arr = (raw as Array<{ name?: unknown; number?: unknown }>) || [];
+      return arr
+        .map((e) => String((e && (e.number || e.name)) ?? '').trim())
+        .filter((s) => s !== '')
+        .join(t.separator as string);
+    }
     case 'stringListJoin': {
       const arr = (raw as Array<string | { name?: unknown }>) || [];
       // Strings pass through; objects contribute their name. An object with no name is

@@ -47,7 +47,7 @@ export function isObjectListRowEmpty(row: ObjectListRow): boolean {
 }
 
 /**
- * Display form for one row: `name #number` when a number is present, else `name`.
+ * Display form for one row: `name — batch number` when a batch number is present, else `name`.
  * Reads the raw value (not a coerced row) to preserve the read view's exact prior
  * truthiness (`number ? … : …`), so an object-list renders identically after the dedup.
  */
@@ -58,5 +58,5 @@ export function formatObjectListRow(raw: unknown): string {
   >;
   const name = rec['name'] ?? '';
   const number = rec['number'];
-  return number ? `${String(name)} #${String(number)}` : String(name);
+  return number ? `${String(name)} — ${String(number)}` : String(name);
 }

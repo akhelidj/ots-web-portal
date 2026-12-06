@@ -17,6 +17,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { FilesService } from '../files/files.service';
 import { RevisionService } from '../revision/revision.service';
 import { normalizeStatistics } from './report-statistics';
+import { assertBatchNumbersFromInventory } from './equipment-lists';
 import { CreateInspectionReportDto } from './dto/create-inspection-report.dto';
 import {
   applySupervisorSignatures,
@@ -451,14 +452,29 @@ export class InspectionReportsService {
     // exported value always comes from the transition-log-backed computed token, and the
     // form/specs read the derived value, never this key. Empty for every template with no
     // roled fields (all existing templates), so their header saves are unchanged.
-    const roledKeys =
+    const headerKeys =
       data.headerData !== undefined && data.headerData !== null
-        ? await this.roledHeaderKeys(
+        ? await this.headerFieldKeys(
             tenantId,
             existing.templateKey,
             existing.templateVersion,
           )
-        : new Set<string>();
+        : { roled: new Set<string>(), lists: new Set<string>() };
+    const roledKeys = headerKeys.roled;
+
+    // A batch number is never typed into a report: list rows carrying one come from the
+    // inventory (or are already on the report).
+    if (data.headerData !== undefined && data.headerData !== null) {
+      await assertBatchNumbersFromInventory(
+        this.prisma,
+        tenantId,
+        headerKeys.lists,
+        data.headerData as Record<string, unknown>,
+        existing.headerData && typeof existing.headerData === 'object'
+          ? (existing.headerData as Record<string, unknown>)
+          : {},
+      );
+    }
 
     return await this.prisma.$transaction(async (tx) => {
       const updateData: Prisma.InspectionReportUpdateInput = {
@@ -549,29 +565,36 @@ export class InspectionReportsService {
   }
 
   /**
-   * The header field keys bound to a system ROLE in the report's template definition.
-   * Their values are always derived at export (from the transition-log-backed computed
-   * token), so they are stripped from any incoming `headerData` on save — never stored
-   * from user input. Reads the bound template's `definitionJson`; returns an empty set
-   * when the template has no definition or no roled fields (every existing template), so
-   * their header saves are byte-for-byte unchanged.
+   * The header field keys the save has to treat specially, read from the report's bound
+   * template definition:
+   *  - `roled`: bound to a system ROLE. Their values are always derived at export (from the
+   *    transition-log-backed computed token), so they are stripped from any incoming
+   *    `headerData` — never stored from user input.
+   *  - `lists`: `object-list` fields, whose batch numbers must come from the inventory.
+   * Both are empty when the template has no definition or no such fields (every existing
+   * template without them), so those header saves are byte-for-byte unchanged.
    */
-  private async roledHeaderKeys(
+  private async headerFieldKeys(
     tenantId: string,
     templateKey: string,
     templateVersion: number,
-  ): Promise<Set<string>> {
+  ): Promise<{ roled: Set<string>; lists: Set<string> }> {
     const template = await this.prisma.template.findFirst({
       where: { tenantId, templateKey, templateVersion },
       select: { definitionJson: true },
     });
     const def = template?.definitionJson as
-      { fields?: { key?: string; role?: string }[] } | null | undefined;
-    const keys = new Set<string>();
+      | { fields?: { key?: string; role?: string; type?: string }[] }
+      | null
+      | undefined;
+    const roled = new Set<string>();
+    const lists = new Set<string>();
     for (const f of def?.fields ?? []) {
-      if (f && typeof f.key === 'string' && f.role) keys.add(f.key);
+      if (!f || typeof f.key !== 'string') continue;
+      if (f.role) roled.add(f.key);
+      if (f.type === 'object-list') lists.add(f.key);
     }
-    return keys;
+    return { roled, lists };
   }
 
   async submitForApproval(

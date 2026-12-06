@@ -31,9 +31,7 @@
       "blankWhenMinEmpty": true
     },
     "equipmentList": {
-      "kind": "objectListJoin",
-      "itemFormat": "{name}",
-      "suffixFormat": " #{number}",
+      "kind": "objectListNumbers",
       "separator": ", "
     },
     "methodList": { "kind": "stringListJoin", "separator": ", " }

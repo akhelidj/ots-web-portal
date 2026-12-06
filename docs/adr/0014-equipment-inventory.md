@@ -22,3 +22,11 @@ A per-tenant **inventory** of tools in **flat categories**:
 - No template change is needed: any existing `object-list` field gains the picker.
 - A tool added after a report was started is simply not in that report until picked; and since reports hold copies, a mistyped tool name fixed in the inventory is not retro-fixed in old reports (by design).
 - Not modelled yet: quantities, calibration dates/expiry, manufacturer, nested categories, per-customer inventories. The tables can take extra columns later without touching reports.
+
+## Addendum — batch numbers
+
+The inventory's `number` is the tool's **batch number / serial number** (the Equipment page labels it so).
+
+- **Export:** the `objectListNumbers` transform writes only the batch number of each row (the name when a row has none), joined with the separator — no `#`, no name. Templates built or defined after this change use it; stored templates were rewritten by the migration `equipment_export_batch_number_only`. `objectListJoin` stays for old definitions.
+- **Reports:** a row with a batch number is shown as plain text (name — number) and cannot be edited; it must be picked from the inventory. The API enforces this on save (`400` for a number that is neither in the tenant's inventory nor already on the stored report). Only a supervisor or admin changes a batch number, on the Equipment page. Name-only rows (e.g. inspection methods) are still typed freely.
+- **Reports keep their own copy.** Changing or deleting an inventory tool never alters a report, which only holds the value; no propagation to existing reports.

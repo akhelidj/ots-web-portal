@@ -40,7 +40,8 @@ import {
  * legitimate exception.
  *
  * An object-list also offers "Add from inventory" (ADR-0014): the picked tool's
- * `{ name, number }` is COPIED into a row — free-text rows stay available.
+ * `{ name, number }` (the number is its batch number) is COPIED into a row and shown as
+ * read-only text; only a name-only row (e.g. an inspection method) can be typed.
  */
 @Component({
   selector: 'app-definition-field-input',
@@ -93,6 +94,11 @@ export class DefinitionFieldInputComponent implements OnInit {
   /** One array row as a FormGroup (for `[formGroup]` binding in the template). */
   asGroup(row: AbstractControl): FormGroup {
     return row as FormGroup;
+  }
+
+  /** A row picked from the inventory carries a batch number, which nobody types or edits. */
+  hasBatchNumber(row: AbstractControl): boolean {
+    return toObjectListRow(row.value).number.trim() !== '';
   }
 
   addRow(): void {

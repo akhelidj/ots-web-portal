@@ -23,7 +23,7 @@ Versioning, storage and the admin validation gate are in [Template Versioning](t
 ```
 { formatVersion, templateKey, templateVersion, displayName,
   sections:   [{ key, title }],
-  transforms: { name: { kind, ... } },        // booleanMap | rangeCompose | objectListJoin | stringListJoin
+  transforms: { name: { kind, ... } },        // booleanMap | rangeCompose | objectListJoin | objectListNumbers | stringListJoin
   regions:    [{ id, label, chunkSize, singleSerial? }],      // zero (flat) or one repeating region
   disposition?: { source: [paths], requiredForApproval },
   fields:     [{ key, label, type, required, scope: 'header'|'item', role?, section?, options?, signer? }],
