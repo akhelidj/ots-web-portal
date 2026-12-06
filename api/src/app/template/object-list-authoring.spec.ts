@@ -4,7 +4,7 @@
  * The equipment picker lives on `object-list` fields, so the wizard must be able to author
  * one. Proves: the builder emits the join transform only when such a field exists and binds
  * it on the export entry; the field passes the validator (incl. the engine dry-run); a list
- * exports as "name #number, …"; and a per-serial list is refused (lists are header-only).
+ * exports as its batch numbers, "SN-1, SN-2"; and a per-serial list is refused (lists are header-only).
  */
 import * as ExcelJS from 'exceljs';
 import { BadRequestException } from '@nestjs/common';
@@ -90,9 +90,7 @@ describe('object-list header fields (ADR-0014)', () => {
     const def = buildDefinition(META, dto());
     expect(def.transforms).toEqual({
       objectList: {
-        kind: 'objectListJoin',
-        itemFormat: '{name}',
-        suffixFormat: ' #{number}',
+        kind: 'objectListNumbers',
         separator: ', ',
       },
     });
@@ -119,7 +117,7 @@ describe('object-list header fields (ADR-0014)', () => {
     ).toEqual({ ok: true });
   });
 
-  it('exports the rows as "name #number, name"', async () => {
+  it('exports the batch numbers only (no name, no symbol); a row with no number exports its name', async () => {
     const def = buildDefinition(META, dto()) as unknown as ExportDefinition;
     const cells = await exportedCells(def, {
       tools: [
@@ -127,7 +125,7 @@ describe('object-list header fields (ADR-0014)', () => {
         { name: 'Caliper', number: '' },
       ],
     } as unknown as InspectionData);
-    expect(cells['B2']).toBe('OD gauge #SN-1, Caliper');
+    expect(cells['B2']).toBe('SN-1, Caliper');
   });
 
   it('refuses a per-serial list', () => {

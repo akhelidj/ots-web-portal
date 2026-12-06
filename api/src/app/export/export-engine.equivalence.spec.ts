@@ -76,7 +76,9 @@ function goldenGlobalTokens(snapshot: Snapshot): Record<string, string> {
 
   const eqNames =
     (h.equipmentUsed || [])
-      .map((e) => `${e.name}${e.number ? ' #' + e.number : ''}`)
+      // Equipment exports its BATCH NUMBER only (a row with no number: its name).
+      .map((e) => String(e.number || e.name || '').trim())
+      .filter((s) => s !== '')
       .join(', ') || 'None specified';
   const mNames =
     (h.inspectionMethod || [])
@@ -330,7 +332,7 @@ describe('Layer A — global (header) token equivalence: engine == frozen golden
       }),
     );
     expect(engine).toEqual(golden);
-    expect(engine['{{equipment}}']).toBe('Rig #7, Cell');
+    expect(engine['{{equipment}}']).toBe('7, Cell');
     expect(engine['{{methods}}']).toBe('MPI, UT');
   });
 
@@ -350,7 +352,7 @@ describe('Layer A — global (header) token equivalence: engine == frozen golden
         ] as Snapshot['header']['inspectionMethod'],
       }),
     );
-    expect(engine['{{equipment}}']).toBe('Rig #7, #3');
+    expect(engine['{{equipment}}']).toBe('7, 3');
     expect(engine['{{methods}}']).toBe('MPI, UT');
   });
 

@@ -105,7 +105,7 @@ describe('DefinitionFieldInputComponent — object-list inventory picker', () =>
     const options = Array.from(el.querySelectorAll('option')).map((o) =>
       o.textContent?.trim(),
     );
-    expect(options).toContain('OD gauge #SN-1');
+    expect(options).toContain('OD gauge — SN-1');
     expect(options).toContain('ID gauge');
   });
 
@@ -129,6 +129,29 @@ describe('DefinitionFieldInputComponent — object-list inventory picker', () =>
     const el = render([{ name: 'OD gauge', number: 'SN-1' }]);
     pick(el, 'g1');
     expect(rows.length).toBe(1);
+  });
+
+  it('shows a picked tool as label + batch number text, with no number input to edit', () => {
+    const el = render([{ name: 'OD gauge', number: 'SN-1' }]);
+    const item = el.querySelector('[data-testid="hdr-equipmentUsed-item-0"]');
+    expect(item?.textContent).toContain('OD gauge');
+    expect(item?.textContent).toContain('SN-1');
+    expect(el.querySelector('input[formControlName="number"]')).toBeNull();
+    expect(
+      el.querySelector('[data-testid="hdr-equipmentUsed-number-0"]'),
+    ).toBeNull();
+    // a name-only row (e.g. an inspection method) is still typed
+    expect(
+      el.querySelector('[data-testid="hdr-equipmentUsed-name-0"]'),
+    ).toBeNull();
+  });
+
+  it('a name-only row stays a typed name, with no number input', () => {
+    const el = render([{ name: 'MPI', number: '' }]);
+    expect(
+      el.querySelector('[data-testid="hdr-equipmentUsed-name-0"]'),
+    ).not.toBeNull();
+    expect(el.querySelector('input[formControlName="number"]')).toBeNull();
   });
 
   it('keeps manual add working alongside the picker', () => {

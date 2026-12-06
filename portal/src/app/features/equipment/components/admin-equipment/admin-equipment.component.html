@@ -149,7 +149,9 @@
         />
       </div>
       <div>
-        <label for="equip-tool-number" class="form-label">Number / S/N</label>
+        <label for="equip-tool-number" class="form-label"
+          >Batch number / Serial number</label
+        >
         <input
           id="equip-tool-number"
           name="toolNumber"
@@ -193,7 +195,7 @@
           <thead class="table-head">
             <tr>
               <th scope="col" class="table-th">Name</th>
-              <th scope="col" class="table-th">Number / S/N</th>
+              <th scope="col" class="table-th">Batch number / Serial number</th>
               <th scope="col" class="table-th">Category</th>
               <th scope="col" class="table-th">Status</th>
               <th scope="col" class="table-th-right">Actions</th>
@@ -219,7 +221,7 @@
                       name="editToolNumber"
                       class="field-control"
                       maxlength="80"
-                      aria-label="Tool number"
+                      aria-label="Batch number / Serial number"
                       [(ngModel)]="editNumber"
                     />
                   </td>

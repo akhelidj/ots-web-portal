@@ -19,10 +19,10 @@ const REGION_ID = 'serials';
 
 /** Name of the join transform the builder emits for `object-list` header fields. */
 const OBJECT_LIST_TRANSFORM = 'objectList';
+// An equipment list exports its BATCH NUMBERS only (no name, no symbol): "UT-9, UT-12".
+// A row with no number (a name-only list such as methods) exports its name instead.
 const OBJECT_LIST_JOIN = {
-  kind: 'objectListJoin',
-  itemFormat: '{name}',
-  suffixFormat: ' #{number}',
+  kind: 'objectListNumbers',
   separator: ', ',
 };
 
@@ -266,7 +266,7 @@ export function buildDefinition(
     displayName: dto.displayName ?? meta.templateKey,
     sections,
     // The one transform ops can reach, and only through an `object-list` header field:
-    // "name #number, name #number" (the same join the drill-pipe equipment list uses).
+    // batch numbers joined with ", " (the same join the drill-pipe equipment list uses).
     transforms: headerFields.some((f) => f.type === 'object-list')
       ? { [OBJECT_LIST_TRANSFORM]: OBJECT_LIST_JOIN }
       : {},

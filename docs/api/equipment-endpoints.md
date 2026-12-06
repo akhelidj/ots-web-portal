@@ -63,6 +63,6 @@ Both lists are alphabetical (tools by name, then number) and include inactive ro
 
 ## Rules
 
-- `name` is required, trimmed, ≤ 120 characters; `number` is trimmed, ≤ 80 characters, `''` when absent. Unknown body fields are rejected (`400`).
+- `number` is the tool's batch number / serial number. `name` is required, trimmed, ≤ 120 characters; `number` is trimmed, ≤ 80 characters, `''` when absent. Unknown body fields are rejected (`400`).
 - An update that changes nothing returns the row unchanged — no version bump, no audit row.
 - Every change writes an `AuditLog` row (`entity` `TOOL` or `TOOL_CATEGORY`; actions `…_CREATE` / `…_UPDATE` / `…_DELETE`) in the same transaction.
