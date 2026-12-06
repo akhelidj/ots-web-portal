@@ -926,13 +926,9 @@
                           d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
                         ></path>
                       </svg>
-                      Inspection Summary
+                      Where this report stands
                     </h2>
                     <div class="flex items-center gap-3">
-                      <span
-                        class="data-chip bg-primary/10 text-primary border-primary/20"
-                        >{{ reportData.status }}</span
-                      >
                       @if (
                         !isEditingMeta &&
                         isInspectorCapable() &&
@@ -961,44 +957,19 @@
                     </div>
                   </div>
 
-                  <div class="grid grid-cols-2 lg:grid-cols-4 gap-y-5 gap-x-4">
-                    <div>
-                      <span class="detail-label">Report #</span>
-                      <span
-                        class="detail-value-code tracking-widest text-primary font-bold"
-                        >{{
-                          reportData.reportNumber ||
-                            (reportData.id.substring(0, 8) | uppercase)
-                        }}</span
-                      >
-                    </div>
-                    <div>
-                      <span class="detail-label">Date</span>
-                      <span class="detail-value">{{
-                        reportData.updatedAt
-                          ? (reportData.updatedAt | date: 'mediumDate')
-                          : 'N/A'
-                      }}</span>
-                    </div>
-                    <div>
-                      <span class="detail-label">PO #</span>
-                      <span class="detail-value-code">{{
-                        reportData.poNumber || 'N/A'
-                      }}</span>
-                    </div>
-                    <div>
-                      <span class="detail-label">Inspected By</span>
-                      <span class="detail-value font-medium">{{
-                        inspectedByName
-                      }}</span>
-                    </div>
-                    <div>
-                      <span class="detail-label">Approved By</span>
-                      <span class="detail-value font-medium">{{
-                        approvedByName
-                      }}</span>
-                    </div>
-                  </div>
+                  <app-report-summary-status
+                    [status]="reportData.status"
+                    [blockers]="summaryBlockers()"
+                    [serialCount]="filteredSerials().length"
+                    [dispositionCounts]="
+                      validationResult?.dispositionCounts ?? {}
+                    "
+                    [pendingApprovals]="pendingApprovalCount()"
+                    [showApprovals]="canAccessBatchApprovals()"
+                    [inspectedBy]="inspectedByName"
+                    [approvedBy]="approvedByName"
+                    (openTab)="activeTab.set($event)"
+                  />
                 </div>
               </div>
             </div>
