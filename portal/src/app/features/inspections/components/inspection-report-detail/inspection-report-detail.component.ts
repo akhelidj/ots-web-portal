@@ -17,7 +17,7 @@ import {
   ViewChild,
   ElementRef,
   HostListener,
-  ChangeDetectionStrategy
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { CommonModule, formatDate } from '@angular/common';

@@ -9,7 +9,7 @@ import {
   input,
   output,
   signal,
-  ChangeDetectionStrategy
+  ChangeDetectionStrategy,
 } from '@angular/core';
 
 export type ExportFormat = 'pdf' | 'xlsx';

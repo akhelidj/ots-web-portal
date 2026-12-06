@@ -6,7 +6,7 @@ import {
   input,
   output,
   signal,
-  ChangeDetectionStrategy
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { SignatureDialogComponent } from '@portal/shared/components/signature-dialog/signature-dialog.component';

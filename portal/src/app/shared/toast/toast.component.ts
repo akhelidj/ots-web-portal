@@ -4,7 +4,7 @@ import {
   effect,
   inject,
   viewChild,
-  ChangeDetectionStrategy
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ToastService } from '@portal/shared/toast/toast.service';

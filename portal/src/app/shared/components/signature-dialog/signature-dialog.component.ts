@@ -9,7 +9,7 @@ import {
   output,
   signal,
   viewChild,
-  ChangeDetectionStrategy
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import SignaturePad from 'signature_pad';
 import { SignatureService } from '@portal/core/auth/services/signature.service';

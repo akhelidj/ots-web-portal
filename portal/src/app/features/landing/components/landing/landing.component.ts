@@ -1,4 +1,9 @@
-import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import {
+  Component,
+  inject,
+  OnInit,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { SessionService } from '@portal/core/auth/services/session.service';
 import { RoleLandingService } from '@portal/core/auth/services/role-landing.service';

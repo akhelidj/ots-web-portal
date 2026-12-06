@@ -7,7 +7,7 @@ import {
   input,
   output,
   signal,
-  ChangeDetectionStrategy
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { FormSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
 import {
