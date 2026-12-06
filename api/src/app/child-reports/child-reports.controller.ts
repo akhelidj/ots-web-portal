@@ -76,6 +76,19 @@ export class ChildReportsController {
     );
   }
 
+  @Get('child-reports/:id/transitions')
+  async getChildTransitions(
+    @Request() req: AuthenticatedRequest,
+    @Param('id') id: string,
+  ) {
+    return this.childReportsService.getTransitions(
+      req.user.tenantId,
+      id,
+      customerScope(req),
+      req.user.role === UserRole.CUSTOMER,
+    );
+  }
+
   @Roles(...CHILD_WRITERS)
   @Patch('child-reports/:id')
   async updateChildReport(

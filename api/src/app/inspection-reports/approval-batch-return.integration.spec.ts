@@ -13,6 +13,8 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { RevisionService } from '../revision/revision.service';
 import { InspectionReportsService } from './inspection-reports.service';
+import { ChildReportsService } from '../child-reports/child-reports.service';
+import { ReworkRulesInterpreter } from '../child-reports/rework-rules.interpreter';
 import {
   makeFilesServiceStub,
   resetInspectionDomain,
@@ -190,5 +192,27 @@ describe('approval batch return [integration]', () => {
       (await prisma.childReport.findUniqueOrThrow({ where: { id: child.id } }))
         .status,
     ).toBe(ChildReportStatus.IN_INSPECTION);
+
+    // The child's history shows the return, with the actor named for staff and hidden for a customer.
+    const childReports = new ChildReportsService(
+      prisma,
+      new ReworkRulesInterpreter(prisma),
+    );
+    const staff = await childReports.getTransitions(tenant.id, child.id);
+    expect(staff[0]).toMatchObject({
+      fromStatus: ChildReportStatus.PENDING_APPROVAL,
+      toStatus: ChildReportStatus.IN_INSPECTION,
+      userId: user.id,
+    });
+    const asCustomer = await childReports.getTransitions(
+      tenant.id,
+      child.id,
+      report.customerId ?? undefined,
+      true,
+    );
+    expect(asCustomer[0]).toMatchObject({ userId: null, userName: null });
+    await expect(
+      childReports.getTransitions(tenant.id, child.id, 'another-customer'),
+    ).rejects.toThrow('Child Report not found');
   });
 });

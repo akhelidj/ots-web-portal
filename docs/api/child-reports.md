@@ -18,6 +18,10 @@ Child reports of a parent (with their serials). `inspectionReportId` is required
 
 One child report (customer-scoped the same way; `404` otherwise).
 
+### `GET /child-reports/:id/transitions`
+
+Status history of the child, newest first: `fromStatus`, `toStatus`, `timestamp`, `userId`, `userName`. For a CUSTOMER the actor fields are null. Any authenticated role, scoped like the detail read.
+
 ### `PATCH /child-reports/:id`
 
 `{ status?, notes?, version }` — optimistic concurrency (`409` on mismatch).

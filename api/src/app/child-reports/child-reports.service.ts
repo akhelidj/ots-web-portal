@@ -149,6 +149,51 @@ export class ChildReportsService {
     return this.mapChildReportResponse(cr);
   }
 
+  /** Status history of one child report, newest first; a customer sees stages only, never who. */
+  async getTransitions(
+    tenantId: string,
+    id: string,
+    customerScope?: string,
+    hideNames = false,
+  ) {
+    const child = await this.prisma.childReport.findFirst({
+      where: {
+        id,
+        tenantId,
+        ...(customerScope !== undefined && {
+          inspectionReport: { customerId: customerScope },
+        }),
+      },
+      select: { id: true, inspectionReportId: true },
+    });
+    if (!child) throw new NotFoundException('Child Report not found');
+
+    const logs = await this.prisma.childReportTransitionLog.findMany({
+      where: { childReportId: id },
+      orderBy: { timestamp: 'desc' },
+    });
+    const ids = hideNames
+      ? []
+      : [...new Set(logs.map((l) => l.userId).filter((u): u is string => !!u))];
+    const users = ids.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: ids }, tenantId },
+          select: { id: true, name: true, email: true },
+        })
+      : [];
+    const names = new Map(users.map((u) => [u.id, u.name || u.email]));
+    return logs.map((l) => ({
+      id: l.id,
+      childReportId: l.childReportId,
+      inspectionReportId: child.inspectionReportId,
+      fromStatus: l.fromStatus,
+      toStatus: l.toStatus,
+      timestamp: l.timestamp,
+      userId: hideNames ? null : l.userId,
+      userName: hideNames || !l.userId ? null : (names.get(l.userId) ?? null),
+    }));
+  }
+
   async updateChildReport(
     tenantId: string,
     id: string,

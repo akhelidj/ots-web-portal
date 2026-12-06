@@ -20,13 +20,20 @@
         [isOnline]="isOnline"
         [isCondensed]="isHeaderCondensed()"
         [condenseProgress]="headerCondenseProgress()"
+        [isExporting]="isExporting"
+        [showCustomerExport]="showExport()"
+        [canExport]="isOnline"
+        [exportDisabledReason]="
+          isOnline ? '' : 'Export requires an internet connection.'
+        "
         [transitions]="userRole() === 'CUSTOMER' ? [] : allowedTransitions()"
+        (export)="exportReport($event)"
         (runTransition)="onRunTransition($event)"
       />
     </div>
 
     <!-- BANNERS -->
-    <app-inspection-report-banners [banners]="uiState()?.banners || []" />
+    <app-inspection-report-banners [banners]="banners()" />
 
     <!-- SERIALS (same table as the parent report) -->
     <app-inspection-report-serials-table
@@ -127,6 +134,16 @@
         }
       </div>
     </div>
+
+    <!-- HISTORY (same timeline as the parent report) -->
+    @if (history().length > 0) {
+      <div class="page-section p-2 sm:p-4">
+        <app-inspection-report-transition-history
+          [logs]="history()"
+          [showNames]="!isCustomer()"
+        />
+      </div>
+    }
     <!-- Footer spacer for sticky navigation -->
     <div class="h-24 px-4 overflow-hidden pointer-events-none"></div>
   </div>
