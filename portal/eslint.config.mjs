@@ -24,6 +24,10 @@ export default [
           style: 'kebab-case',
         },
       ],
+      // Angular 22 defaults to OnPush; the upgrade marked every component `Eager` to keep
+      // today's behaviour (many components mutate plain fields). Moving them to OnPush is a
+      // deliberate, component by component change, so the rule that asks for it is off for now.
+      '@angular-eslint/prefer-on-push-component-change-detection': 'off',
     },
   },
   {
