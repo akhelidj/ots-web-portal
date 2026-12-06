@@ -460,7 +460,9 @@
       </div>
     </div>
   </div>
-} @else if (loaded()) {
+}
+
+@if (loaded() && !cr()) {
   <div
     class="p-4 sm:p-6 lg:p-8 max-w-xl mx-auto text-center space-y-3"
     data-testid="child-report-not-found"
