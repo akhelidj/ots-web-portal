@@ -33,6 +33,8 @@ const TOKENS: ReadonlySet<string> = new Set([
   '{{inspDate}}',
   '{{inspSig}}',
   '{{supSig}}',
+  '{{inspSigDate}}',
+  '{{supSigDate}}',
   '{{grade}}',
   '{{emi}}',
 ]);
@@ -53,15 +55,94 @@ function validDto(): DefineTemplateDto {
     region: { id: 'serials', marker: '{{sn}}' },
     disposition: { field: 'emi', requiredForApproval: true },
     fields: [
-      { token: '{{customer}}', label: 'Customer', type: 'text', required: false, scope: 'header', role: 'customer' },
-      { token: '{{reportNumber}}', label: 'Report Number', type: 'text', required: false, scope: 'header', role: 'reportNumber' },
-      { token: '{{poNumber}}', label: 'PO Number', type: 'text', required: false, scope: 'header', role: 'poNumber' },
-      { token: '{{inspBy}}', label: 'Inspector', type: 'text', required: false, scope: 'header', role: 'inspector' },
-      { token: '{{apprBy}}', label: 'Supervisor', type: 'text', required: false, scope: 'header', role: 'supervisor' },
-      { token: '{{inspDate}}', label: 'Inspection Date', type: 'date', required: false, scope: 'header', role: 'inspectionDate' },
-      { token: '{{inspSig}}', label: 'Inspector Signature', type: 'text', required: false, scope: 'header', role: 'inspectorSignature' },
-      { token: '{{supSig}}', label: 'Supervisor Signature', type: 'text', required: false, scope: 'header', role: 'supervisorSignature' },
-      { token: '{{sn}}', label: 'Serial Number', type: 'text', required: false, scope: 'item', role: 'serialNumber' },
+      {
+        token: '{{customer}}',
+        label: 'Customer',
+        type: 'text',
+        required: false,
+        scope: 'header',
+        role: 'customer',
+      },
+      {
+        token: '{{reportNumber}}',
+        label: 'Report Number',
+        type: 'text',
+        required: false,
+        scope: 'header',
+        role: 'reportNumber',
+      },
+      {
+        token: '{{poNumber}}',
+        label: 'PO Number',
+        type: 'text',
+        required: false,
+        scope: 'header',
+        role: 'poNumber',
+      },
+      {
+        token: '{{inspBy}}',
+        label: 'Inspector',
+        type: 'text',
+        required: false,
+        scope: 'header',
+        role: 'inspector',
+      },
+      {
+        token: '{{apprBy}}',
+        label: 'Supervisor',
+        type: 'text',
+        required: false,
+        scope: 'header',
+        role: 'supervisor',
+      },
+      {
+        token: '{{inspDate}}',
+        label: 'Inspection Date',
+        type: 'date',
+        required: false,
+        scope: 'header',
+        role: 'inspectionDate',
+      },
+      {
+        token: '{{inspSig}}',
+        label: 'Inspector Signature',
+        type: 'text',
+        required: false,
+        scope: 'header',
+        role: 'inspectorSignature',
+      },
+      {
+        token: '{{supSig}}',
+        label: 'Supervisor Signature',
+        type: 'text',
+        required: false,
+        scope: 'header',
+        role: 'supervisorSignature',
+      },
+      {
+        token: '{{inspSigDate}}',
+        label: 'Inspector Signature Date',
+        type: 'text',
+        required: false,
+        scope: 'header',
+        role: 'inspectorSignatureDate',
+      },
+      {
+        token: '{{supSigDate}}',
+        label: 'Supervisor Signature Date',
+        type: 'text',
+        required: false,
+        scope: 'header',
+        role: 'supervisorSignatureDate',
+      },
+      {
+        token: '{{sn}}',
+        label: 'Serial Number',
+        type: 'text',
+        required: false,
+        scope: 'item',
+        role: 'serialNumber',
+      },
       {
         token: '{{grade}}',
         label: 'Grade',
@@ -294,14 +375,17 @@ describe('validateDefinition — rework rule (slice A) [unit]', () => {
     it('omitted suffix → the suffix key is absent (interpreter defaults it to "")', () => {
       const dto = reworkDto();
       delete dto.reworkRule!.reportNumberSuffix;
-      const then = (buildDefinition(META, dto).rules[0] as { then: object }).then;
+      const then = (buildDefinition(META, dto).rules[0] as { then: object })
+        .then;
       expect('reportNumberSuffix' in then).toBe(false);
     });
   });
 
   describe('the gate accepts a valid rule and rejects a malformed one at WRITE time', () => {
     it('accepts a well-formed authored rule', () => {
-      expect(validateDefinition(buildDefinition(META, reworkDto()), TOKENS)).toEqual({
+      expect(
+        validateDefinition(buildDefinition(META, reworkDto()), TOKENS),
+      ).toEqual({
         ok: true,
       });
     });
@@ -309,7 +393,9 @@ describe('validateDefinition — rework rule (slice A) [unit]', () => {
     it('rejects an empty trigger field (author enabled but picked nothing)', () => {
       const dto = reworkDto();
       dto.reworkRule!.field = '';
-      expect(validateDefinition(buildDefinition(META, dto), TOKENS)).toMatchObject({
+      expect(
+        validateDefinition(buildDefinition(META, dto), TOKENS),
+      ).toMatchObject({
         ok: false,
         check: 'rework-rules',
       });
@@ -318,7 +404,9 @@ describe('validateDefinition — rework rule (slice A) [unit]', () => {
     it('rejects an unknown childType', () => {
       const dto = reworkDto();
       dto.reworkRule!.childType = 'NOT_A_TYPE';
-      expect(validateDefinition(buildDefinition(META, dto), TOKENS)).toMatchObject({
+      expect(
+        validateDefinition(buildDefinition(META, dto), TOKENS),
+      ).toMatchObject({
         ok: false,
         check: 'rework-rules',
       });
@@ -335,7 +423,8 @@ describe('validateDefinition — rework rule (slice A) [unit]', () => {
 
     it('rejects an unknown action', () => {
       const c = clone(buildDefinition(META, reworkDto()));
-      (c.rules[0] as { then: { action: string } }).then.action = 'deleteEverything';
+      (c.rules[0] as { then: { action: string } }).then.action =
+        'deleteEverything';
       expect(validateDefinition(c, TOKENS)).toMatchObject({
         ok: false,
         check: 'rework-rules',
@@ -350,7 +439,8 @@ describe('validateDefinition — rework rule (slice A) [unit]', () => {
       // candidate pass. So the rejection can only come from check 8 — proving the
       // interpreter dry-run is load-bearing, not decorative.
       const c = clone(buildDefinition(META, reworkDto()));
-      (c.rules[0] as { then: { childType: string } }).then.childType = 'NOT_A_TYPE';
+      (c.rules[0] as { then: { childType: string } }).then.childType =
+        'NOT_A_TYPE';
 
       expect(validateDefinition(c, TOKENS)).toMatchObject({
         ok: false,
@@ -362,6 +452,104 @@ describe('validateDefinition — rework rule (slice A) [unit]', () => {
       cleared.rules = [];
       expect(validateDefinition(cleared, TOKENS)).toEqual({ ok: true });
     });
+  });
+});
+
+/**
+ * ADR-0017 — the follow-up report trigger is a CONDITION LIST (the statistics grammar), so
+ * "when this serial matches ..." can combine several tests, compare two fields, test the
+ * disposition, etc. The builder emits it, the interpreter parses it, and the SAME condition
+ * validator that guards statistics refuses a bad one at write time.
+ */
+describe('validateDefinition — follow-up report conditions (ADR-0017) [unit]', () => {
+  function condDto(
+    over: Partial<NonNullable<DefineTemplateDto['reworkRule']>> = {},
+  ): DefineTemplateDto {
+    return {
+      ...validDto(),
+      reworkRule: {
+        combinator: 'or',
+        conditions: [
+          { field: 'emi', op: 'eq', value: 'FAIL' },
+          { field: 'emi', op: 'in', values: ['FAIL', 'PASS'] },
+        ],
+        childType: 'REWORK',
+        ...over,
+      },
+    };
+  }
+
+  it('the builder writes the condition list, with no legacy field/value', () => {
+    const rule = buildDefinition(META, condDto()).rules[0] as {
+      when: Record<string, unknown>;
+    };
+    expect(rule.when).toEqual({
+      combinator: 'or',
+      conditions: [
+        { field: 'emi', op: 'eq', value: 'FAIL' },
+        { field: 'emi', op: 'in', values: ['FAIL', 'PASS'] },
+      ],
+    });
+  });
+
+  it('accepts a well-formed condition list', () => {
+    expect(
+      validateDefinition(buildDefinition(META, condDto()), TOKENS),
+    ).toEqual({ ok: true });
+  });
+
+  it('refuses an empty list — it would raise a follow-up for every serial', () => {
+    expect(
+      validateDefinition(
+        buildDefinition(META, condDto({ conditions: [] })),
+        TOKENS,
+      ),
+    ).toMatchObject({ ok: false, check: 'rework-rules' });
+  });
+
+  it('refuses a condition on a field the serial does not have', () => {
+    expect(
+      validateDefinition(
+        buildDefinition(
+          META,
+          condDto({
+            conditions: [{ field: 'nope', op: 'eq', value: 'x' }],
+          }),
+        ),
+        TOKENS,
+      ),
+    ).toMatchObject({ ok: false, check: 'rework-rules' });
+  });
+
+  it('refuses an operator that does not fit the field, and a bad combinator', () => {
+    expect(
+      validateDefinition(
+        buildDefinition(
+          META,
+          condDto({ conditions: [{ field: 'emi', op: 'gt', value: '1' }] }),
+        ),
+        TOKENS,
+      ),
+    ).toMatchObject({ ok: false, check: 'rework-rules' });
+    expect(
+      validateDefinition(
+        buildDefinition(
+          META,
+          condDto({ combinator: 'xor' as unknown as 'and' }),
+        ),
+        TOKENS,
+      ),
+    ).toMatchObject({ ok: false, check: 'rework-rules' });
+  });
+
+  it('the legacy single field/equals shape is untouched', () => {
+    const dto: DefineTemplateDto = {
+      ...validDto(),
+      reworkRule: { field: 'emi', equals: 'REWORK', childType: 'REWORK' },
+    };
+    expect(
+      (buildDefinition(META, dto).rules[0] as { when: unknown }).when,
+    ).toEqual({ field: 'emi', op: 'eq', value: 'REWORK' });
   });
 });
 
@@ -382,27 +570,52 @@ describe('validateDefinition — field roles [unit]', () => {
 
     it('keeps the role on the built field (for read-only rendering)', () => {
       const built = buildDefinition(META, validDto());
-      expect(built.fields.find((f) => f.key === 'inspBy')?.role).toBe('inspector');
+      expect(built.fields.find((f) => f.key === 'inspBy')?.role).toBe(
+        'inspector',
+      );
     });
 
     it('supervisor→approvedBy, inspectionDate→reportDate, customer→customerName, reportNumber/poNumber map likewise', () => {
       const g = buildDefinition(META, validDto()).export.global;
-      expect(g.find((e) => e.token === '{{apprBy}}')).toEqual({ token: '{{apprBy}}', computed: 'approvedBy' });
-      expect(g.find((e) => e.token === '{{inspDate}}')).toEqual({ token: '{{inspDate}}', computed: 'reportDate' });
-      expect(g.find((e) => e.token === '{{customer}}')).toEqual({ token: '{{customer}}', computed: 'customerName' });
-      expect(g.find((e) => e.token === '{{reportNumber}}')).toEqual({ token: '{{reportNumber}}', computed: 'reportNumber' });
-      expect(g.find((e) => e.token === '{{poNumber}}')).toEqual({ token: '{{poNumber}}', computed: 'poNumber' });
-      expect(g.find((e) => e.token === '{{inspSig}}')).toEqual({ token: '{{inspSig}}', computed: 'inspectorSignature' });
+      expect(g.find((e) => e.token === '{{apprBy}}')).toEqual({
+        token: '{{apprBy}}',
+        computed: 'approvedBy',
+      });
+      expect(g.find((e) => e.token === '{{inspDate}}')).toEqual({
+        token: '{{inspDate}}',
+        computed: 'reportDate',
+      });
+      expect(g.find((e) => e.token === '{{customer}}')).toEqual({
+        token: '{{customer}}',
+        computed: 'customerName',
+      });
+      expect(g.find((e) => e.token === '{{reportNumber}}')).toEqual({
+        token: '{{reportNumber}}',
+        computed: 'reportNumber',
+      });
+      expect(g.find((e) => e.token === '{{poNumber}}')).toEqual({
+        token: '{{poNumber}}',
+        computed: 'poNumber',
+      });
+      expect(g.find((e) => e.token === '{{inspSig}}')).toEqual({
+        token: '{{inspSig}}',
+        computed: 'inspectorSignature',
+      });
     });
   });
 
   describe('validator', () => {
-    it('accepts a definition mapping all eight system roles', () => {
-      expect(validateDefinition(buildDefinition(META, validDto()), TOKENS)).toEqual({ ok: true });
+    it('accepts a definition mapping all ten header system roles', () => {
+      expect(
+        validateDefinition(buildDefinition(META, validDto()), TOKENS),
+      ).toEqual({ ok: true });
     });
 
     it('a template with NO roles is REJECTED — every system role is mandatory to save', () => {
-      const outcome = validateDefinition(buildDefinition(META, noRolesDto()), TOKENS);
+      const outcome = validateDefinition(
+        buildDefinition(META, noRolesDto()),
+        TOKENS,
+      );
       expect(outcome).toMatchObject({ ok: false, check: 'roles-mandatory' });
       // The message names the unassigned roles so ops knows exactly what to add.
       const reason = (outcome as { reason: string }).reason;
@@ -459,7 +672,8 @@ describe('validateDefinition — field roles [unit]', () => {
 
     it('rejects an unknown role', () => {
       const c = clone(buildDefinition(META, validDto()));
-      (c.fields.find((f) => f.role === 'customer') as { role: string }).role = 'bogus';
+      (c.fields.find((f) => f.role === 'customer') as { role: string }).role =
+        'bogus';
       expect(validateDefinition(c, TOKENS)).toMatchObject({
         ok: false,
         check: 'role-known',

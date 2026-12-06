@@ -16,9 +16,9 @@ import { AppRole } from '@portal/core/constants/app.constants';
         Reports move through controlled statuses: Draft, Received, Ready for
         Cleaning, Ready for Inspection, In Inspection, Pending Approval,
         Approved, On Hold and Closed. Status changes are made from the
-        <strong>Workflow Actions</strong> panel on the report; an action that
-        needs a reason (Hold, Reopen) asks for it and the reason is kept in the
-        Activity tab.
+        <strong>action button</strong> at the top of the report (the next step,
+        with the others under More); an action that needs a reason (Hold,
+        Reopen) asks for it and the reason is kept in the Activity tab.
       </p>
       <ul class="mt-4 space-y-2 text-sm text-neutral-700">
         @if (role === 'RECEIVER' || role === 'ADMIN') {

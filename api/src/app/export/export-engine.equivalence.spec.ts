@@ -39,9 +39,33 @@ import {
 // preserved deliberately.
 // ============================================================================
 
+interface LegacyHeader {
+  updatedAt?: string;
+  createdAt?: string;
+  equipmentUsed?: { name: string; number?: string }[];
+  inspectionMethod?: (string | { name?: string })[];
+  inspectedByName?: string;
+  approvedByName?: string;
+  customerName?: string;
+  reportNumber?: string;
+  poNumber?: string;
+  standardUsed?: string;
+  inspectionAddress?: string;
+  grade?: string;
+  range?: string;
+  weight?: string;
+  nomWT?: string;
+  nomOD?: string;
+  nomID?: string;
+  connection?: string;
+  inspectorComment?: string;
+}
+
 /** Resolve the 18 global (header) tokens for one snapshot. Frozen golden. */
 function goldenGlobalTokens(snapshot: Snapshot): Record<string, string> {
-  const h = snapshot.header;
+  // The legacy header was an untyped bag of client-emitted strings (and `{name, number}`
+  // rows); the golden reads it as such.
+  const h = snapshot.header as unknown as LegacyHeader;
 
   // Inlined copy of deriveReportDate (NOT the shared helper).
   const reportDate = h.updatedAt
@@ -52,7 +76,9 @@ function goldenGlobalTokens(snapshot: Snapshot): Record<string, string> {
 
   const eqNames =
     (h.equipmentUsed || [])
-      .map((e) => `${e.name}${e.number ? ' #' + e.number : ''}`)
+      // Equipment exports its BATCH NUMBER only (a row with no number: its name).
+      .map((e) => String(e.number || e.name || '').trim())
+      .filter((s) => s !== '')
       .join(', ') || 'None specified';
   const mNames =
     (h.inspectionMethod || [])
@@ -175,7 +201,9 @@ const DEF = JSON.parse(
 const clone = (): ExportDefinition =>
   JSON.parse(JSON.stringify(DEF)) as ExportDefinition;
 
-function makeHeader(over: Partial<Snapshot['header']> = {}): Snapshot['header'] {
+function makeHeader(
+  over: Partial<Snapshot['header']> = {},
+): Snapshot['header'] {
   return {
     id: 'r1',
     poNumber: 'PO-1',
@@ -207,7 +235,12 @@ function makeSnapshot(
 ): Snapshot {
   return {
     header,
-    template: { key: 'DRILL_PIPE_REPORT', version: 1, hash: 'h', versionId: null },
+    template: {
+      key: 'DRILL_PIPE_REPORT',
+      version: 1,
+      hash: 'h',
+      versionId: null,
+    },
     serialNumbers: [],
     childReports: [],
     transitionLogs: [],
@@ -283,20 +316,15 @@ const SNAP = makeSnapshot(makeHeader());
 describe('Layer A — global (header) token equivalence: engine == frozen golden', () => {
   const g = (h: Snapshot['header'], extras?: Partial<Snapshot>) => {
     const s = makeSnapshot(h, extras);
-    return { engine: engineGlobalTokens(DEF, s), golden: goldenGlobalTokens(s) };
+    return {
+      engine: engineGlobalTokens(DEF, s),
+      golden: goldenGlobalTokens(s),
+    };
   };
 
   it('G1 all header fields populated', () => {
-    const eqUsed = [
-      { name: 'Rig', number: '7' },
-      { name: 'Cell' },
-      { number: '3' }, // name-less → "undefined" quirk (KNOWN-ISSUES #13)
-    ];
-    const methods = [
-      'MPI',
-      { name: 'UT' },
-      {} as { name?: string }, // name-less object → "[object Object]" (#14)
-    ];
+    const eqUsed = [{ name: 'Rig', number: '7' }, { name: 'Cell' }];
+    const methods = ['MPI', { name: 'UT' }];
     const { engine, golden } = g(
       makeHeader({
         equipmentUsed: eqUsed as Snapshot['header']['equipmentUsed'],
@@ -304,9 +332,28 @@ describe('Layer A — global (header) token equivalence: engine == frozen golden
       }),
     );
     expect(engine).toEqual(golden);
-    // lock the deliberately-preserved quirks explicitly
-    expect(engine['{{equipment}}']).toBe('Rig #7, Cell, undefined #3');
-    expect(engine['{{methods}}']).toBe('MPI, UT, [object Object]');
+    expect(engine['{{equipment}}']).toBe('7, Cell');
+    expect(engine['{{methods}}']).toBe('MPI, UT');
+  });
+
+  // KNOWN-ISSUES #13/#14 fixed: malformed entries no longer leak \"undefined\"/\"[object Object]\".
+  it('G1b malformed equipment/method entries degrade gracefully', () => {
+    const { engine } = g(
+      makeHeader({
+        equipmentUsed: [
+          { name: 'Rig', number: '7' },
+          { number: '3' },
+          {},
+        ] as Snapshot['header']['equipmentUsed'],
+        inspectionMethod: [
+          'MPI',
+          {},
+          { name: 'UT' },
+        ] as Snapshot['header']['inspectionMethod'],
+      }),
+    );
+    expect(engine['{{equipment}}']).toBe('7, 3');
+    expect(engine['{{methods}}']).toBe('MPI, UT');
   });
 
   it('G2 empty header → whenEmpty fallbacks (N/A / None specified / comment)', () => {
@@ -443,21 +490,25 @@ describe('Layer A — per-row token equivalence: engine == frozen golden', () =>
     expect(r(makeSerial('a', only2)).engine).toEqual(
       r(makeSerial('a', only2)).golden,
     );
-    expect(engineRowTokens(DEF, SNAP, makeSerial('a', only2))['{{remarks}}']).toBe(
-      'final-remarks',
-    );
+    expect(
+      engineRowTokens(DEF, SNAP, makeSerial('a', only2))['{{remarks}}'],
+    ).toBe('final-remarks');
 
     const only3 = fullRow();
     delete only3.final!.condition_notes;
-    expect(engineRowTokens(DEF, SNAP, makeSerial('a', only3))['{{remarks}}']).toBe(
-      'top-remarks',
-    );
+    expect(
+      engineRowTokens(DEF, SNAP, makeSerial('a', only3))['{{remarks}}'],
+    ).toBe('top-remarks');
 
     const none = fullRow();
     delete none.final!.condition_notes;
     delete none.remarks;
-    expect(r(makeSerial('a', none)).engine).toEqual(r(makeSerial('a', none)).golden);
-    expect(engineRowTokens(DEF, SNAP, makeSerial('a', none))['{{remarks}}']).toBe('');
+    expect(r(makeSerial('a', none)).engine).toEqual(
+      r(makeSerial('a', none)).golden,
+    );
+    expect(
+      engineRowTokens(DEF, SNAP, makeSerial('a', none))['{{remarks}}'],
+    ).toBe('');
   });
 
   it("R6 '0' and whitespace scalars are kept (truthy ||), not blanked", () => {
@@ -476,7 +527,9 @@ describe('Layer A — per-row token equivalence: engine == frozen golden', () =>
 describe('Layer A — mutation guard (token-map comparison is not vacuous)', () => {
   it('a transform change makes the engine token map diverge', () => {
     const mutant = clone();
-    (mutant.transforms.boolCheckbox as { whenTrue: string }).whenTrue = 'Y';
+    (
+      mutant.transforms.boolCheckbox as unknown as { whenTrue: string }
+    ).whenTrue = 'Y';
     const s = makeSerial('SN-1', fullRow());
     expect(engineRowTokens(mutant, SNAP, s)).not.toEqual(goldenRowTokens(s));
   });

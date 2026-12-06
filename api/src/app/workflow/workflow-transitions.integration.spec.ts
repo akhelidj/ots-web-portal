@@ -63,7 +63,11 @@ describe('InspectionReport workflow state transitions (foundation baseline) [int
     } as unknown as RevisionService;
 
     workflow = new InspectionReportWorkflowService(prisma, revisionStub);
-    reports = new InspectionReportsService(prisma, makeFilesServiceStub());
+    reports = new InspectionReportsService(
+      prisma,
+      makeFilesServiceStub(),
+      new RevisionService(prisma),
+    );
   });
 
   afterAll(async () => {
@@ -162,7 +166,10 @@ describe('InspectionReport workflow state transitions (foundation baseline) [int
         where: { id: report.id },
         data: { status: InspectionReportStatus.APPROVED, revisionNumber: 1 },
       });
-      const mk = (serial: string, approvalStatus: 'APPROVED' | 'NOT_INSPECTED') =>
+      const mk = (
+        serial: string,
+        approvalStatus: 'APPROVED' | 'NOT_INSPECTED',
+      ) =>
         prisma.serialNumber.create({
           data: {
             serial,
@@ -214,7 +221,11 @@ describe('InspectionReport workflow state transitions (foundation baseline) [int
             timestamp: at(when),
           },
         });
-      const move = (from: InspectionReportStatus, to: InspectionReportStatus, when: string) =>
+      const move = (
+        from: InspectionReportStatus,
+        to: InspectionReportStatus,
+        when: string,
+      ) =>
         prisma.inspectionReportTransitionLog.create({
           data: {
             inspectionReportId: report.id,
@@ -228,7 +239,9 @@ describe('InspectionReport workflow state transitions (foundation baseline) [int
 
       // Actions with no IN_INSPECTION phase yet count for nothing.
       await act('before-phase', '09:00', 'SerialNumber', 'UPDATE');
-      expect(await findLastInspectorUserId(prisma, tenant.id, report.id)).toBeNull();
+      expect(
+        await findLastInspectorUserId(prisma, tenant.id, report.id),
+      ).toBeNull();
 
       await move(S.RECEIVED, S.IN_INSPECTION, '10:00');
       await act('serial-worker', '10:30', 'SerialNumber', 'UPDATE');
@@ -255,11 +268,94 @@ describe('InspectionReport workflow state transitions (foundation baseline) [int
 
       // A revision exported "as of" its own time sees the inspector as it stood then.
       expect(
-        await findLastInspectorUserId(prisma, tenant.id, report.id, at('10:45')),
+        await findLastInspectorUserId(
+          prisma,
+          tenant.id,
+          report.id,
+          at('10:45'),
+        ),
       ).toBe('serial-worker');
       expect(
-        await findLastInspectorUserId(prisma, tenant.id, report.id, at('14:30')),
+        await findLastInspectorUserId(
+          prisma,
+          tenant.id,
+          report.id,
+          at('14:30'),
+        ),
       ).toBe('attachment-worker');
+    });
+  });
+
+  describe('history names who acted', () => {
+    it('returns the actor name (email as fallback) with every transition, for any role that can read the history', async () => {
+      const { tenant, report } = await newDraftReport();
+      const named = await prisma.user.create({
+        data: {
+          email: 'ada@example.com',
+          name: 'Ada Lovelace',
+          role: UserRole.ADMIN,
+          tenantId: tenant.id,
+          passwordHash: 'x',
+        },
+      });
+      const unnamed = await prisma.user.create({
+        data: {
+          email: 'bob@example.com',
+          role: UserRole.ADMIN,
+          tenantId: tenant.id,
+          passwordHash: 'x',
+        },
+      });
+      await workflow.transition(
+        { id: named.id, tenantId: tenant.id, role: UserRole.ADMIN },
+        report.id,
+        InspectionReportStatus.RECEIVED,
+        1,
+      );
+      await workflow.transition(
+        { id: unnamed.id, tenantId: tenant.id, role: UserRole.ADMIN },
+        report.id,
+        InspectionReportStatus.READY_FOR_CLEANING,
+        2,
+      );
+
+      const history = await workflow.getTransitions(
+        { tenantId: tenant.id },
+        report.id,
+      );
+      const byTo = Object.fromEntries(history.map((h) => [h.toStatus, h]));
+      expect(byTo[InspectionReportStatus.RECEIVED]?.userName).toBe(
+        'Ada Lovelace',
+      );
+      expect(byTo[InspectionReportStatus.READY_FOR_CLEANING]?.userName).toBe(
+        'bob@example.com',
+      );
+    });
+
+    it('never names the actor to a customer: stages only', async () => {
+      const { tenant, report } = await newDraftReport();
+      const named = await prisma.user.create({
+        data: {
+          email: 'ada@example.com',
+          name: 'Ada Lovelace',
+          role: UserRole.ADMIN,
+          tenantId: tenant.id,
+          passwordHash: 'x',
+        },
+      });
+      await workflow.transition(
+        { id: named.id, tenantId: tenant.id, role: UserRole.ADMIN },
+        report.id,
+        InspectionReportStatus.RECEIVED,
+        1,
+      );
+      const history = await workflow.getTransitions(
+        { tenantId: tenant.id, role: UserRole.CUSTOMER },
+        report.id,
+      );
+      expect(history).toHaveLength(1);
+      expect(history[0]?.toStatus).toBe(InspectionReportStatus.RECEIVED);
+      expect(history[0]?.userName).toBeNull();
     });
   });
 

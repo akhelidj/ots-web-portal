@@ -7,6 +7,7 @@
  * schema; (2) once a definition is attached to the Template, the same report now
  * carries it. Runs against the dedicated test Postgres.
  */
+import { RevisionService } from '../revision/revision.service';
 import { UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { InspectionReportsService } from './inspection-reports.service';
@@ -31,7 +32,11 @@ describe('getReports embeds template definitionJson [integration]', () => {
   beforeAll(async () => {
     prisma = new PrismaService();
     await prisma.onModuleInit();
-    service = new InspectionReportsService(prisma, makeFilesServiceStub());
+    service = new InspectionReportsService(
+      prisma,
+      makeFilesServiceStub(),
+      new RevisionService(prisma),
+    );
   });
 
   afterAll(async () => {
@@ -53,7 +58,7 @@ describe('getReports embeds template definitionJson [integration]', () => {
 
     expect(reports).toHaveLength(1);
     expect(
-      (reports[0] as { definitionJson: unknown }).definitionJson,
+      (reports[0] as unknown as { definitionJson: unknown }).definitionJson,
     ).toBeNull();
   });
 
@@ -74,7 +79,7 @@ describe('getReports embeds template definitionJson [integration]', () => {
     const reports = await service.getReports(admin(tenant.id));
 
     expect(
-      (reports[0] as { definitionJson: unknown }).definitionJson,
+      (reports[0] as unknown as { definitionJson: unknown }).definitionJson,
     ).toEqual(definition);
   });
 
@@ -116,8 +121,21 @@ describe('getReports embeds template definitionJson [integration]', () => {
       formatVersion: 1,
       templateKey: 'DRILL_PIPE_REPORT',
       fields: [
-        { key: 'grade', label: 'Grade', type: 'text', required: false, scope: 'header' },
-        { key: 'inspBy', label: 'Inspector', type: 'text', required: false, scope: 'header', role: 'inspector' },
+        {
+          key: 'grade',
+          label: 'Grade',
+          type: 'text',
+          required: false,
+          scope: 'header',
+        },
+        {
+          key: 'inspBy',
+          label: 'Inspector',
+          type: 'text',
+          required: false,
+          scope: 'header',
+          role: 'inspector',
+        },
       ],
     };
     await seedActiveTemplate(prisma, tenant.id, 'DRILL_PIPE_REPORT', {

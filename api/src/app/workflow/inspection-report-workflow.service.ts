@@ -1,3 +1,4 @@
+import { recordAudit } from '../common/audit';
 import {
   Injectable,
   BadRequestException,
@@ -22,7 +23,7 @@ import {
 } from './workflow.policy';
 import { RevisionService } from '../revision/revision.service';
 import { resolveInspectorUserId } from '../inspection-reports/last-inspector';
-import { engineGate, enforce, GateDefinition } from './approval-gate';
+import { engineGate, enforce, GateDefinition } from '../common/approval-gate';
 import {
   freezeSignatureForReport,
   INSPECTOR_SIGNATURE_SLOT,
@@ -75,16 +76,14 @@ export class InspectionReportWorkflowService {
           },
         });
 
-        await tx.auditLog.create({
-          data: {
-            action: 'CREATE',
-            entity: 'InspectionReport',
-            entityId: report.id,
-            tenantId,
-            userId,
-            reason: `Created with template ${templateKey} v${template.templateVersion}`,
-            inspectionReportId: report.id,
-          },
+        await recordAudit(tx, {
+          action: 'CREATE',
+          entity: 'InspectionReport',
+          entityId: report.id,
+          tenantId,
+          userId,
+          reason: `Created with template ${templateKey} v${template.templateVersion}`,
+          inspectionReportId: report.id,
         });
 
         return report;
@@ -163,7 +162,10 @@ export class InspectionReportWorkflowService {
     };
   }
 
-  async getTransitions(user: { tenantId: string }, reportId: string) {
+  async getTransitions(
+    user: { tenantId: string; role?: UserRole },
+    reportId: string,
+  ) {
     // Escalate tenant validation
     const report = await this.prisma.inspectionReport.findFirst({
       where: { id: reportId, tenantId: user.tenantId },
@@ -185,6 +187,28 @@ export class InspectionReportWorkflowService {
       orderBy: { timestamp: 'desc' },
     });
 
+    // Who did it, by name: the portal cannot look users up itself (the user list is
+    // admin-only), so the history carries the names it needs — except for a customer.
+    const actors =
+      user.role === UserRole.CUSTOMER
+        ? []
+        : await this.prisma.user.findMany({
+            where: {
+              tenantId: user.tenantId,
+              id: {
+                in: [
+                  ...new Set(
+                    transitionLogs
+                      .map((l) => l.userId)
+                      .filter((id): id is string => id !== null),
+                  ),
+                ],
+              },
+            },
+            select: { id: true, name: true, email: true },
+          });
+    const nameOf = new Map(actors.map((u) => [u.id, u.name || u.email]));
+
     return transitionLogs.map((log) => {
       let closestAudit = null;
       let minDiff = Infinity;
@@ -201,6 +225,11 @@ export class InspectionReportWorkflowService {
       }
       return {
         ...log,
+        // A customer sees the stages, never who handled them.
+        userName:
+          user.role === UserRole.CUSTOMER
+            ? null
+            : (log.userId && nameOf.get(log.userId)) || null,
         reason: minDiff < 10000 && closestAudit ? closestAudit.reason : null,
       };
     });
@@ -514,16 +543,14 @@ export class InspectionReportWorkflowService {
       });
 
       // Create Audit Log
-      await tx.auditLog.create({
-        data: {
-          action: 'TRANSITION',
-          entity: 'InspectionReport',
-          entityId: reportId,
-          tenantId: user.tenantId,
-          userId: user.id,
-          reason: reason,
-          inspectionReportId: reportId,
-        },
+      await recordAudit(tx, {
+        action: 'TRANSITION',
+        entity: 'InspectionReport',
+        entityId: reportId,
+        tenantId: user.tenantId,
+        userId: user.id,
+        reason: reason,
+        inspectionReportId: reportId,
       });
 
       return updatedReport;

@@ -52,7 +52,11 @@ describe('TemplateDefineComponent — signature field', () => {
     c.templateId = 't1';
     await c.load();
     const r = row(c, '{{custSig}}');
-    Object.assign(r, { header: true, serial: false, label: 'Customer approval' });
+    Object.assign(r, {
+      header: true,
+      serial: false,
+      label: 'Customer approval',
+    });
     return { c, r };
   }
 
@@ -60,6 +64,12 @@ describe('TemplateDefineComponent — signature field', () => {
     const c = make();
     expect(c.headerFieldTypes).toContain('signature');
     expect(c.fieldTypes).not.toContain('signature');
+  });
+
+  it('offers object-list (the tool list) only as a header type', () => {
+    const c = make();
+    expect(c.headerFieldTypes).toContain('object-list');
+    expect(c.fieldTypes).not.toContain('object-list');
   });
 
   it('choosing signature fixes the customer signer and forces required', async () => {
@@ -108,7 +118,11 @@ describe('TemplateDefineComponent — signature field', () => {
 
   it('a system role wins over the signature type and clears the signer', async () => {
     const { c, r } = await withSignatureRow();
-    Object.assign(r, { type: 'signature', signer: 'CUSTOMER', role: 'inspectorSignature' });
+    Object.assign(r, {
+      type: 'signature',
+      signer: 'CUSTOMER',
+      role: 'inspectorSignature',
+    });
     c.onRoleChange(r);
     expect(r.type).toBe('text');
     expect(r.signer).toBe('');
@@ -118,7 +132,13 @@ describe('TemplateDefineComponent — signature field', () => {
     const c = make({
       displayName: 'Signed Report',
       fields: [
-        { key: 'sn', label: 'Serial Number', type: 'text', scope: 'item', role: 'serialNumber' },
+        {
+          key: 'sn',
+          label: 'Serial Number',
+          type: 'text',
+          scope: 'item',
+          role: 'serialNumber',
+        },
         {
           key: 'custSig',
           label: 'Customer approval',

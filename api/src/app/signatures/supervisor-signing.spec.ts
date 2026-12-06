@@ -29,7 +29,12 @@ describe('approvalSigningFor', () => {
         findUnique: jest.fn().mockResolvedValue({
           definitionJson: {
             fields: [
-              { key: 'a', type: 'signature', signer: 'SUPERVISOR', required: true },
+              {
+                key: 'a',
+                type: 'signature',
+                signer: 'SUPERVISOR',
+                required: true,
+              },
               { key: 'b', type: 'signature', signer: 'CUSTOMER' },
               { key: 'c', type: 'text' },
             ],
@@ -65,7 +70,9 @@ describe('approvalSigningFor', () => {
         }),
       },
     };
-    expect((await approvalSigningFor(db as never, report)).roleBound).toBe(true);
+    expect((await approvalSigningFor(db as never, report)).roleBound).toBe(
+      true,
+    );
   });
 
   it('is empty when the template is missing', async () => {
@@ -102,7 +109,11 @@ describe('assertApproverCanSign', () => {
 
   it('passes when the approver has a signature', async () => {
     await expect(
-      assertApproverCanSign(db(1) as never, signing([field('a', true)], true), 'u1'),
+      assertApproverCanSign(
+        db(1) as never,
+        signing([field('a', true)], true),
+        'u1',
+      ),
     ).resolves.toBeUndefined();
   });
 
@@ -142,7 +153,9 @@ describe('applySupervisorSignatures', () => {
     const rows = t.reportSignature.create.mock.calls.map((c) => c[0].data);
     expect(rows).toHaveLength(2);
     expect(rows.map((r) => r.slot)).toEqual(['field:a', 'field:b']);
-    expect(rows.every((r) => r.revisionNumber === 3 && r.signedById === 'u1')).toBe(true);
+    expect(
+      rows.every((r) => r.revisionNumber === 3 && r.signedById === 'u1'),
+    ).toBe(true);
   });
 
   it('freezes the supervisorSignature role slot when the template binds it', async () => {
@@ -162,7 +175,10 @@ describe('applySupervisorSignatures', () => {
   it('writes nothing when the approver has no signature', async () => {
     const t = tx();
     t.userSignature.findUnique.mockResolvedValue(null);
-    await applySupervisorSignatures(t as never, args(signing([field('a', false)])));
+    await applySupervisorSignatures(
+      t as never,
+      args(signing([field('a', false)])),
+    );
     expect(t.reportSignature.create).not.toHaveBeenCalled();
   });
 });

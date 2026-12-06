@@ -19,13 +19,13 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { FormSchema } from '@portal/features/templates/schemas/drill-pipe-v1.schema';
+import { FormSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
 import {
   TemplateFormDefinition,
   definitionToFormSchema,
-} from '@portal/features/templates/schemas/definition-to-form-schema';
-import { toObjectListRow } from '@portal/features/templates/schemas/object-list-field';
-import { sameContent } from '@portal/shared/utils/same-content';
+} from '@portal/core/schemas/definition-to-form-schema';
+import { toObjectListRow } from '@portal/core/schemas/object-list-field';
+import { sameContent } from '@portal/core/utils/same-content';
 import { DefinitionFieldInputComponent } from '@portal/features/inspections/components/definition-field-input/definition-field-input.component';
 
 /**
@@ -68,6 +68,8 @@ export class SerialInspectionReactiveFormComponent
   @Input() saveError = '';
   /** The record (serial) being edited — autosave writes go to THIS id, never "the current one". */
   @Input() recordId: string | null = null;
+  /** The report the serial belongs to (an `image` field uploads its picture there). */
+  @Input() reportId = '';
   /**
    * Autosave sink. When set (and the form is editable) the form saves its draft after a
    * short pause in typing, on switching record, and on destroy. The host owns persistence
@@ -136,7 +138,10 @@ export class SerialInspectionReactiveFormComponent
     if (
       definitionChange &&
       !definitionChange.firstChange &&
-      !sameContent(definitionChange.previousValue, definitionChange.currentValue)
+      !sameContent(
+        definitionChange.previousValue,
+        definitionChange.currentValue,
+      )
     ) {
       this.flushAutosave(this.recordId);
       this.schema = this.resolveSchema();
@@ -230,9 +235,7 @@ export class SerialInspectionReactiveFormComponent
    */
   public commitField(event?: Event) {
     const next = (event as FocusEvent | undefined)?.relatedTarget as
-      | HTMLElement
-      | null
-      | undefined;
+      HTMLElement | null | undefined;
     if (next instanceof HTMLButtonElement && next.type === 'submit') return;
     this.flushAutosave(this.recordId);
   }
@@ -241,7 +244,10 @@ export class SerialInspectionReactiveFormComponent
   @HostListener('document:visibilitychange')
   @HostListener('window:pagehide')
   public onPageHide() {
-    if (typeof document === 'undefined' || document.visibilityState !== 'visible') {
+    if (
+      typeof document === 'undefined' ||
+      document.visibilityState !== 'visible'
+    ) {
       this.flushAutosave(this.recordId);
     }
   }
@@ -418,7 +424,7 @@ export class SerialInspectionReactiveFormComponent
           const r = (row ?? {}) as Record<string, unknown>;
           return [r['name'], r['number']]
             .filter((v) => v !== null && v !== undefined && v !== '')
-            .join(' — ');
+            .join(' · ');
         })
         .filter((s) => s.length > 0)
         .join(', ');

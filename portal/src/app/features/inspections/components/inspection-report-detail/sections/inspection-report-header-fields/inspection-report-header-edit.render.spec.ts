@@ -18,7 +18,7 @@
  */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { InspectionReportHeaderEditComponent } from './inspection-report-header-edit.component';
-import { TemplateFormDefinition } from '@portal/features/templates/schemas/definition-to-form-schema';
+import { TemplateFormDefinition } from '@portal/core/schemas/definition-to-form-schema';
 
 /**
  * A synthetic, NON-drill-pipe flat definition. Its header labels ("Cert Number",
@@ -84,36 +84,49 @@ describe('InspectionReportHeaderEditComponent — generic definition-driven head
     c.save.subscribe((v) => emitted.push(v));
 
     c.definition = SYNTHETIC;
-    c.data = { certNumber: 'CERT-1', attachments: [{ name: 'Sling', number: 'S-1' }] };
+    c.data = {
+      certNumber: 'CERT-1',
+      attachments: [{ name: 'Sling', number: 'S-1' }],
+    };
 
     fixture.autoDetectChanges();
     await fixture.whenStable();
 
     // Non-drill-pipe scalar field present; item-scope field absent.
-    expect(el().querySelector('[data-testid="header-edit-field-certNumber"]')).not.toBeNull();
+    expect(
+      el().querySelector('[data-testid="header-edit-field-certNumber"]'),
+    ).not.toBeNull();
     expect(el().textContent).toContain('Cert Number');
-    expect(el().querySelector('[data-testid="header-edit-field-result"]')).toBeNull();
+    expect(
+      el().querySelector('[data-testid="header-edit-field-result"]'),
+    ).toBeNull();
     expect(el().textContent).not.toContain('Result');
 
-    // The object-list seeded one row through the GENERIC array editor.
+    // The object-list seeded one row through the GENERIC array editor; a row that carries
+    // a batch number is plain text (label + number), never an input.
     expect(
-      el().querySelector<HTMLInputElement>(
-        '[data-testid="header-edit-attachments-name-0"]',
-      )?.value,
-    ).toBe('Sling');
+      el().querySelector('[data-testid="header-edit-attachments-item-0"]')
+        ?.textContent,
+    ).toContain('Sling');
+    expect(
+      el().querySelector('[data-testid="header-edit-attachments-number-0"]'),
+    ).toBeNull();
 
     // Edit the scalar and add a second object-list row via real DOM events.
     typeInto(el(), '[data-testid="header-edit-input-certNumber"]', 'CERT-2');
 
     el()
-      .querySelector<HTMLButtonElement>('[data-testid="header-edit-attachments-add"]')!
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="header-edit-attachments-add"]',
+      )!
       .click();
     await fixture.whenStable();
     typeInto(el(), '[data-testid="header-edit-attachments-name-1"]', 'Hook');
-    typeInto(el(), '[data-testid="header-edit-attachments-number-1"]', 'H-9');
 
     // Save.
-    el().querySelector<HTMLButtonElement>('[data-testid="header-edit-save"]')!.click();
+    el()
+      .querySelector<HTMLButtonElement>('[data-testid="header-edit-save"]')!
+      .click();
     await fixture.whenStable();
 
     expect(emitted.length).toBe(1);
@@ -124,7 +137,7 @@ describe('InspectionReportHeaderEditComponent — generic definition-driven head
     expect(Array.isArray(map['attachments'])).toBe(true);
     expect(map['attachments']).toEqual([
       { name: 'Sling', number: 'S-1' },
-      { name: 'Hook', number: 'H-9' },
+      { name: 'Hook', number: '' },
     ]);
   });
 
@@ -144,8 +157,12 @@ describe('InspectionReportHeaderEditComponent — generic definition-driven head
     fixture.autoDetectChanges();
     await fixture.whenStable();
 
-    expect(el().querySelector('[data-testid="header-edit-unavailable"]')).not.toBeNull();
-    expect(el().querySelector('[data-testid="header-edit-field-certNumber"]')).toBeNull();
+    expect(
+      el().querySelector('[data-testid="header-edit-unavailable"]'),
+    ).not.toBeNull();
+    expect(
+      el().querySelector('[data-testid="header-edit-field-certNumber"]'),
+    ).toBeNull();
     expect(el().querySelector('[data-testid="header-edit-save"]')).toBeNull();
   });
 
@@ -156,8 +173,21 @@ describe('InspectionReportHeaderEditComponent — generic definition-driven head
       sections: [],
       regions: [{ id: 'r1', marker: '{{tag}}' }],
       fields: [
-        { key: 'certNumber', label: 'Cert Number', type: 'text', required: false, scope: 'header' },
-        { key: 'inspBy', label: 'Inspector', type: 'text', required: false, scope: 'header', role: 'inspector' },
+        {
+          key: 'certNumber',
+          label: 'Cert Number',
+          type: 'text',
+          required: false,
+          scope: 'header',
+        },
+        {
+          key: 'inspBy',
+          label: 'Inspector',
+          type: 'text',
+          required: false,
+          scope: 'header',
+          role: 'inspector',
+        },
       ],
     };
 
@@ -183,17 +213,29 @@ describe('InspectionReportHeaderEditComponent — generic definition-driven head
     await fixture.whenStable();
 
     // No input control is built for the roled field; the System row + badge render instead.
-    expect(el().querySelector('[data-testid="header-edit-input-inspBy"]')).toBeNull();
-    expect(el().querySelector('[data-testid="system-field-inspBy"]')).not.toBeNull();
-    expect(el().querySelector('[data-testid="system-badge-inspBy"]')).not.toBeNull();
-    expect(el().querySelector('[data-testid="system-badge-inspBy"]')?.textContent).toContain('System');
+    expect(
+      el().querySelector('[data-testid="header-edit-input-inspBy"]'),
+    ).toBeNull();
+    expect(
+      el().querySelector('[data-testid="system-field-inspBy"]'),
+    ).not.toBeNull();
+    expect(
+      el().querySelector('[data-testid="system-badge-inspBy"]'),
+    ).not.toBeNull();
+    expect(
+      el().querySelector('[data-testid="system-badge-inspBy"]')?.textContent,
+    ).toContain('System');
     // Pending message + source note both show.
-    expect(el().querySelector('[data-testid="system-value-inspBy"]')?.textContent).toContain('Awaiting inspection');
+    expect(
+      el().querySelector('[data-testid="system-value-inspBy"]')?.textContent,
+    ).toContain('Awaiting inspection');
     expect(el().textContent).toContain('Set at inspection');
 
     // A role-less field still edits normally, and Save emits ONLY it — never the roled key.
     typeInto(el(), '[data-testid="header-edit-input-certNumber"]', 'CERT-9');
-    el().querySelector<HTMLButtonElement>('[data-testid="header-edit-save"]')!.click();
+    el()
+      .querySelector<HTMLButtonElement>('[data-testid="header-edit-save"]')!
+      .click();
     await fixture.whenStable();
 
     expect(emitted.length).toBe(1);
@@ -214,7 +256,9 @@ describe('InspectionReportHeaderEditComponent — generic definition-driven head
     c.data = { refreshed: true };
     fixture.autoDetectChanges();
     await fixture.whenStable();
-    expect(el().querySelector('[data-testid="system-value-inspBy"]')?.textContent).toContain('Ivy Inspector');
+    expect(
+      el().querySelector('[data-testid="system-value-inspBy"]')?.textContent,
+    ).toContain('Ivy Inspector');
   });
 
   it('drill-pipe object-list fields (equipment/methods) render through the SAME generic array editor', async () => {
@@ -227,7 +271,13 @@ describe('InspectionReportHeaderEditComponent — generic definition-driven head
       sections: [],
       regions: [{ id: 'serials', marker: '{{sn}}' }],
       fields: [
-        { key: 'grade', label: 'Grade', type: 'text', required: false, scope: 'header' },
+        {
+          key: 'grade',
+          label: 'Grade',
+          type: 'text',
+          required: false,
+          scope: 'header',
+        },
         {
           key: 'equipmentUsed',
           label: 'Equipment Used',
@@ -243,21 +293,55 @@ describe('InspectionReportHeaderEditComponent — generic definition-driven head
     const el = () => fixture.nativeElement as HTMLElement;
 
     c.definition = DRILL;
-    c.data = { grade: 'S-135', equipmentUsed: [{ name: 'UT Gauge', number: 'UT-9' }] };
+    c.data = {
+      grade: 'S-135',
+      equipmentUsed: [{ name: 'UT Gauge', number: 'UT-9' }],
+    };
     fixture.autoDetectChanges();
     await fixture.whenStable();
 
     // Scalar grade is a plain input; equipment is the structured array editor.
-    expect(el().querySelector('[data-testid="header-edit-input-grade"]')).not.toBeNull();
     expect(
-      el().querySelector<HTMLInputElement>(
-        '[data-testid="header-edit-equipmentUsed-name-0"]',
-      )?.value,
-    ).toBe('UT Gauge');
+      el().querySelector('[data-testid="header-edit-input-grade"]'),
+    ).not.toBeNull();
+    const item = el().querySelector(
+      '[data-testid="header-edit-equipmentUsed-item-0"]',
+    );
+    expect(item?.textContent).toContain('UT Gauge');
+    expect(item?.textContent).toContain('UT-9');
     expect(
-      el().querySelector<HTMLInputElement>(
-        '[data-testid="header-edit-equipmentUsed-number-0"]',
-      )?.value,
-    ).toBe('UT-9');
+      el().querySelector('[data-testid="header-edit-equipmentUsed-number-0"]'),
+    ).toBeNull();
+  });
+
+  it('lays the fields out as a responsive grid (like the read view), a repeating list taking the full row', async () => {
+    const fixture = setup();
+    const c = fixture.componentInstance;
+    const el = () => fixture.nativeElement as HTMLElement;
+    c.definition = SYNTHETIC;
+    c.data = {};
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+
+    const section = el().querySelector<HTMLElement>(
+      '[data-testid^="header-edit-section-"]',
+    );
+    const grid = section?.querySelector<HTMLElement>(':scope > .grid');
+    // Sections stack; the fields inside each flow 1 / 2 / 3 columns instead of one thin column.
+    expect(grid?.classList.contains('grid-cols-1')).toBe(true);
+    expect(grid?.classList.contains('sm:grid-cols-2')).toBe(true);
+    expect(grid?.classList.contains('lg:grid-cols-3')).toBe(true);
+    const cell = (key: string) =>
+      el().querySelector<HTMLElement>(
+        `[data-testid="header-edit-field-${key}"]`,
+      );
+    expect(cell('certNumber')?.parentElement).toBe(grid);
+    expect(cell('certNumber')?.classList.contains('col-span-full')).toBe(false);
+    expect(cell('attachments')?.classList.contains('col-span-full')).toBe(true);
+    // The sections are no longer side-by-side columns: the form's direct children hold no grid.
+    const formGrids = Array.from(
+      el().querySelectorAll<HTMLElement>('form > .grid'),
+    );
+    expect(formGrids).toHaveLength(0);
   });
 });

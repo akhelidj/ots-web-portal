@@ -3,13 +3,13 @@ import {
   LocalInspectionReport,
   LocalSerialNumber,
 } from '@portal/core/offline/models/types';
-import { FormSchema } from '@portal/features/templates/schemas/drill-pipe-v1.schema';
+import { FormSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
 import {
   definitionToFormSchema,
   dispositionRequired,
   resolveDisposition,
   TemplateFormDefinition,
-} from '@portal/features/templates/schemas/definition-to-form-schema';
+} from '@portal/core/schemas/definition-to-form-schema';
 
 export interface ValidationIssue {
   code: string;
@@ -157,7 +157,9 @@ export class ReportValidationService {
    * enforcement — never the drill-pipe schema. The caller skips the MISSING_FIELDS walk
    * when this is null, mirroring the form's empty-state for a definition-less report.
    */
-  private resolveRequiredSchema(report: LocalInspectionReport): FormSchema | null {
+  private resolveRequiredSchema(
+    report: LocalInspectionReport,
+  ): FormSchema | null {
     const definition = report.definitionJson;
     if (definition == null) {
       return null;

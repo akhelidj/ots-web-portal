@@ -59,14 +59,12 @@ export async function seedTemplateWorkbook(
  * are stubbed — keep this in sync with FilesService's public surface.
  */
 export function makeFilesServiceStub(): FilesService {
-  const notWired =
-    (method: string) =>
-    (): never => {
-      throw new Error(
-        `FilesService.${method} was called by a spec that wired a stub — ` +
-          `this path was not expected to touch attachment storage.`,
-      );
-    };
+  const notWired = (method: string) => (): never => {
+    throw new Error(
+      `FilesService.${method} was called by a spec that wired a stub — ` +
+        `this path was not expected to touch attachment storage.`,
+    );
+  };
   return {
     saveAttachmentBinary: notWired('saveAttachmentBinary'),
     removeAttachmentBinary: notWired('removeAttachmentBinary'),
@@ -88,6 +86,7 @@ export async function resetInspectionDomain(prisma: PrismaService) {
   await prisma.inspectionApprovalBatchSerialNumber.deleteMany();
   await prisma.inspectionApprovalBatch.deleteMany();
   await prisma.childReportSerialNumber.deleteMany();
+  await prisma.fieldImage.deleteMany();
   await prisma.attachment.deleteMany();
   await prisma.childReportRevision.deleteMany();
   await prisma.childReportTransitionLog.deleteMany();
@@ -100,7 +99,11 @@ export async function resetInspectionDomain(prisma: PrismaService) {
   await prisma.inspectionReport.deleteMany();
   await prisma.templateDefinitionRevision.deleteMany();
   await prisma.template.deleteMany();
+  await prisma.tool.deleteMany();
+  await prisma.toolCategory.deleteMany();
   await prisma.customer.deleteMany();
+  await prisma.userSignature.deleteMany();
+  await prisma.user.deleteMany();
   await prisma.tenant.deleteMany();
 }
 
@@ -122,7 +125,10 @@ export function seedCustomer(prisma: PrismaService, tenantId: string) {
  */
 const DRILL_PIPE_DEFINITION: unknown = JSON.parse(
   readFileSync(
-    resolve(__dirname, '../src/app/template/definitions/drill-pipe-v1.definition.json'),
+    resolve(
+      __dirname,
+      '../src/app/template/definitions/drill-pipe-v1.definition.json',
+    ),
     'utf-8',
   ),
 );
@@ -142,7 +148,9 @@ function resolveSeedDefinition(
     // Explicit choice (including null) wins. `null` → column stays NULL.
     return opts.definitionJson ?? undefined;
   }
-  return templateKey === 'DRILL_PIPE_REPORT' ? DRILL_PIPE_DEFINITION : undefined;
+  return templateKey === 'DRILL_PIPE_REPORT'
+    ? DRILL_PIPE_DEFINITION
+    : undefined;
 }
 
 /**

@@ -57,6 +57,7 @@ export function requestLogger(
     });
     if (level === 'error') console.error(line);
     else if (level === 'warn') console.warn(line);
+    // eslint-disable-next-line no-console -- the access log is intentionally plain stdout
     else console.log(line);
   });
   next();

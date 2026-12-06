@@ -75,8 +75,8 @@
 
   /* Radius / shadow / focus. */
   --radius: 0;
-  --shadow-card: 0 1px 3px rgba(23, 27, 29, 0.08),
-    0 1px 2px rgba(23, 27, 29, 0.06);
+  --shadow-card:
+    0 1px 3px rgba(23, 27, 29, 0.08), 0 1px 2px rgba(23, 27, 29, 0.06);
   --focus-ring: 0 0 0 3px rgb(237 129 45 / 0.55); /* visible orange focus outline */
 
   /* Motion — easing curves + duration tokens at the app scale. Defined only; not
@@ -120,7 +120,8 @@ html[data-theme='light'] {
   --light-slate: #627184;
   --border: rgba(15, 39, 65, 0.16);
   --on-accent: #0f2741;
-  --shadow-card: 0 1px 3px rgba(15, 39, 65, 0.08), 0 1px 2px rgba(15, 39, 65, 0.06);
+  --shadow-card:
+    0 1px 3px rgba(15, 39, 65, 0.08), 0 1px 2px rgba(15, 39, 65, 0.06);
   --accent-text: #a85319;
   --tl-surface: #ffffff;
   --tl-line: rgba(15, 39, 65, 0.16);
@@ -456,7 +457,7 @@ html[data-theme] h4 {
   }
 
   .queue-table-wrap {
-    @apply bg-white border border-neutral-200 rounded-xl shadow-sm overflow-x-auto overflow-y-hidden;
+    @apply relative bg-white border border-neutral-200 rounded-xl shadow-sm overflow-x-auto overflow-y-hidden;
   }
 
   /* Technical metadata labels → Barlow Condensed (font-condensed), uppercase.
@@ -777,7 +778,6 @@ html[data-theme] h4 {
     transition: transform var(--duration-fast) var(--ease-standard);
   }
 
-
   /* Fade-before-reflow — the marketing site's signature rule. When the
      customer report list changes while its container resizes (a
      discrete status/sort change), the body fades + lifts OUT on the
@@ -981,12 +981,24 @@ html[data-theme] h4 {
     opacity: 0;
     transform: translateY(18px);
   }
-  .cx-stagger > :nth-child(2) { transition-delay: 70ms; }
-  .cx-stagger > :nth-child(3) { transition-delay: 140ms; }
-  .cx-stagger > :nth-child(4) { transition-delay: 210ms; }
-  .cx-stagger > :nth-child(5) { transition-delay: 280ms; }
-  .cx-stagger > :nth-child(6) { transition-delay: 350ms; }
-  .cx-stagger > :nth-child(n + 7) { transition-delay: 420ms; }
+  .cx-stagger > :nth-child(2) {
+    transition-delay: 70ms;
+  }
+  .cx-stagger > :nth-child(3) {
+    transition-delay: 140ms;
+  }
+  .cx-stagger > :nth-child(4) {
+    transition-delay: 210ms;
+  }
+  .cx-stagger > :nth-child(5) {
+    transition-delay: 280ms;
+  }
+  .cx-stagger > :nth-child(6) {
+    transition-delay: 350ms;
+  }
+  .cx-stagger > :nth-child(n + 7) {
+    transition-delay: 420ms;
+  }
 
   /* Primary action: orange, ink label, brighter orange sweeps in on hover. */
   .cx-btn {
@@ -1124,7 +1136,8 @@ html[data-theme] h4 {
     border-bottom: 1px solid var(--border);
     color: var(--foreground);
     isolation: isolate;
-    animation: cx-row-in 0.8s calc(var(--i, 0) * 60ms) var(--ease-decelerate) both;
+    animation: cx-row-in 0.8s calc(var(--i, 0) * 60ms) var(--ease-decelerate)
+      both;
   }
   .cx-report:last-child {
     border-bottom: 0;
@@ -1995,7 +2008,8 @@ html[data-theme] h4 {
     min-width: 22rem;
     border-left: 1px solid var(--border);
     background: var(--card);
-    animation: cxa-inspector-in var(--duration-medium) var(--ease-decelerate) both;
+    animation: cxa-inspector-in var(--duration-medium) var(--ease-decelerate)
+      both;
   }
   @keyframes cxa-inspector-in {
     from {
@@ -2239,17 +2253,26 @@ html[data-theme] h4 {
     }
   }
   /* Header links: an orange underline draws in from the left. */
-  html[data-theme] .shell-header-sticky a[href]:not(:has(img)):not(.btn):not(.hdr-icon-btn):not(.hdr-menu-item) {
-    background: linear-gradient(var(--accent), var(--accent)) left bottom / 0 1px no-repeat;
+  html[data-theme]
+    .shell-header-sticky
+    a[href]:not(:has(img)):not(.btn):not(.hdr-icon-btn):not(.hdr-menu-item) {
+    background: linear-gradient(var(--accent), var(--accent)) left bottom / 0
+      1px no-repeat;
     padding-bottom: 2px;
     transition:
       background-size 0.5s var(--ease-decelerate),
       color 0.4s var(--ease-standard);
   }
-  html[data-theme] .shell-header-sticky a[href]:not(:has(img)):not(.btn):not(.hdr-icon-btn):not(.hdr-menu-item):hover {
+  html[data-theme]
+    .shell-header-sticky
+    a[href]:not(:has(img)):not(.btn):not(.hdr-icon-btn):not(
+      .hdr-menu-item
+    ):hover {
     background-size: 100% 1px;
   }
-  html[data-theme] .shell-header-sticky button:not(.theme-switch):not(.hdr-menu-item):hover {
+  html[data-theme]
+    .shell-header-sticky
+    button:not(.theme-switch):not(.hdr-menu-item):hover {
     color: var(--accent-hover);
   }
 
@@ -2600,4 +2623,102 @@ html[data-theme] h4 {
   padding: 0;
   overflow: visible;
   color: inherit;
+}
+
+/* ---------------------------------------------------------------------------
+   Phones: notches, home indicators, iOS input zoom, dynamic viewport.
+   Unlayered on purpose — these must win over Tailwind utilities.
+   --------------------------------------------------------------------------- */
+
+/* The header sits under the status bar / notch (viewport-fit=cover), and clears the side
+   cut-outs in landscape. */
+.shell-header-sticky {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* Scrolling content clears the landscape cut-outs and the home indicator. */
+.shell-main-scroll {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Fixed / sticky bars pinned to the bottom edge keep their controls above the home
+   indicator. `pb-safe` is the report tab bar. */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+.safe-bottom-bar {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+.toast-layer {
+  padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+}
+
+/* `100vh` is the tall (toolbar-hidden) height on mobile browsers, which pushes content under
+   the toolbar; the dynamic unit tracks what is actually visible. */
+@supports (height: 100dvh) {
+  .min-h-screen {
+    min-height: 100dvh;
+  }
+}
+
+/* The serials list, full screen: an overlay over the whole app (works on phones, where the
+   browser's element-fullscreen is not available), clear of the notch and home indicator. */
+.serials-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  height: 100dvh;
+  max-height: none !important;
+  border-radius: 0 !important;
+  border-width: 0 !important;
+  overscroll-behavior: contain;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* The serials table reads as a real grid: a line between every row and column, a stronger
+   header, a closing line under the last row. Unlayered so it wins over the utility borders;
+   the fill-target dashed border and the empty-state row are left alone. */
+.serials-grid {
+  border: 1px solid #9ca3af;
+}
+.serials-grid th,
+.serials-grid td:not([colspan]) {
+  border-right: 1px solid #d1d5db;
+}
+.serials-grid td:not([colspan]):not(.border-dashed) {
+  border-bottom: 1px solid #d1d5db;
+}
+.serials-grid thead th {
+  border-bottom: 1px solid #9ca3af;
+  color: #1f2937;
+  background-color: #f3f4f6;
+}
+.serials-grid tbody td:not([colspan]) {
+  color: #111827;
+}
+.serials-grid tbody tr:last-child td:not([colspan]):not(.border-dashed) {
+  border-bottom: 1px solid #9ca3af;
+}
+
+/* iOS Safari zooms the page when a focused field's text is under 16px. Keep fields at 16px on
+   touch screens (pinch-zoom itself stays available). */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not(
+      [type='file']
+    ):not([type='color']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }

@@ -16,7 +16,10 @@ export const SUPERVISOR_SIGNATURE_SLOT = 'supervisorSignature';
 export type SignatureSigner = 'CUSTOMER' | 'SUPERVISOR';
 
 /** Every signer a STORED field may carry (reads stay tolerant of pre-role definitions). */
-export const SIGNATURE_SIGNERS: readonly SignatureSigner[] = ['CUSTOMER', 'SUPERVISOR'];
+export const SIGNATURE_SIGNERS: readonly SignatureSigner[] = [
+  'CUSTOMER',
+  'SUPERVISOR',
+];
 
 /**
  * The signers a NEW/edited definition may declare. A template `signature` field is always a

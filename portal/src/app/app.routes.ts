@@ -88,6 +88,23 @@ export const appRoutes: Route[] = [
         canActivate: [authGuard, mustChangePasswordGuard],
       },
       {
+        // Staff only: customers hold no local writes, so they can never have a conflict.
+        path: AppRoutes.SYNC_CONFLICTS,
+        canActivate: [roleGuard],
+        data: {
+          roles: [
+            APP_ROLES.ADMIN,
+            APP_ROLES.RECEIVER,
+            APP_ROLES.INSPECTOR,
+            APP_ROLES.SUPERVISOR,
+          ],
+        },
+        loadComponent: () =>
+          import('@portal/features/sync-conflicts/sync-conflicts.component').then(
+            (m) => m.SyncConflictsComponent,
+          ),
+      },
+      {
         path: AppRoutes.ADMIN,
         canActivate: [roleGuard],
         data: { roles: [APP_ROLES.ADMIN] },
@@ -116,6 +133,13 @@ export const appRoutes: Route[] = [
             loadComponent: () =>
               import('@portal/features/metrics/admin-metrics.component').then(
                 (m) => m.AdminMetricsComponent,
+              ),
+          },
+          {
+            path: 'equipment',
+            loadComponent: () =>
+              import('@portal/features/equipment/components/admin-equipment/admin-equipment.component').then(
+                (m) => m.AdminEquipmentComponent,
               ),
           },
           { path: 'templates', loadComponent: adminTemplates },
@@ -168,6 +192,13 @@ export const appRoutes: Route[] = [
           { path: 'reports/create', loadComponent: createReport },
           { path: 'reports/:id', loadComponent: reportDetail },
           { path: 'reports/:id/child', loadComponent: childReportDetail },
+          {
+            path: 'equipment',
+            loadComponent: () =>
+              import('@portal/features/equipment/components/admin-equipment/admin-equipment.component').then(
+                (m) => m.AdminEquipmentComponent,
+              ),
+          },
           { path: 'templates', loadComponent: adminTemplates },
           { path: 'templates/:id/define', loadComponent: templateDefine },
         ],

@@ -17,11 +17,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { SerialInspectionReactiveFormComponent } from './serial-inspection-reactive-form.component';
-import { TemplateFormDefinition } from '@portal/features/templates/schemas/definition-to-form-schema';
+import { TemplateFormDefinition } from '@portal/core/schemas/definition-to-form-schema';
 import {
   DRILL_PIPE_V1_SCHEMA,
   FormSchema,
-} from '@portal/features/templates/schemas/drill-pipe-v1.schema';
+} from '@portal/core/schemas/drill-pipe-v1.schema';
 
 function loadRealDefinition(): TemplateFormDefinition {
   const rel = 'api/src/app/template/definitions/drill-pipe-v1.definition.json';
@@ -32,7 +32,9 @@ function loadRealDefinition(): TemplateFormDefinition {
   for (const p of candidates) {
     if (existsSync(p)) return JSON.parse(readFileSync(p, 'utf8'));
   }
-  throw new Error(`Could not locate committed definition at: ${candidates.join(', ')}`);
+  throw new Error(
+    `Could not locate committed definition at: ${candidates.join(', ')}`,
+  );
 }
 
 const DEF = loadRealDefinition();
@@ -112,14 +114,15 @@ describe('Layer B — engine-built form == legacy-built form (drill pipe)', () =
     const fixture = TestBed.createComponent(
       SerialInspectionReactiveFormComponent,
     );
-    const c = fixture.componentInstance as SerialInspectionReactiveFormComponent & {
+    const c = fixture.componentInstance as unknown as {
+      initialData: Record<string, unknown>;
       schema: FormSchema;
       initForm(): void;
     };
     c.initialData = initialData;
     c.schema = DRILL_PIPE_V1_SCHEMA;
     c.initForm();
-    return c as SerialInspectionReactiveFormComponent;
+    return fixture.componentInstance;
   }
 
   /** Map of control name → invalid-when-empty (i.e. carries Validators.required). */

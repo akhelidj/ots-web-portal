@@ -14,7 +14,19 @@ Everything goes to stdout/stderr (Docker captures it). Code: `api/src/main.ts` a
 ### Access log — one JSON line per request
 
 ```json
-{"ts":"2026-10-22T19:30:11.204Z","level":"info","msg":"http","reqId":"8c1f…","method":"GET","path":"/inspection-reports/5e24…/export","status":200,"ms":412,"userId":"477c…","role":"SUPERVISOR","tenantId":"06b8…"}
+{
+  "ts": "2026-10-22T19:30:11.204Z",
+  "level": "info",
+  "msg": "http",
+  "reqId": "8c1f…",
+  "method": "GET",
+  "path": "/inspection-reports/5e24…/export",
+  "status": 200,
+  "ms": 412,
+  "userId": "477c…",
+  "role": "SUPERVISOR",
+  "tenantId": "06b8…"
+}
 ```
 
 - `level`: `info` (< 400) → stdout, `warn` (4xx) → warn, `error` (5xx) → stderr.
@@ -55,10 +67,10 @@ logger. The access log uses `console` directly and is **not** affected by it.
    `api:` service, at the same indentation as `build:`:
 
    ```yaml
-       logging:
-         driver: journald
-         options:
-           tag: ots_api
+   logging:
+     driver: journald
+     options:
+       tag: ots_api
    ```
 
    Validate: `docker compose config > /dev/null && echo OK`.

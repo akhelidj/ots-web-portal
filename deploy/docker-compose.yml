@@ -1,14 +1,13 @@
 # Production stack, deployed to /opt/ots/docker-compose.yml by the pipeline
 # (.github/workflows/deploy.yml). Secrets stay in /opt/ots/.env on the server — never here.
 services:
-
   caddy:
     image: caddy:2.8-alpine
     container_name: ots_caddy
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443"
+      - '80:80'
+      - '443:443'
     environment:
       - TZ=America/New_York
     volumes:
@@ -33,11 +32,14 @@ services:
     environment:
       - NODE_ENV=production
       - TZ=America/New_York
+      # One reverse proxy (Caddy) in front: without this the rate limiter sees every client as
+      # Caddy's address and the shared per-IP limits (login: 20/min) lock real users out.
+      - TRUST_PROXY=1
       # Overrides any PDF_CONVERTER_URL in .env: inside the compose network Gotenberg is
       # reached by service name, not localhost.
       - PDF_CONVERTER_URL=http://gotenberg:3000
     expose:
-      - "3000"
+      - '3000'
     depends_on:
       - gotenberg
     networks:
@@ -55,8 +57,8 @@ services:
     build:
       context: ./api_dist
       target: migrate
-    profiles: ["tools"]
-    restart: "no"
+    profiles: ['tools']
+    restart: 'no'
     env_file:
       - ./.env
     environment:

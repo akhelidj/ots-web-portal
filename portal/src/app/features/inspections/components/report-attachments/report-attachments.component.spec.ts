@@ -58,6 +58,7 @@ function reportWith(atts: Attachment[]): LocalInspectionReport {
 describe('ReportAttachmentsComponent', () => {
   let uploadAttachment: jest.Mock;
   let fetchAttachmentBlob: jest.Mock;
+  let deleteAttachment: jest.Mock;
   let reports: WritableSignal<LocalInspectionReport[]>;
   let online: WritableSignal<boolean>;
 
@@ -91,6 +92,14 @@ describe('ReportAttachmentsComponent', () => {
       );
       return UPLOADED;
     });
+    deleteAttachment = jest.fn().mockImplementation(async (_r, id: string) => {
+      reports.update((list) =>
+        list.map((r) => ({
+          ...r,
+          attachments: (r.attachments ?? []).filter((a) => a.id !== id),
+        })),
+      );
+    });
     fetchAttachmentBlob = jest
       .fn()
       .mockResolvedValue(new Blob(['bytes'], { type: 'image/png' }));
@@ -100,7 +109,12 @@ describe('ReportAttachmentsComponent', () => {
       providers: [
         {
           provide: InspectionReportsService,
-          useValue: { uploadAttachment, fetchAttachmentBlob, reports },
+          useValue: {
+            uploadAttachment,
+            deleteAttachment,
+            fetchAttachmentBlob,
+            reports,
+          },
         },
         { provide: ConnectivityService, useValue: { isOnline: online } },
       ],
@@ -190,6 +204,43 @@ describe('ReportAttachmentsComponent', () => {
     expect(el(fixture).textContent ?? '').not.toContain('No attachments yet');
   });
 
+  it('removes a mistaken upload after confirming, via a real click', async () => {
+    const fixture = await render({ existing: [UPLOADED] });
+    jest.spyOn(window, 'confirm').mockReturnValue(true);
+    const btn = el(fixture).querySelector(
+      'button[aria-label="Remove inspection-note.pdf"]',
+    ) as HTMLButtonElement;
+    btn.click();
+    await flush(fixture);
+
+    expect(deleteAttachment).toHaveBeenCalledWith('ir-1', 'att-1');
+    expect(el(fixture).textContent ?? '').toContain('No attachments yet');
+  });
+
+  it('keeps the file when the confirmation is declined', async () => {
+    const fixture = await render({ existing: [UPLOADED] });
+    jest.spyOn(window, 'confirm').mockReturnValue(false);
+    (
+      el(fixture).querySelector(
+        'button[aria-label="Remove inspection-note.pdf"]',
+      ) as HTMLButtonElement
+    ).click();
+    await flush(fixture);
+
+    expect(deleteAttachment).not.toHaveBeenCalled();
+    expect(el(fixture).textContent ?? '').toContain('inspection-note.pdf');
+  });
+
+  it('offers no remove button to a view-only consumer', async () => {
+    const fixture = setup({ existing: [UPLOADED] });
+    fixture.componentRef.setInput('viewerOnly', true);
+    fixture.autoDetectChanges();
+    await flush(fixture);
+    expect(
+      el(fixture).querySelector('button[aria-label^="Remove"]'),
+    ).toBeNull();
+  });
+
   it('shows an alert with a retry control when the upload fails', async () => {
     const fixture = await render();
     uploadAttachment.mockRejectedValueOnce(new Error('boom'));
@@ -232,10 +283,7 @@ describe('ReportAttachmentsComponent', () => {
     const fixture = await render();
     uploadAttachment.mockRejectedValueOnce(new AttachmentUploadOfflineError());
 
-    await pickFile(
-      fixture,
-      new File(['x'], 'doc.txt', { type: 'text/plain' }),
-    );
+    await pickFile(fixture, new File(['x'], 'doc.txt', { type: 'text/plain' }));
 
     const alert = el(fixture).querySelector('[role="alert"]');
     expect(alert?.textContent?.toLowerCase()).toContain('offline');

@@ -2,9 +2,11 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "outDir": "../dist/out-tsc",
-    "module": "commonjs",
-    "moduleResolution": "node",
-    "types": ["jest", "node"]
+    "module": "node16",
+    "moduleResolution": "node16",
+    "types": ["jest", "node"],
+    "resolveJsonModule": true,
+    "noUncheckedIndexedAccess": false
   },
   "include": [
     "jest.config.ts",

@@ -1,3 +1,4 @@
+import { recordAudit } from '../common/audit';
 import {
   BadRequestException,
   ConflictException,
@@ -89,12 +90,15 @@ export class ReportDeletionService {
         }
 
         const inReport = { inspectionReportId: reportId };
-        const [attachments, serials, children] = await Promise.all([
-          tx.attachment.findMany({ where: inReport, select: { id: true } }),
-          tx.serialNumber.count({ where: inReport }),
-          tx.childReport.count({ where: inReport }),
-        ]);
-        for (const a of attachments) {
+        const [attachments, fieldImages, serials, children] = await Promise.all(
+          [
+            tx.attachment.findMany({ where: inReport, select: { id: true } }),
+            tx.fieldImage.findMany({ where: inReport, select: { id: true } }),
+            tx.serialNumber.count({ where: inReport }),
+            tx.childReport.count({ where: inReport }),
+          ],
+        );
+        for (const a of [...attachments, ...fieldImages]) {
           attachmentRefs.push({
             tenantId,
             customerId: report.customerId,
@@ -107,15 +111,13 @@ export class ReportDeletionService {
         await deleteReportGraph(tx, [reportId]);
 
         const label = report.reportNumber || reportId;
-        await tx.auditLog.create({
-          data: {
-            tenantId,
-            userId,
-            action: 'DELETE_REPORT',
-            entity: 'InspectionReport',
-            entityId: reportId,
-            reason: `Report ${label} (PO ${report.poNumber}, status ${report.status}) deleted with ${serials} serial(s), ${children} child report(s), ${attachments.length} attachment(s). Reason: ${why}`,
-          },
+        await recordAudit(tx, {
+          tenantId,
+          userId,
+          action: 'DELETE_REPORT',
+          entity: 'InspectionReport',
+          entityId: reportId,
+          reason: `Report ${label} (PO ${report.poNumber}, status ${report.status}) deleted with ${serials} serial(s), ${children} child report(s), ${attachments.length} attachment(s). Reason: ${why}`,
         });
       },
       { timeout: 60_000, maxWait: 10_000 },
@@ -125,7 +127,9 @@ export class ReportDeletionService {
     // delete must not fail after the rows are removed. Signature images are kept: the same
     // objects back users' registered signatures.
     await Promise.all(
-      attachmentRefs.map((ref) => this.storage.delete(ref).catch(() => undefined)),
+      attachmentRefs.map((ref) =>
+        this.storage.delete(ref).catch(() => undefined),
+      ),
     );
 
     return { deleted: true, ...counts };

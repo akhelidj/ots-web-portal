@@ -17,6 +17,15 @@ import { fieldSignatureSlot } from '../signatures/signature-slots';
  */
 const REGION_ID = 'serials';
 
+/** Name of the join transform the builder emits for `object-list` header fields. */
+const OBJECT_LIST_TRANSFORM = 'objectList';
+// An equipment list exports its BATCH NUMBERS only (no name, no symbol): "UT-9, UT-12".
+// A row with no number (a name-only list such as methods) exports its name instead.
+const OBJECT_LIST_JOIN = {
+  kind: 'objectListNumbers',
+  separator: ', ',
+};
+
 /**
  * Phase D step 2a — ops description → engine-shaped candidate definition.
  *
@@ -36,8 +45,9 @@ const REGION_ID = 'serials';
  * header→global / item→region token bindings, the single region + its serial
  * token, an optional disposition source, computed token bindings (5-key set), and
  * (slice A) an optional single `reworkRule` — the one `upsertChildReport` trigger shape
- * the interpreter consumes. It does NOT author: value transforms (drill-pipe's
- * boolFlag/boolCheckbox/range/list joins), extra rework operators/multi-rule, or
+ * the interpreter consumes. It does NOT author value transforms (drill-pipe's
+ * boolFlag/boolCheckbox/range joins) — the one exception is the `objectList` join it emits
+ * for an `object-list` header field — extra rework operators/multi-rule, or
  * multi-path coalesce/compose export entries. A definition it produces is engine-VALID;
  * it reproduces drill-pipe only on the transform-free, single-path fields.
  */
@@ -61,7 +71,9 @@ export function buildDefinition(
   }
 
   const strip = (t: string): string =>
-    String(t).replace(/^\{\{\s*/, '').replace(/\s*\}\}$/, '');
+    String(t)
+      .replace(/^\{\{\s*/, '')
+      .replace(/\s*\}\}$/, '');
 
   // Reject duplicate token descriptions up front — an ambiguous mapping is a
   // structural error, not a semantic one.
@@ -74,6 +86,24 @@ export function buildDefinition(
       throw new BadRequestException(`Duplicate token in fields: ${f.token}`);
     }
     seen.add(f.token);
+  }
+
+  const misplaced = dto.fields.find(
+    (f) => f.type === 'object-list' && f.scope !== 'header',
+  );
+  if (misplaced) {
+    throw new BadRequestException(
+      `A list field (${misplaced.token}) must be a header field; per-serial lists are not supported.`,
+    );
+  }
+
+  const misplacedStatistic = dto.fields.find(
+    (f) => f.type === 'statistic' && f.scope !== 'header',
+  );
+  if (misplacedStatistic) {
+    throw new BadRequestException(
+      `A statistic field (${misplacedStatistic.token}) must be a header field; it summarises the report's serials.`,
+    );
   }
 
   const headerFields = dto.fields.filter((f) => f.scope === 'header');
@@ -92,7 +122,8 @@ export function buildDefinition(
     label: f.label,
     type: f.type,
     // A customer signature is always required: the customer signs every report.
-    required: f.type === 'signature' && f.signer === 'CUSTOMER' ? true : f.required,
+    required:
+      f.type === 'signature' && f.signer === 'CUSTOMER' ? true : f.required,
     scope: f.scope,
     ...(f.role ? { role: f.role } : {}),
     ...(f.section ? { section: f.section } : {}),
@@ -124,12 +155,32 @@ export function buildDefinition(
   // a user `field`, so its exported value is the transition-log derivation — never a
   // stored/entered value. A role-less header field maps to a plain `field` entry as before.
   const globalExport: CandidateExportEntry[] = [
-    ...(dto.computed ?? []).map((c) => ({ token: c.token, computed: c.computed })),
+    ...(dto.computed ?? []).map((c) => ({
+      token: c.token,
+      computed: c.computed,
+    })),
     ...headerFields.map((f) => {
       // A signature field is never a data value: its token marks where the signer's
       // picture lands, so it binds to the field's signature slot instead of a `field`.
       if (f.type === 'signature') {
-        return { token: f.token, signature: fieldSignatureSlot(strip(f.token)) };
+        return {
+          token: f.token,
+          signature: fieldSignatureSlot(strip(f.token)),
+        };
+      }
+      // A statistic is computed from the serials, never read from a stored value.
+      if (f.type === 'statistic') {
+        return { token: f.token, statistic: strip(f.token) };
+      }
+      // A picture field: the stored value is a picture id, which the export swaps for the
+      // image itself.
+      if (f.type === 'image') {
+        return {
+          token: f.token,
+          field: strip(f.token),
+          image: true,
+          ...(dto.region ? {} : { source: 'record' }),
+        };
       }
       // Only the HEADER roles map to a computed token. `ROLE_TO_COMPUTED` is keyed by
       // HeaderFieldRole, so an item role (serialNumber) mistakenly on a header field
@@ -143,6 +194,10 @@ export function buildDefinition(
         : {
             token: f.token,
             field: strip(f.token),
+            // A repeated `{ name, number }` list exports as one joined string.
+            ...(f.type === 'object-list'
+              ? { transform: OBJECT_LIST_TRANSFORM }
+              : {}),
             ...(dto.region ? {} : { source: 'record' }),
           };
     }),
@@ -152,6 +207,7 @@ export function buildDefinition(
           token: f.token,
           field: strip(f.token),
           source: 'record',
+          ...(f.type === 'image' ? { image: true } : {}),
         }))),
   ];
 
@@ -174,7 +230,11 @@ export function buildDefinition(
     ? {
         [REGION_ID]: [
           { token: dto.region.marker, source: 'rowSerial' },
-          ...itemFields.map((f) => ({ token: f.token, field: strip(f.token) })),
+          ...itemFields.map((f) => ({
+            token: f.token,
+            field: strip(f.token),
+            ...(f.type === 'image' ? { image: true } : {}),
+          })),
         ],
       }
     : {};
@@ -190,11 +250,18 @@ export function buildDefinition(
   const rules: unknown[] = dto.reworkRule
     ? [
         {
-          when: {
-            field: dto.reworkRule.field,
-            op: 'eq',
-            value: dto.reworkRule.equals,
-          },
+          // Condition list (ADR-0017) when authored; otherwise the original single
+          // `field eq value` shape, byte-identical to before.
+          when: dto.reworkRule.conditions
+            ? {
+                combinator: dto.reworkRule.combinator,
+                conditions: dto.reworkRule.conditions,
+              }
+            : {
+                field: dto.reworkRule.field,
+                op: 'eq',
+                value: dto.reworkRule.equals,
+              },
           then: {
             action: 'upsertChildReport',
             childType: dto.reworkRule.childType,
@@ -213,7 +280,11 @@ export function buildDefinition(
     templateVersion: meta.templateVersion,
     displayName: dto.displayName ?? meta.templateKey,
     sections,
-    transforms: {},
+    // The one transform ops can reach, and only through an `object-list` header field:
+    // batch numbers joined with ", " (the same join the drill-pipe equipment list uses).
+    transforms: headerFields.some((f) => f.type === 'object-list')
+      ? { [OBJECT_LIST_TRANSFORM]: OBJECT_LIST_JOIN }
+      : {},
     regions,
     ...(dto.disposition
       ? {
@@ -229,5 +300,9 @@ export function buildDefinition(
       regions: exportRegions,
     },
     rules,
+    // Emitted only when authored, so definitions without statistics stay byte-identical.
+    ...(dto.statistics && dto.statistics.length > 0
+      ? { statistics: dto.statistics }
+      : {}),
   };
 }

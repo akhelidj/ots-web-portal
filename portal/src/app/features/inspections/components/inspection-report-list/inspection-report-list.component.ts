@@ -1,5 +1,5 @@
 import { RevealDirective } from '@portal/shared/directives/reveal.directive';
-import { ReportLifecycleRailComponent } from '@portal/shared/components/report-lifecycle-rail/report-lifecycle-rail.component';
+import { ReportLifecycleRailComponent } from '@portal/features/inspections/components/report-lifecycle-rail/report-lifecycle-rail.component';
 import {
   Component,
   inject,
@@ -39,15 +39,18 @@ import {
   APP_ROLES,
   REPORT_STATUSES,
 } from '@portal/core/constants/app.constants';
-import {
-  BadgeSeverity,
-} from '@portal/shared/components/status-badge/status-badge.component';
+import { BadgeSeverity } from '@portal/shared/components/status-badge/status-badge.component';
 
 @Component({
   selector: 'app-inspection-report-list',
   standalone: true,
   imports: [
-    ReportLifecycleRailComponent, RevealDirective, CommonModule, RouterModule, FormsModule],
+    ReportLifecycleRailComponent,
+    RevealDirective,
+    CommonModule,
+    RouterModule,
+    FormsModule,
+  ],
   templateUrl: './inspection-report-list.component.html',
 })
 export class InspectionReportListComponent implements OnInit, OnDestroy {
@@ -110,8 +113,8 @@ export class InspectionReportListComponent implements OnInit, OnDestroy {
     if (this.initialStatusFilter) {
       this.statusFilter = this.initialStatusFilter;
     }
-    this.irService.refreshLocalCache();
-    this.loadCustomers();
+    void this.irService.refreshLocalCache();
+    void this.loadCustomers();
 
     const p = this.sessionService.profile();
     if (p) {
@@ -124,7 +127,7 @@ export class InspectionReportListComponent implements OnInit, OnDestroy {
     }
 
     this.subs.add(
-      this.customerRepo.changes$.subscribe(() => this.loadCustomers()),
+      this.customerRepo.changes$.subscribe(() => void this.loadCustomers()),
     );
 
     this.subs.add(
@@ -137,13 +140,13 @@ export class InspectionReportListComponent implements OnInit, OnDestroy {
           ? reports.filter((r) => r.customerId === this.customerScopeId)
           : reports;
 
-        this.computeStats(scopedReports);
+        void this.computeStats(scopedReports);
         this.computeCustomerKpis(scopedReports);
         if (this.isCustomer) {
           void this.computeChildReports(scopedReports);
         }
         if (!this.isCustomer) {
-          this.computeValidations(scopedReports);
+          void this.computeValidations(scopedReports);
         }
       }),
     );
@@ -349,7 +352,10 @@ export class InspectionReportListComponent implements OnInit, OnDestroy {
     return this.deleteFlow.blockedReason(report);
   }
 
-  async deleteReport(report: LocalInspectionReport, event: Event): Promise<void> {
+  async deleteReport(
+    report: LocalInspectionReport,
+    event: Event,
+  ): Promise<void> {
     // The row itself is a link to the report; the button must not open it.
     event.stopPropagation();
     event.preventDefault();
@@ -408,13 +414,9 @@ export class InspectionReportListComponent implements OnInit, OnDestroy {
 
     return filtered.sort((a, b) => {
       const valA = a[this.sortBy as keyof LocalInspectionReport] as
-        | string
-        | number
-        | undefined;
+        string | number | undefined;
       const valB = b[this.sortBy as keyof LocalInspectionReport] as
-        | string
-        | number
-        | undefined;
+        string | number | undefined;
 
       if (this.sortBy === 'updatedAt') {
         const timeA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;

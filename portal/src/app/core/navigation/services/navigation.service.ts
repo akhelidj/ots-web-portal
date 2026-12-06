@@ -38,6 +38,11 @@ export class NavigationService {
             exact: false,
           },
           {
+            label: 'Equipment',
+            route: ['/', AppRoutes.ADMIN, 'equipment'],
+            exact: false,
+          },
+          {
             label: 'Metrics',
             route: ['/', AppRoutes.ADMIN, 'metrics'],
             exact: false,
@@ -69,6 +74,11 @@ export class NavigationService {
           {
             label: 'Templates',
             route: ['/', AppRoutes.SUPERVISOR, 'templates'],
+            exact: false,
+          },
+          {
+            label: 'Equipment',
+            route: ['/', AppRoutes.SUPERVISOR, 'equipment'],
             exact: false,
           },
         ];

@@ -1,3 +1,4 @@
+import { recordAudit } from '../common/audit';
 import {
   Injectable,
   Inject,
@@ -130,15 +131,13 @@ export class TemplateService {
 
       // 7. Audit Log for Creation — records the gate the version was born under, so the
       // trail shows whether it went live immediately or waited on an admin.
-      await tx.auditLog.create({
-        data: {
-          tenantId,
-          action: 'CREATE_VERSION',
-          entity: 'Template',
-          entityId: newTemplate.id,
-          reason: `Version ${nextVersion} created (${approvalStatus}): ${changeNote}`,
-          userId,
-        },
+      await recordAudit(tx, {
+        tenantId,
+        action: 'CREATE_VERSION',
+        entity: 'Template',
+        entityId: newTemplate.id,
+        reason: `Version ${nextVersion} created (${approvalStatus}): ${changeNote}`,
+        userId,
       });
 
       // Return metadata (exclude the storage key — the API never surfaces it).
@@ -193,15 +192,13 @@ export class TemplateService {
       data: { status: TemplateStatus.DEPRECATED },
     });
 
-    await tx.auditLog.create({
-      data: {
-        tenantId,
-        action: 'DEPRECATE_VERSION',
-        entity: 'Template',
-        entityId: previousActive.id,
-        reason: `System deprecation due to release of version ${nextVersion}`,
-        userId,
-      },
+    await recordAudit(tx, {
+      tenantId,
+      action: 'DEPRECATE_VERSION',
+      entity: 'Template',
+      entityId: previousActive.id,
+      reason: `System deprecation due to release of version ${nextVersion}`,
+      userId,
     });
   }
 
@@ -248,15 +245,13 @@ export class TemplateService {
         },
       });
 
-      await tx.auditLog.create({
-        data: {
-          tenantId,
-          action: 'APPROVE_TEMPLATE_VERSION',
-          entity: 'Template',
-          entityId: templateId,
-          reason: `Version ${template.templateVersion} approved for use`,
-          userId,
-        },
+      await recordAudit(tx, {
+        tenantId,
+        action: 'APPROVE_TEMPLATE_VERSION',
+        entity: 'Template',
+        entityId: templateId,
+        reason: `Version ${template.templateVersion} approved for use`,
+        userId,
       });
 
       const { fileKey: _fileKey, ...metadata } = updated;
@@ -303,15 +298,13 @@ export class TemplateService {
         },
       });
 
-      await tx.auditLog.create({
-        data: {
-          tenantId,
-          action: 'REJECT_TEMPLATE_VERSION',
-          entity: 'Template',
-          entityId: templateId,
-          reason: `Version ${template.templateVersion} rejected: ${trimmedReason}`,
-          userId,
-        },
+      await recordAudit(tx, {
+        tenantId,
+        action: 'REJECT_TEMPLATE_VERSION',
+        entity: 'Template',
+        entityId: templateId,
+        reason: `Version ${template.templateVersion} rejected: ${trimmedReason}`,
+        userId,
       });
 
       const { fileKey: _fileKey, ...metadata } = updated;
@@ -403,6 +396,7 @@ export class TemplateService {
             id: true,
             customerId: true,
             attachments: { select: { id: true } },
+            fieldImages: { select: { id: true } },
           },
         });
         const reportIds = reports.map((r) => r.id);
@@ -433,7 +427,7 @@ export class TemplateService {
         reportsDeleted = reportIds.length;
         if (reportIds.length > 0) {
           for (const r of reports) {
-            for (const a of r.attachments) {
+            for (const a of [...r.attachments, ...r.fieldImages]) {
               attachmentRefs.push({
                 tenantId,
                 customerId: r.customerId,
@@ -445,7 +439,9 @@ export class TemplateService {
           await deleteReportGraph(tx, reportIds);
         }
 
-        await tx.templateDefinitionRevision.deleteMany({ where: { templateId } });
+        await tx.templateDefinitionRevision.deleteMany({
+          where: { templateId },
+        });
         await tx.template.delete({ where: { id: templateId } });
 
         // Hand the key back to the version this upload displaced, if it did displace one.
@@ -488,17 +484,15 @@ export class TemplateService {
         }
 
         const label = `version ${template.templateVersion} of ${template.templateKey}`;
-        await tx.auditLog.create({
-          data: {
-            tenantId,
-            action: 'DELETE_VERSION',
-            entity: 'Template',
-            entityId: templateId,
-            reason: cascade
-              ? `${template.definitionJson != null ? 'Defined' : 'Undefined'} ${label} deleted with ${reportIds.length} report(s) [${reportIds.join(', ')}]. Reason: ${reason ?? 'n/a'}`
-              : `Undefined ${label} deleted`,
-            userId,
-          },
+        await recordAudit(tx, {
+          tenantId,
+          action: 'DELETE_VERSION',
+          entity: 'Template',
+          entityId: templateId,
+          reason: cascade
+            ? `${template.definitionJson != null ? 'Defined' : 'Undefined'} ${label} deleted with ${reportIds.length} report(s) [${reportIds.join(', ')}]. Reason: ${reason ?? 'n/a'}`
+            : `Undefined ${label} deleted`,
+          userId,
         });
       },
       // The cascade can touch many rows across a dozen tables.
@@ -510,7 +504,9 @@ export class TemplateService {
     // deliberately kept: the same objects back users' registered signatures.
     await this.storage.deleteTemplate(fileKey).catch(() => undefined);
     await Promise.all(
-      attachmentRefs.map((ref) => this.storage.delete(ref).catch(() => undefined)),
+      attachmentRefs.map((ref) =>
+        this.storage.delete(ref).catch(() => undefined),
+      ),
     );
 
     return { deleted: true, reportsDeleted };
@@ -520,7 +516,11 @@ export class TemplateService {
    * What an admin delete would remove, for the confirmation dialog. Read-only.
    */
   async getDeleteImpact(tenantId: string, templateId: string) {
-    const template = await this.loadForApproval(this.prisma, tenantId, templateId);
+    const template = await this.loadForApproval(
+      this.prisma,
+      tenantId,
+      templateId,
+    );
     const reportIds = (
       await this.prisma.inspectionReport.findMany({
         where: { tenantId, ...this.reportWhere(template) },
@@ -547,7 +547,10 @@ export class TemplateService {
     };
   }
 
-  private reportWhere(template: { templateKey: string; templateVersion: number }) {
+  private reportWhere(template: {
+    templateKey: string;
+    templateVersion: number;
+  }) {
     return {
       templateKey: template.templateKey,
       templateVersion: template.templateVersion,
@@ -598,15 +601,13 @@ export class TemplateService {
         data: { status: TemplateStatus.DEPRECATED },
       });
 
-      await tx.auditLog.create({
-        data: {
-          tenantId,
-          action: 'DEPRECATE_VERSION',
-          entity: 'Template',
-          entityId: template.id,
-          reason: 'Manual deprecation by admin',
-          userId,
-        },
+      await recordAudit(tx, {
+        tenantId,
+        action: 'DEPRECATE_VERSION',
+        entity: 'Template',
+        entityId: template.id,
+        reason: 'Manual deprecation by admin',
+        userId,
       });
 
       const { fileKey: _fileKey, ...metadata } = updated;

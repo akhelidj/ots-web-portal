@@ -2,7 +2,7 @@ import { Component, Input } from '@angular/core';
 import { AppRole } from '@portal/core/constants/app.constants';
 
 /**
- * The template authoring workflow — shown to the two roles that can reach the Templates
+ * The template authoring workflow, shown to the two roles that can reach the Templates
  * page: ADMIN and SUPERVISOR. Both walk the same upload → define path; they differ only
  * at the validation gate, so the third card branches on the role instead of this being
  * two near-identical sections.
@@ -27,8 +27,8 @@ import { AppRole } from '@portal/core/constants/app.constants';
           <p class="font-semibold text-neutral-900">1. Upload the workbook</p>
           <p class="mt-1">
             Give the template a key and a change note, and attach the Excel
-            workbook (.xlsx). Each upload creates a new version of that key —
-            existing versions are never edited in place. Uploads need a
+            workbook (.xlsx). Each upload creates a new version of that key.
+            Existing versions are never edited in place. Uploads need a
             connection.
           </p>
         </div>
@@ -40,16 +40,20 @@ import { AppRole } from '@portal/core/constants/app.constants';
             describe the whole report, with system roles such as customer,
             report number, PO number, inspector, supervisor, inspection date and
             inspector signature), <em>Serial</em> (fields recorded for every
-            serial; exactly one is the Serial Number) and
-            <em>Review &amp; Save</em>. Metadata fields can also be
-            <em>signature</em> fields, signed by the Customer or by the
-            Supervisor, optionally required for export. The review step can add
-            a display name and a rework trigger rule (field, value, child report
-            type, number suffix). It also has a <em>single serial</em> option for
-            templates whose sheet holds one serial: a report with several
-            serials then exports one file per serial (see Exports). A saved
-            definition is read-only. A version
-            with no definition can never back a report.
+            serial; exactly one is the Serial Number), a <em>Follow-up</em> step
+            and <em>Review &amp; Save</em>. Metadata fields can also be
+            <em>Customer signature</em> fields, optionally required for export.
+            Field types are named in plain words (Text, Number, Yes / No, Choice
+            from a list, Date, List of tools, Customer signature, Statistic).
+            The Follow-up step asks whether a follow-up report should be raised
+            automatically. If so, you choose which serials get one with the same
+            conditions a statistic uses (a field, a test, a value or another
+            field, combined with all / any), the kind of report to create and an
+            optional number suffix. The review step can add a display name. It
+            also has a <em>single serial</em> option for templates whose sheet
+            holds one serial: a report with several serials then exports one
+            file per serial (see Exports). A saved definition is read-only. A
+            version with no definition can never back a report.
           </p>
         </div>
         @if (role === 'SUPERVISOR') {
@@ -61,10 +65,9 @@ import { AppRole } from '@portal/core/constants/app.constants';
             </p>
             <p class="mt-1">
               Versions you upload start as <strong>Pending</strong>. An admin
-              has to approve one before reports can be created against it — and
-              the version currently in service stays live until they do. If it
-              is rejected you will see the reason on the list; upload a new
-              version to retry.
+              has to approve one before reports can be created against it. The
+              live version stays live until then. If it is rejected you will see
+              the reason on the list; upload a new version to retry.
             </p>
           </div>
         } @else {

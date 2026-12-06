@@ -1,9 +1,9 @@
 import { LocalSerialNumber } from '@portal/core/offline/models/types';
-import { SectionSchema } from '@portal/features/templates/schemas/drill-pipe-v1.schema';
+import { SectionSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
 import {
   serialReworkLabel,
   TemplateFormDefinition,
-} from '@portal/features/templates/schemas/definition-to-form-schema';
+} from '@portal/core/schemas/definition-to-form-schema';
 
 /**
  * Shared, definition-driven serial-matrix derivation.
@@ -34,6 +34,10 @@ export interface SerialTableColumn {
   maxKey?: string;
   /** Last column of its section → draw the group divider on its right edge. */
   isSectionEnd: boolean;
+  /** The field's declared input type and choices — set on every non-range column; the
+   *  editable grid reads them to pick an editor and to coerce typed / pasted text. */
+  inputType?: string;
+  options?: string[];
 }
 
 /** A definition section rendered as a colspan group band + its columns. */
@@ -49,6 +53,7 @@ export interface SerialTableColumnGroup {
  */
 export function buildSerialColumnGroups(
   sections: SectionSchema[],
+  opts: { splitRanges?: boolean } = {},
 ): SerialTableColumnGroup[] {
   const groups: SerialTableColumnGroup[] = [];
 
@@ -62,7 +67,7 @@ export function buildSerialColumnGroups(
 
       const leaf = leafOf(field.key);
       // Adjacent `<base>Min` / `<base>Max` → one range column, consuming the Max.
-      if (leaf.endsWith('Min')) {
+      if (!opts.splitRanges && leaf.endsWith('Min')) {
         const base = leaf.slice(0, -3);
         const next = fields[i + 1];
         // Both the keys AND the labels must read as a Min/Max pair, so an author's
@@ -94,6 +99,8 @@ export function buildSerialColumnGroups(
         kind: field.inputType === 'boolean' ? 'bool' : 'text',
         fieldKey: field.key,
         isSectionEnd: false,
+        inputType: field.inputType,
+        ...(field.options ? { options: field.options } : {}),
       });
     }
 
@@ -124,8 +131,11 @@ export function getSerialCellText(
       );
     case 'bool':
       return getBooleanLabelByKey(sn, col.fieldKey);
-    default:
-      return getFieldTextByKey(sn, col.fieldKey);
+    default: {
+      const text = getFieldTextByKey(sn, col.fieldKey);
+      // A picture's value is its id; the table only says one is there.
+      return col.inputType === 'image' && text !== '-' ? 'Picture' : text;
+    }
   }
 }
 

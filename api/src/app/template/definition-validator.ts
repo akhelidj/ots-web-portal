@@ -6,8 +6,12 @@ import {
   COMPUTED_NAMES,
   ExportDefinition,
 } from '../export/export-engine';
-import { engineGate, GateDefinition } from '../workflow/approval-gate';
+import { engineGate, GateDefinition } from '../common/approval-gate';
 import { AUTHORABLE_SIGNERS } from '../signatures/signature-slots';
+import {
+  validateConditions,
+  validateStatistics,
+} from './definition-statistics.validator';
 import { selectUpsertRule } from '../child-reports/rework-rules.interpreter';
 import { Snapshot } from '../common/inspection-data.types';
 import { InspectionReportStatus } from '@prisma/client';
@@ -37,8 +41,7 @@ const VALID_ROLES = new Set([...Object.keys(ROLE_TO_COMPUTED), ...ITEM_ROLES]);
  */
 
 export type ValidationOutcome =
-  | { ok: true }
-  | { ok: false; check: string; reason: string };
+  { ok: true } | { ok: false; check: string; reason: string };
 
 /**
  * Portal-renderable field types (must match the form's input branches).
@@ -56,6 +59,10 @@ const RENDERABLE_TYPES = new Set([
   'object-list',
   // Not a form input — the forms skip it; it marks a signature picture's cell (see 4e).
   'signature',
+  // Not a form input either — computed from the serials by a rule (ADR-0015).
+  'statistic',
+  // A picture the user attaches; the export puts it in the token's cell.
+  'image',
 ]);
 
 /**
@@ -147,7 +154,7 @@ export function validateDefinition(
       return {
         ok: false,
         check: 'types-renderable',
-        reason: `Field "${f.key}" has unsupported type "${f.type}". Allowed: text, number, boolean, select, date, object-list, signature.`,
+        reason: `Field "${f.key}" has unsupported type "${f.type}". Allowed: text, number, boolean, select, date, object-list, signature, statistic, image.`,
       };
     }
     // 3 — required is a boolean.
@@ -218,7 +225,7 @@ export function validateDefinition(
   // whole-definition presence gate: a NEW/edited definition that leaves any role unassigned
   // is refused. It runs ONLY here (validateDefinition → applyDefinition, the save path), so
   // pre-mandate stored definitions still load and export untouched — nothing re-validates on
-  // read. VALID_ROLES is the nine-role universe (keys(ROLE_TO_COMPUTED) ∪ ITEM_ROLES).
+  // read. VALID_ROLES is the eleven-role universe (keys(ROLE_TO_COMPUTED) ∪ ITEM_ROLES).
   const missingRoles = [...VALID_ROLES].filter((r) => !seenRoles.has(r));
   if (missingRoles.length > 0) {
     return {
@@ -266,6 +273,11 @@ export function validateDefinition(
       };
     }
   }
+
+  // 4f — statistics: each `statistic` field has exactly one well-formed rule over fields the
+  // template really has (ADR-0015). Absent on a template with no statistic fields.
+  const statistics = validateStatistics(candidate);
+  if (!statistics.ok) return statistics;
 
   // 5 — every computed export entry names one of the engine's implemented computed keys.
   const allowedComputed = new Set(COMPUTED_NAMES);
@@ -321,14 +333,27 @@ export function validateDefinition(
   // 2+ upsert rules) throws and refuses the whole candidate at WRITE time, so a broken
   // rework rule can never reach a live report and fail at rework-sync runtime. The
   // interpreter is the oracle: this check cannot drift from what the live path accepts.
+  let reworkRule: ReturnType<typeof selectUpsertRule>;
   try {
-    selectUpsertRule(candidate.rules);
+    reworkRule = selectUpsertRule(candidate.rules);
   } catch (err) {
     return {
       ok: false,
       check: 'rework-rules',
       reason: `The rework rule is invalid: ${(err as Error).message}`,
     };
+  }
+  // A condition-list trigger (ADR-0017) reads serial fields exactly like a statistic does,
+  // so it is held to the same grammar: real serial fields, operators and values that fit.
+  if (reworkRule?.when.kind === 'conditions') {
+    const conditions = validateConditions(
+      candidate,
+      'The follow-up report rule',
+      'rework-rules',
+      reworkRule.when.combinator,
+      reworkRule.when.conditions,
+    );
+    if (!conditions.ok) return conditions;
   }
 
   return { ok: true };

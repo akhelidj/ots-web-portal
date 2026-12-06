@@ -1,5 +1,5 @@
 import { Component, input } from '@angular/core';
-import { SystemRoleValue } from '@portal/features/templates/schemas/definition-to-form-schema';
+import { SystemRoleValue } from '@portal/core/schemas/definition-to-form-schema';
 
 /**
  * The read-only row for a SYSTEM-owned (roled) header field. Shared by BOTH header

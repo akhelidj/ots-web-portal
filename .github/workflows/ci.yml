@@ -8,13 +8,18 @@ on:
     branches: [develop]
   workflow_call:
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
-  check:
+  verify:
     name: Lint, typecheck, unit tests, build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,24 +27,16 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Generate Prisma client
-        run: npm run db:generate
-      - name: Lint
-        run: npx nx run-many -t lint
-      - name: Typecheck API
-        run: npx tsc -p api/tsconfig.app.json --noEmit
-      - name: Typecheck portal
-        run: npx tsc -p portal/tsconfig.app.json --noEmit
-      - name: Unit tests
-        run: npx nx run-many -t test
-      - name: Build API
-        run: npm run build:api
-      - name: Build portal
-        run: npm run build:portal
+        env:
+          SKIP_GIT_HOOKS: '1'
+      - run: npx prisma generate --schema api/prisma/schema.prisma
+      - run: npm run format:check
+      - run: npx nx run-many -t lint typecheck test build --parallel=3
 
-  api-integration:
-    name: API integration tests (Postgres)
+  integration:
+    name: API integration tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16-alpine
@@ -61,7 +58,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm run db:generate
-      - name: Test database settings
-        run: cp api/.env.test.example api/.env.test
-      - run: npm run test:api:integration
+        env:
+          SKIP_GIT_HOOKS: '1'
+      - run: npx prisma generate --schema api/prisma/schema.prisma
+      - name: Write the test env
+        run: echo "TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5433/ots_test" > api/.env.test
+      - run: npx nx run api:test-integration

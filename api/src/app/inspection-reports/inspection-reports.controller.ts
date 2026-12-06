@@ -1,3 +1,4 @@
+import { DeleteReportDto } from './dto/delete-report.dto';
 import {
   Controller,
   Get,
@@ -17,6 +18,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import 'multer';
 import { InspectionReportsService } from './inspection-reports.service';
 import { ReportDeletionService } from './report-deletion.service';
+import { FieldImagesService } from './field-images.service';
 import { CreateInspectionReportDto } from './dto/create-inspection-report.dto';
 import { CreateApprovalBatchDto } from './dto/create-approval-batch.dto';
 import { ApproveBatchDto } from './dto/approve-batch.dto';
@@ -24,7 +26,7 @@ import { ReturnBatchDto } from './dto/return-batch.dto';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { UserRole, InspectionReportStatus } from '@prisma/client';
-import { AuthenticatedRequest } from '../auth/authenticated-request';
+import { AuthenticatedRequest } from '../common/authenticated-request';
 
 export interface UploadedFileDto {
   fieldname: string;
@@ -41,6 +43,7 @@ export class InspectionReportsController {
   constructor(
     private readonly reportsService: InspectionReportsService,
     private readonly deletion: ReportDeletionService,
+    private readonly fieldImages: FieldImagesService,
   ) {}
 
   @Roles(
@@ -135,7 +138,7 @@ export class InspectionReportsController {
   async deleteReport(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
-    @Body() body: { version?: number; reason?: string },
+    @Body() body: DeleteReportDto,
   ) {
     return this.deletion.deleteReport(
       req.user.tenantId,
@@ -166,6 +169,70 @@ export class InspectionReportsController {
       req.user.tenantId,
       id,
       file,
+      req.user.sub || req.user.id,
+    );
+  }
+
+  @Roles(
+    UserRole.ADMIN,
+    UserRole.RECEIVER,
+    UserRole.INSPECTOR,
+    UserRole.SUPERVISOR,
+  )
+  @Delete(':id/attachments/:attachmentId')
+  async deleteAttachment(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Param('attachmentId') attachmentId: string,
+  ) {
+    return this.reportsService.removeAttachment(
+      req.user.tenantId,
+      id,
+      attachmentId,
+      req.user.sub || req.user.id,
+    );
+  }
+
+  @Roles(
+    UserRole.ADMIN,
+    UserRole.RECEIVER,
+    UserRole.INSPECTOR,
+    UserRole.SUPERVISOR,
+  )
+  @Post(':id/images')
+  @UseInterceptors(FileInterceptor('file'))
+  async uploadImage(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @UploadedFile() file: UploadedFileDto,
+  ) {
+    if (!file) {
+      throw new BadRequestException('File is required');
+    }
+    return this.fieldImages.add(
+      req.user.tenantId,
+      id,
+      file,
+      req.user.sub || req.user.id,
+    );
+  }
+
+  @Roles(
+    UserRole.ADMIN,
+    UserRole.RECEIVER,
+    UserRole.INSPECTOR,
+    UserRole.SUPERVISOR,
+  )
+  @Delete(':id/images/:imageId')
+  async deleteImage(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Param('imageId') imageId: string,
+  ) {
+    return this.fieldImages.remove(
+      req.user.tenantId,
+      id,
+      imageId,
       req.user.sub || req.user.id,
     );
   }

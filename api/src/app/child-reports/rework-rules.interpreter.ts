@@ -43,6 +43,11 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { ChildReportStatus, ChildReportType, Prisma } from '@prisma/client';
 import { InspectionData } from '../common/inspection-data.types';
+import {
+  CONDITION_OPS,
+  StatisticCondition,
+  serialMatches,
+} from '../statistics/statistic-rules';
 
 // Allow-lists — the only tokens this interpreter understands. Anything outside them is an
 // authoring error and fails loud (consistent with the export computed-resolver allow-list).
@@ -50,9 +55,24 @@ const KNOWN_ACTIONS = new Set(['upsertChildReport']);
 const KNOWN_OPS = new Set(['eq']);
 const KNOWN_MEMBERSHIP = new Set(['allItemsMatching']);
 
-/** A single, validated `upsertChildReport` rule. `value` is compared with strict `===`. */
-interface ParsedUpsertRule {
-  when: { field: string; op: 'eq'; value: unknown };
+/**
+ * The trigger of a rule. Two shapes are accepted:
+ *  - `eq` — the original `{ field, op: 'eq', value }`, compared with strict `===` (kept
+ *    byte-for-byte so every stored definition behaves exactly as before);
+ *  - `conditions` — `{ combinator, conditions[] }`, the SAME condition language the template's
+ *    statistics use (ADR-0015, ADR-0017), evaluated by the shared `serialMatches`.
+ */
+export type ParsedWhen =
+  | { kind: 'eq'; field: string; op: 'eq'; value: unknown }
+  | {
+      kind: 'conditions';
+      combinator: 'and' | 'or';
+      conditions: StatisticCondition[];
+    };
+
+/** A single, validated `upsertChildReport` rule. */
+export interface ParsedUpsertRule {
+  when: ParsedWhen;
   childType: ChildReportType;
   membership: 'allItemsMatching';
   /** '' when the rule omits it — an omitted suffix yields NO suffix, not a throw. */
@@ -84,13 +104,17 @@ function resolvePath(obj: unknown, path: string): unknown {
  */
 function parseUpsertRule(raw: unknown): ParsedUpsertRule {
   if (raw == null || typeof raw !== 'object') {
-    throw new BadRequestException('rework rules: malformed rule (not an object)');
+    throw new BadRequestException(
+      'rework rules: malformed rule (not an object)',
+    );
   }
   const rule = raw as Record<string, unknown>;
 
   const then = rule.then;
   if (then == null || typeof then !== 'object') {
-    throw new BadRequestException('rework rules: malformed rule (missing "then")');
+    throw new BadRequestException(
+      'rework rules: malformed rule (missing "then")',
+    );
   }
   const thenObj = then as Record<string, unknown>;
 
@@ -103,9 +127,56 @@ function parseUpsertRule(raw: unknown): ParsedUpsertRule {
 
   const when = rule.when;
   if (when == null || typeof when !== 'object') {
-    throw new BadRequestException('rework rules: malformed rule (missing "when")');
+    throw new BadRequestException(
+      'rework rules: malformed rule (missing "when")',
+    );
   }
   const whenObj = when as Record<string, unknown>;
+
+  // Condition-list trigger (ADR-0017). Structural checks only here; which fields/values are
+  // valid for the template is the write-time validator's job.
+  if (whenObj.conditions !== undefined) {
+    if (whenObj.combinator !== 'and' && whenObj.combinator !== 'or') {
+      throw new BadRequestException(
+        'rework rules: when.combinator must be "and" or "or"',
+      );
+    }
+    const list = whenObj.conditions;
+    if (!Array.isArray(list) || list.length === 0) {
+      // No conditions would match EVERY serial and raise a follow-up for all of them.
+      throw new BadRequestException(
+        'rework rules: when.conditions must be a non-empty list',
+      );
+    }
+    for (const c of list) {
+      const cond = c as Record<string, unknown> | null;
+      if (
+        cond == null ||
+        typeof cond.field !== 'string' ||
+        cond.field.length === 0
+      ) {
+        throw new BadRequestException(
+          'rework rules: unknown/unresolvable condition field',
+        );
+      }
+      if (
+        typeof cond.op !== 'string' ||
+        !(CONDITION_OPS as readonly string[]).includes(cond.op)
+      ) {
+        throw new BadRequestException(
+          `rework rules: unknown op "${String(cond.op)}"`,
+        );
+      }
+    }
+    return buildRule(
+      {
+        kind: 'conditions',
+        combinator: whenObj.combinator,
+        conditions: list as StatisticCondition[],
+      },
+      thenObj,
+    );
+  }
 
   if (typeof whenObj.field !== 'string' || whenObj.field.length === 0) {
     throw new BadRequestException(
@@ -120,9 +191,22 @@ function parseUpsertRule(raw: unknown): ParsedUpsertRule {
   // A rule must state a value to compare against; a missing value would make absent-field
   // serials match under `undefined === undefined`, which is never intended.
   if (whenObj.value === undefined) {
-    throw new BadRequestException('rework rules: malformed rule (missing when.value)');
+    throw new BadRequestException(
+      'rework rules: malformed rule (missing when.value)',
+    );
   }
 
+  return buildRule(
+    { kind: 'eq', field: whenObj.field, op: 'eq', value: whenObj.value },
+    thenObj,
+  );
+}
+
+/** The `then` half of a rule — shared by both trigger shapes. */
+function buildRule(
+  when: ParsedWhen,
+  thenObj: Record<string, unknown>,
+): ParsedUpsertRule {
   const childTypeRaw = thenObj.childType;
   if (
     typeof childTypeRaw !== 'string' ||
@@ -148,7 +232,7 @@ function parseUpsertRule(raw: unknown): ParsedUpsertRule {
   }
 
   return {
-    when: { field: whenObj.field, op: 'eq', value: whenObj.value },
+    when,
     childType: childTypeRaw as ChildReportType,
     membership: 'allItemsMatching',
     reportNumberSuffix: suffixRaw ?? '',
@@ -210,9 +294,17 @@ export class ReworkRulesInterpreter {
 
     // Match set: serials whose when.field path `eq`-compares to when.value. Strict === means
     // a falsy-but-present value that is not the target (e.g. PASS, 0, false) does NOT match.
+    const when = rule.when;
     const matchSerials = report.serialNumbers.filter((sn) => {
-      const actual = resolvePath(sn.inspectionData, rule.when.field);
-      return actual === rule.when.value; // op: 'eq'
+      if (when.kind === 'conditions') {
+        return serialMatches(when, {
+          serial: sn.serial,
+          disposition: sn.disposition,
+          inspectionData: sn.inspectionData,
+        });
+      }
+      const actual = resolvePath(sn.inspectionData, when.field);
+      return actual === when.value; // op: 'eq'
     });
 
     const existingChild = report.childReports[0];

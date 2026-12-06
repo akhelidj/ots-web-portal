@@ -46,7 +46,9 @@ function makePng(): Buffer {
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     ihdr,
-    Buffer.from([0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]),
+    Buffer.from([
+      0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    ]),
   ]);
 }
 
@@ -68,14 +70,20 @@ describe('supervisorSignature role in the export [integration]', () => {
     prisma = new PrismaService();
     await prisma.onModuleInit();
     const revisionService = new RevisionService(prisma);
-    exportService = new ExportService(prisma, revisionService, memoryStorage(objects));
+    exportService = new ExportService(
+      prisma,
+      revisionService,
+      memoryStorage(objects),
+    );
     workflow = new InspectionReportWorkflowService(prisma, revisionService);
-    reports = new InspectionReportsService(prisma, makeFilesServiceStub());
+    reports = new InspectionReportsService(
+      prisma,
+      makeFilesServiceStub(),
+      revisionService,
+    );
   });
 
   const clearAll = async () => {
-    await prisma.userSignature.deleteMany();
-    await prisma.user.deleteMany();
     await resetInspectionDomain(prisma);
     objects.clear();
   };
@@ -92,7 +100,11 @@ describe('supervisorSignature role in the export [integration]', () => {
   });
 
   let n = 0;
-  async function seedUser(tenantId: string, role: UserRole, withSignature: boolean) {
+  async function seedUser(
+    tenantId: string,
+    role: UserRole,
+    withSignature: boolean,
+  ) {
     n += 1;
     const storageKey = `${tenantId}/sig/${n}`;
     if (withSignature) objects.set(storageKey, makePng());
@@ -133,7 +145,10 @@ describe('supervisorSignature role in the export [integration]', () => {
             ...DEFINITION.export,
             global: [
               ...DEFINITION.export.global,
-              { token: '{{supervisorSignature}}', computed: 'supervisorSignature' },
+              {
+                token: '{{supervisorSignature}}',
+                computed: 'supervisorSignature',
+              },
             ],
           },
         } as never,
@@ -144,18 +159,50 @@ describe('supervisorSignature role in the export [integration]', () => {
       poNumber: 'PO-SUPSIG',
       templateKey: 'DRILL_PIPE_REPORT',
     });
-    const admin = { id: 'user-admin', tenantId: tenant.id, role: UserRole.ADMIN };
-    let r = await workflow.transition(admin, created.id, S.RECEIVED, created.version);
-    r = await workflow.transition(admin, created.id, S.READY_FOR_CLEANING, r.version);
-    r = await workflow.transition(admin, created.id, S.READY_FOR_INSPECTION, r.version);
-    r = await workflow.transition(admin, created.id, S.IN_INSPECTION, r.version);
+    const admin = {
+      id: 'user-admin',
+      tenantId: tenant.id,
+      role: UserRole.ADMIN,
+    };
+    let r = await workflow.transition(
+      admin,
+      created.id,
+      S.RECEIVED,
+      created.version,
+    );
+    r = await workflow.transition(
+      admin,
+      created.id,
+      S.READY_FOR_CLEANING,
+      r.version,
+    );
+    r = await workflow.transition(
+      admin,
+      created.id,
+      S.READY_FOR_INSPECTION,
+      r.version,
+    );
+    r = await workflow.transition(
+      admin,
+      created.id,
+      S.IN_INSPECTION,
+      r.version,
+    );
     await seedApprovableSerial(prisma, tenant.id, created.id, 'SN-001');
-    r = await workflow.transition(admin, created.id, S.PENDING_APPROVAL, r.version);
+    r = await workflow.transition(
+      admin,
+      created.id,
+      S.PENDING_APPROVAL,
+      r.version,
+    );
     return { tenant, reportId: created.id, version: r.version };
   }
 
   async function exportedSheet(tenantId: string, reportId: string) {
-    const res = await exportService.exportInspectionReport(exporter(tenantId), reportId);
+    const res = await exportService.exportInspectionReport(
+      exporter(tenantId),
+      reportId,
+    );
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(res.buffer as unknown as ExcelJS.Buffer);
     return wb.worksheets[0]!;
@@ -183,12 +230,37 @@ describe('supervisorSignature role in the export [integration]', () => {
     const supA = await seedUser(tenant.id, UserRole.SUPERVISOR, true);
     const supB = await seedUser(tenant.id, UserRole.SUPERVISOR, true);
     const insp = await seedUser(tenant.id, UserRole.INSPECTOR, true);
-    const as = (u: { id: string }, role: UserRole) => ({ id: u.id, tenantId: tenant.id, role });
+    const as = (u: { id: string }, role: UserRole) => ({
+      id: u.id,
+      tenantId: tenant.id,
+      role,
+    });
 
-    let r = await workflow.transition(as(supA, UserRole.SUPERVISOR), reportId, S.APPROVED, version);
-    r = await workflow.transition(as(supA, UserRole.SUPERVISOR), reportId, S.IN_INSPECTION, r.version, 'rework');
-    r = await workflow.transition(as(insp, UserRole.INSPECTOR), reportId, S.PENDING_APPROVAL, r.version);
-    await workflow.transition(as(supB, UserRole.SUPERVISOR), reportId, S.APPROVED, r.version);
+    let r = await workflow.transition(
+      as(supA, UserRole.SUPERVISOR),
+      reportId,
+      S.APPROVED,
+      version,
+    );
+    r = await workflow.transition(
+      as(supA, UserRole.SUPERVISOR),
+      reportId,
+      S.IN_INSPECTION,
+      r.version,
+      'rework',
+    );
+    r = await workflow.transition(
+      as(insp, UserRole.INSPECTOR),
+      reportId,
+      S.PENDING_APPROVAL,
+      r.version,
+    );
+    await workflow.transition(
+      as(supB, UserRole.SUPERVISOR),
+      reportId,
+      S.APPROVED,
+      r.version,
+    );
 
     // Make the two signatures distinguishable by size, then compare against the export.
     const rows = await prisma.reportSignature.findMany({

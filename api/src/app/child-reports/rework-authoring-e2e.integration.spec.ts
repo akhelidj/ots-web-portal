@@ -34,15 +34,94 @@ import { resetInspectionDomain, seedTenant } from '../../../test/seed-helpers';
  * ordinary item field each template authors.
  */
 const MANDATORY_ROLE_FIELDS: DefineTemplateDto['fields'] = [
-  { token: '{{customer}}', label: 'Customer', type: 'text', required: false, scope: 'header', role: 'customer' },
-  { token: '{{reportNumber}}', label: 'Report Number', type: 'text', required: false, scope: 'header', role: 'reportNumber' },
-  { token: '{{poNumber}}', label: 'PO Number', type: 'text', required: false, scope: 'header', role: 'poNumber' },
-  { token: '{{inspBy}}', label: 'Inspector', type: 'text', required: false, scope: 'header', role: 'inspector' },
-  { token: '{{apprBy}}', label: 'Supervisor', type: 'text', required: false, scope: 'header', role: 'supervisor' },
-  { token: '{{inspDate}}', label: 'Inspection Date', type: 'date', required: false, scope: 'header', role: 'inspectionDate' },
-  { token: '{{inspSig}}', label: 'Inspector Signature', type: 'text', required: false, scope: 'header', role: 'inspectorSignature' },
-  { token: '{{supSig}}', label: 'Supervisor Signature', type: 'text', required: false, scope: 'header', role: 'supervisorSignature' },
-  { token: '{{sn}}', label: 'Serial Number', type: 'text', required: false, scope: 'item', role: 'serialNumber' },
+  {
+    token: '{{customer}}',
+    label: 'Customer',
+    type: 'text',
+    required: false,
+    scope: 'header',
+    role: 'customer',
+  },
+  {
+    token: '{{reportNumber}}',
+    label: 'Report Number',
+    type: 'text',
+    required: false,
+    scope: 'header',
+    role: 'reportNumber',
+  },
+  {
+    token: '{{poNumber}}',
+    label: 'PO Number',
+    type: 'text',
+    required: false,
+    scope: 'header',
+    role: 'poNumber',
+  },
+  {
+    token: '{{inspBy}}',
+    label: 'Inspector',
+    type: 'text',
+    required: false,
+    scope: 'header',
+    role: 'inspector',
+  },
+  {
+    token: '{{apprBy}}',
+    label: 'Supervisor',
+    type: 'text',
+    required: false,
+    scope: 'header',
+    role: 'supervisor',
+  },
+  {
+    token: '{{inspDate}}',
+    label: 'Inspection Date',
+    type: 'date',
+    required: false,
+    scope: 'header',
+    role: 'inspectionDate',
+  },
+  {
+    token: '{{inspSig}}',
+    label: 'Inspector Signature',
+    type: 'text',
+    required: false,
+    scope: 'header',
+    role: 'inspectorSignature',
+  },
+  {
+    token: '{{supSig}}',
+    label: 'Supervisor Signature',
+    type: 'text',
+    required: false,
+    scope: 'header',
+    role: 'supervisorSignature',
+  },
+  {
+    token: '{{inspSigDate}}',
+    label: 'Inspector Signature Date',
+    type: 'text',
+    required: false,
+    scope: 'header',
+    role: 'inspectorSignatureDate',
+  },
+  {
+    token: '{{supSigDate}}',
+    label: 'Supervisor Signature Date',
+    type: 'text',
+    required: false,
+    scope: 'header',
+    role: 'supervisorSignatureDate',
+  },
+  {
+    token: '{{sn}}',
+    label: 'Serial Number',
+    type: 'text',
+    required: false,
+    scope: 'item',
+    role: 'serialNumber',
+  },
 ];
 
 /** The tokens the mandatory role fields reference — merged into each template's token set. */
@@ -55,6 +134,8 @@ const MANDATORY_ROLE_TOKENS = [
   '{{inspDate}}',
   '{{inspSig}}',
   '{{supSig}}',
+  '{{inspSigDate}}',
+  '{{supSigDate}}',
   '{{sn}}',
 ];
 
@@ -107,7 +188,11 @@ describe('rework authoring — end-to-end, template-agnostic [integration]', () 
     });
   }
 
-  function seedReport(tenantId: string, templateKey: string, reportNumber: string) {
+  function seedReport(
+    tenantId: string,
+    templateKey: string,
+    reportNumber: string,
+  ) {
     return prisma.inspectionReport.create({
       data: {
         tenantId,
@@ -252,6 +337,69 @@ describe('rework authoring — end-to-end, template-agnostic [integration]', () 
       members: ['T-1'],
     });
     // And no REWORK child was fabricated — the authored childType is the only one produced.
-    expect(await childWithMembers(report.id, ChildReportType.REWORK)).toBeNull();
+    expect(
+      await childWithMembers(report.id, ChildReportType.REWORK),
+    ).toBeNull();
+  });
+
+  it('TEMPLATE C (ADR-0017): a condition list — several tests, one number comparison — picks the serials', async () => {
+    const tenant = await seedTenant(prisma);
+    const key = 'PIPE_REPORT';
+    const dto: DefineTemplateDto = {
+      displayName: 'Pipe Inspection',
+      region: { id: 'rows', marker: '{{sn}}' },
+      fields: [
+        ...MANDATORY_ROLE_FIELDS,
+        {
+          token: '{{emi}}',
+          label: 'EMI',
+          type: 'select',
+          required: false,
+          scope: 'item',
+          section: 'Body',
+          options: ['PASS', 'FAIL'],
+        },
+        {
+          token: '{{wall}}',
+          label: 'Wall',
+          type: 'number',
+          required: false,
+          scope: 'item',
+          section: 'Body',
+        },
+      ],
+      // FAIL on EMI, OR a wall thinner than 8 — the same grammar as a statistic.
+      reworkRule: {
+        combinator: 'or',
+        conditions: [
+          { field: 'emi', op: 'eq', value: 'FAIL' },
+          { field: 'wall', op: 'lt', value: '8' },
+        ],
+        childType: 'REWORK',
+        reportNumberSuffix: '_rw',
+      },
+    };
+    await authorAndPersist(
+      tenant.id,
+      key,
+      dto,
+      new Set(['{{sn}}', '{{emi}}', '{{wall}}', ...MANDATORY_ROLE_TOKENS]),
+    );
+
+    const report = await seedReport(tenant.id, key, 'RPT-C');
+    await seedSerial(tenant.id, report.id, 'P-1', { emi: 'FAIL', wall: 9 }); // emi
+    await seedSerial(tenant.id, report.id, 'P-2', { emi: 'PASS', wall: 7.5 }); // wall
+    await seedSerial(tenant.id, report.id, 'P-3', { emi: 'PASS', wall: 9 }); // neither
+    await seedSerial(tenant.id, report.id, 'P-4', { emi: 'PASS' }); // wall missing
+
+    await service.syncReworkChildReport(tenant.id, report.id);
+
+    expect(await childWithMembers(report.id, ChildReportType.REWORK)).toEqual({
+      type: ChildReportType.REWORK,
+      status: 'DRAFT',
+      version: 1,
+      reportNumber: 'RPT-C_rw',
+      members: ['P-1', 'P-2'],
+    });
   });
 });

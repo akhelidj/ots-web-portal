@@ -3,16 +3,11 @@
  * This is only a minimal backend to get started.
  */
 
-import {
-  ValidationPipe,
-  ConsoleLogger,
-  LogLevel,
-  Catch,
-  ExceptionFilter,
-  ArgumentsHost,
-  HttpException,
-} from '@nestjs/common';
+import { ValidationPipe, ConsoleLogger, LogLevel } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import helmet from 'helmet';
+import { AllExceptionsFilter } from './app/common/filters/all-exceptions.filter';
 import { AppModule } from './app/app.module';
 import { requestLogger } from './app/common/logging/request-logging.middleware';
 
@@ -38,61 +33,25 @@ class QuietLogger extends ConsoleLogger {
 /** `LOG_LEVELS=error,warn` (comma-separated) overrides the default of everything. */
 function logLevels(): LogLevel[] | undefined {
   const raw = process.env.LOG_LEVELS;
-  return raw
-    ? (raw.split(',').map((l) => l.trim()) as LogLevel[])
-    : undefined;
-}
-
-@Catch()
-export class AllExceptionsFilter implements ExceptionFilter {
-  catch(exception: unknown, host: ArgumentsHost) {
-    const ctx = host.switchToHttp();
-    const response = ctx.getResponse();
-
-    const status =
-      exception instanceof HttpException ? exception.getStatus() : 500;
-
-    // Expected client errors (401/403/404/409/400…) are one line, not a stack dump;
-    // only a genuine server fault (5xx) gets the full exception.
-    const req = ctx.getRequest();
-    const requestId: string | undefined = req?.id;
-    if (status < 500) {
-      console.warn(
-        `[${status}] ${req?.method} ${req?.url}${requestId ? ` [${requestId}]` : ''} — ${
-          exception instanceof Error ? exception.message : 'error'
-        }`,
-      );
-    } else {
-      console.error(
-        `===== FATAL SERVER ERROR${requestId ? ` [${requestId}]` : ''} =====`,
-      );
-      console.error(exception);
-    }
-
-    // NOTE: intentionally reads `.message`, NOT `.getResponse()` — the resulting
-    // flattening of structured HttpException bodies is a known gap documented in
-    // docs/KNOWN-ISSUES.md (#5), owned by a separate fix. Preserve it.
-    response.status(status).json({
-      statusCode: status,
-      message:
-        exception instanceof Error
-          ? exception.message
-          : 'Internal server error',
-      // The stack stays in the server log; clients only get it outside production.
-      stack:
-        process.env.NODE_ENV !== 'production' && exception instanceof Error
-          ? exception.stack
-          : undefined,
-      // Lets a user quote an id that matches the access-log line.
-      requestId,
-    });
-  }
+  return raw ? (raw.split(',').map((l) => l.trim()) as LogLevel[]) : undefined;
 }
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: new QuietLogger('', { logLevels: logLevels() }),
   });
+
+  // Behind a reverse proxy (Render, nginx, ...) set TRUST_PROXY=1 so rate limiting sees the
+  // real client IP instead of the proxy's.
+  if (process.env.TRUST_PROXY) {
+    app.set(
+      'trust proxy',
+      Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY,
+    );
+  }
+  // API-only: no HTML is served, so the strictest CSP is safe; cross-origin reads of files
+  // are governed by CORS below.
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 
   app.use(requestLogger);
   app.useGlobalFilters(new AllExceptionsFilter());
@@ -112,7 +71,11 @@ async function bootstrap() {
 
   await app.listen(port);
   // console, not the Nest logger: it must show whatever LOG_LEVELS is set to.
+  // eslint-disable-next-line no-console
   console.log(`🚀 Application is running on: http://localhost:${port}/`);
 }
 
-bootstrap();
+bootstrap().catch((err: unknown) => {
+  console.error('Fatal: failed to start the API', err);
+  process.exit(1);
+});

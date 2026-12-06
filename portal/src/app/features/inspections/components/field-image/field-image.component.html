@@ -1,0 +1,59 @@
+@if (hasImage()) {
+  <div class="flex items-center gap-3" data-testid="field-image">
+    @if (url(); as src) {
+      <img
+        [src]="src"
+        [alt]="label()"
+        class="h-16 w-16 shrink-0 rounded border border-border object-cover"
+      />
+    } @else if (failed()) {
+      <span class="text-xs text-muted-foreground">Picture unavailable</span>
+    } @else {
+      <span
+        class="h-16 w-16 shrink-0 animate-pulse rounded bg-muted"
+        aria-hidden="true"
+      ></span>
+    }
+    @if (editable()) {
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        data-testid="field-image-remove"
+        [attr.aria-label]="'Remove ' + label()"
+        [disabled]="busy()"
+        (click)="onRemove()"
+      >
+        Remove
+      </button>
+    }
+  </div>
+}
+
+@if (editable()) {
+  <div [class.mt-2]="hasImage()">
+    <label
+      [attr.for]="inputId() || null"
+      class="btn btn-secondary btn-sm cursor-pointer"
+      [class.opacity-50]="busy() || offline()"
+    >
+      {{ busy() ? 'Uploading' : hasImage() ? 'Replace' : 'Add picture' }}
+      <input
+        [id]="inputId() || null"
+        type="file"
+        accept="image/png,image/jpeg"
+        class="sr-only"
+        data-testid="field-image-input"
+        [disabled]="busy() || offline()"
+        (change)="onPick($event)"
+      />
+    </label>
+    @if (offline()) {
+      <p class="mt-1 text-xs text-muted-foreground">Offline.</p>
+    }
+    @if (error()) {
+      <p role="alert" class="mt-1 text-xs text-error-dark">{{ error() }}</p>
+    }
+  </div>
+} @else if (!hasImage()) {
+  <span class="text-sm text-muted-foreground">-</span>
+}

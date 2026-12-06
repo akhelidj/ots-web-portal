@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { UserRole } from '@prisma/client';
-import * as bcrypt from 'bcrypt';
+import { hashPassword } from '../auth/password';
 @Injectable()
 export class UsersService {
   constructor(private prisma: PrismaService) {}
@@ -60,7 +60,7 @@ export class UsersService {
     }
 
     // Use provided password
-    const passwordHash = await bcrypt.hash(data.password, 10);
+    const passwordHash = await hashPassword(data.password);
 
     const user = await this.prisma.user.create({
       data: {
@@ -99,11 +99,14 @@ Welcome to the OTS Portal! Your account has been successfully created.
 Here are your access details:
 - Login Email: ${email}
 - Role: ${data.role}
-- Temporary Password: ${data.password}
+- Temporary Password: (shown to the administrator who created the account)
 ${data.role === UserRole.CUSTOMER ? '\\nNote: As a customer user, you will be prompted to update your password at your first connection.\\n' : ''}
 Please log in to the portal to get started.
 =========================================
 `;
+    // Development stand-in for a real mailer. It must never contain the password: logs are
+    // shipped and retained, the admin gets the temporary password in the response instead.
+    // eslint-disable-next-line no-console
     console.log(sampleEmail);
 
     return {
@@ -157,7 +160,7 @@ Please log in to the portal to get started.
     }
 
     if (data.password) {
-      updateData.passwordHash = await bcrypt.hash(data.password, 10);
+      updateData.passwordHash = await hashPassword(data.password);
       updateData.mustChangePassword = true; // force the user to rotate it again for security
     }
 

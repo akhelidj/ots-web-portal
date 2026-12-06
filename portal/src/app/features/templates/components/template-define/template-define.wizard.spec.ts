@@ -4,7 +4,7 @@
  * zoneless scheduler only re-renders on those or on signal writes; a manual detectChanges()
  * would mask real wiring, so this spec uses autoDetectChanges() + whenStable() only.
  *
- * Behaviours asserted (the new four-step shape — Detect → Header → Serial → Review):
+ * Behaviours asserted (the five-step shape — Detect → Header → Serial → Follow-up → Review):
  *   - Always FOUR steps; Detect is read-only and never blocks Next.
  *   - Scope is DERIVED: a token checked on Header exports `header`; everything else is a
  *     pre-checked serial (`item`) field.
@@ -41,7 +41,10 @@ describe('TemplateDefineComponent — wizard step gating + derived scope', () =>
           provide: AdminTemplatesService,
           useValue: { getTokens, getDefinition, defineTemplate: jest.fn() },
         },
-        { provide: Router, useValue: { navigate: jest.fn(), url: '/admin/templates/t1/define' } },
+        {
+          provide: Router,
+          useValue: { navigate: jest.fn(), url: '/admin/templates/t1/define' },
+        },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: { get: () => 't1' } } },
@@ -65,13 +68,18 @@ describe('TemplateDefineComponent — wizard step gating + derived scope', () =>
   const q = (f: ComponentFixture<TemplateDefineComponent>, sel: string) =>
     el(f).querySelector(sel);
   const nextBtn = (f: ComponentFixture<TemplateDefineComponent>) =>
-    el(f).querySelector('[data-testid="wizard-next"]') as HTMLButtonElement | null;
+    el(f).querySelector(
+      '[data-testid="wizard-next"]',
+    ) as HTMLButtonElement | null;
 
   async function clickNext(f: ComponentFixture<TemplateDefineComponent>) {
     nextBtn(f)?.click();
     await f.whenStable();
   }
-  async function click(f: ComponentFixture<TemplateDefineComponent>, sel: string) {
+  async function click(
+    f: ComponentFixture<TemplateDefineComponent>,
+    sel: string,
+  ) {
     (q(f, sel) as HTMLElement).click();
     await f.whenStable();
   }
@@ -86,36 +94,41 @@ describe('TemplateDefineComponent — wizard step gating + derived scope', () =>
     await f.whenStable();
   }
 
-  it('always has four steps; Detect is read-only and Next advances to Header', async () => {
+  it('always has five steps; Detect is read-only and Next advances to Header', async () => {
     const f = await render();
-    expect(f.componentInstance.steps.map((s) => s.key)).toEqual([
+    expect(f.componentInstance.steps().map((s) => s.key)).toEqual([
       'detect',
       'header',
       'serial',
+      'followup',
       'review',
     ]);
-    expect(el(f).textContent).toContain('Step 1 of 4 — Detect Tokens');
+    expect(el(f).textContent).toContain('Step 1 of 5: Detect Tokens');
     // Detect has no editable controls; Next is enabled straight away.
     expect(nextBtn(f)!.disabled).toBe(false);
     await clickNext(f);
-    expect(el(f).textContent).toContain('Step 2 of 4 — Metadata');
+    expect(el(f).textContent).toContain('Step 2 of 5: Metadata');
   });
 
   it('derived scope: a token checked on Header leaves the serial set; the rest are pre-checked serials', async () => {
     const f = await render();
 
     // Every token starts as a pre-checked serial candidate.
-    expect(f.componentInstance.serialCandidateRows().map((r) => r.token)).toEqual(
-      TOKENS.map((t) => t.token),
-    );
-    expect(f.componentInstance.serialCandidateRows().every((r) => r.serial)).toBe(true);
+    expect(
+      f.componentInstance.serialCandidateRows().map((r) => r.token),
+    ).toEqual(TOKENS.map((t) => t.token));
+    expect(
+      f.componentInstance.serialCandidateRows().every((r) => r.serial),
+    ).toBe(true);
 
     // Claim {{poNumber}} on the Metadata step.
     await clickNext(f); // → Header
     await click(f, '[data-testid="header-include-{{poNumber}}"]');
 
     // It is now a header field and no longer a serial candidate.
-    expect(f.componentInstance.headerRows().map((r) => r.token)).toEqual(['{{poNumber}}']);
+    expect(f.componentInstance.headerRows().map((r) => r.token)).toEqual([
+      '{{poNumber}}',
+    ]);
     expect(
       f.componentInstance.serialCandidateRows().map((r) => r.token),
     ).not.toContain('{{poNumber}}');
@@ -125,7 +138,7 @@ describe('TemplateDefineComponent — wizard step gating + derived scope', () =>
     const f = await render();
     await clickNext(f); // → Header (claim nothing → all serial)
     await clickNext(f); // → Serial
-    expect(el(f).textContent).toContain('Step 3 of 4 — Serial');
+    expect(el(f).textContent).toContain('Step 3 of 5: Serial');
 
     // {{sn}} is the default serialNumber marker; the other serial fields are unlabelled.
     expect(nextBtn(f)!.disabled).toBe(true);
@@ -133,7 +146,11 @@ describe('TemplateDefineComponent — wizard step gating + derived scope', () =>
     // Label every included serial field (marker included — a roled row keeps its label).
     await typeInto(f, '[data-testid="serial-label-{{sn}}"]', 'Serial Number');
     await typeInto(f, '[data-testid="serial-label-{{poNumber}}"]', 'PO Number');
-    await typeInto(f, '[data-testid="serial-label-{{casingWeight}}"]', 'Casing Weight');
+    await typeInto(
+      f,
+      '[data-testid="serial-label-{{casingWeight}}"]',
+      'Casing Weight',
+    );
     expect(f.componentInstance.serialStepValid()).toBe(true);
     expect(nextBtn(f)!.disabled).toBe(false);
   });
@@ -145,11 +162,18 @@ describe('TemplateDefineComponent — wizard step gating + derived scope', () =>
     // Label everything so only the marker rule can be at fault.
     await typeInto(f, '[data-testid="serial-label-{{sn}}"]', 'Serial Number');
     await typeInto(f, '[data-testid="serial-label-{{poNumber}}"]', 'PO Number');
-    await typeInto(f, '[data-testid="serial-label-{{casingWeight}}"]', 'Casing Weight');
+    await typeInto(
+      f,
+      '[data-testid="serial-label-{{casingWeight}}"]',
+      'Casing Weight',
+    );
     expect(nextBtn(f)!.disabled).toBe(false);
 
     // Clear the marker via the role select → Serial step invalid again.
-    const roleSelect = q(f, '[data-testid="serial-role-{{sn}}"]') as HTMLSelectElement;
+    const roleSelect = q(
+      f,
+      '[data-testid="serial-role-{{sn}}"]',
+    ) as HTMLSelectElement;
     roleSelect.value = '';
     roleSelect.dispatchEvent(new Event('change'));
     await f.whenStable();
@@ -171,9 +195,9 @@ describe('TemplateDefineComponent — wizard step gating + derived scope', () =>
 });
 
 /**
- * mandatory eight-role SAVE gate, DOM-level — the live-verify for Roles #1, driven through
+ * mandatory ten-role SAVE gate, DOM-level — the live-verify for Roles #1, driven through
  * real zoneless DOM events exactly as an author does. A workbook carrying a token for each of
- * the eight header roles plus a serial marker: mapping ALL nine enables Save and, on click,
+ * the ten header roles plus a serial marker: mapping ALL eleven enables Save and, on click,
  * calls defineTemplate then routes to the list (saves + redirects); leaving ONE header role
  * unmapped renders the named "still unassigned" status and disables Save on Review.
  *
@@ -191,6 +215,8 @@ const ROLED_TOKENS: ExtractedToken[] = [
   { token: '{{reportDate}}', cell: 'G1', row: 1 },
   { token: '{{inspectorSignature}}', cell: 'H1', row: 1 },
   { token: '{{supervisorSignature}}', cell: 'I1', row: 1 },
+  { token: '{{inspSigDate}}', cell: 'J1', row: 1 },
+  { token: '{{supSigDate}}', cell: 'K1', row: 1 },
 ];
 
 /** token → the header role it must carry (label is free text). */
@@ -201,11 +227,29 @@ const HEADER_ROLE_BY_TOKEN: { token: string; label: string; role: string }[] = [
   { token: '{{inspectedBy}}', label: 'Inspector', role: 'inspector' },
   { token: '{{approvedBy}}', label: 'Supervisor', role: 'supervisor' },
   { token: '{{reportDate}}', label: 'Date', role: 'inspectionDate' },
-  { token: '{{inspectorSignature}}', label: 'Inspector Sig', role: 'inspectorSignature' },
-  { token: '{{supervisorSignature}}', label: 'Supervisor Sig', role: 'supervisorSignature' },
+  {
+    token: '{{inspectorSignature}}',
+    label: 'Inspector Sig',
+    role: 'inspectorSignature',
+  },
+  {
+    token: '{{supervisorSignature}}',
+    label: 'Supervisor Sig',
+    role: 'supervisorSignature',
+  },
+  {
+    token: '{{inspSigDate}}',
+    label: 'Inspector Sig Date',
+    role: 'inspectorSignatureDate',
+  },
+  {
+    token: '{{supSigDate}}',
+    label: 'Supervisor Sig Date',
+    role: 'supervisorSignatureDate',
+  },
 ];
 
-describe('TemplateDefineComponent — mandatory eight-role SAVE gate (live-verify)', () => {
+describe('TemplateDefineComponent — mandatory ten-role SAVE gate (live-verify)', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   function setup() {
@@ -220,14 +264,21 @@ describe('TemplateDefineComponent — mandatory eight-role SAVE gate (live-verif
           provide: AdminTemplatesService,
           useValue: { getTokens, getDefinition, defineTemplate },
         },
-        { provide: Router, useValue: { navigate, url: '/admin/templates/t1/define' } },
+        {
+          provide: Router,
+          useValue: { navigate, url: '/admin/templates/t1/define' },
+        },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: { get: () => 't1' } } },
         },
       ],
     });
-    return { fixture: TestBed.createComponent(TemplateDefineComponent), defineTemplate, navigate };
+    return {
+      fixture: TestBed.createComponent(TemplateDefineComponent),
+      defineTemplate,
+      navigate,
+    };
   }
 
   const el = (f: ComponentFixture<TemplateDefineComponent>) =>
@@ -235,9 +286,11 @@ describe('TemplateDefineComponent — mandatory eight-role SAVE gate (live-verif
   const q = (f: ComponentFixture<TemplateDefineComponent>, sel: string) =>
     el(f).querySelector(sel);
   const nextBtn = (f: ComponentFixture<TemplateDefineComponent>) =>
-    el(f).querySelector('[data-testid="wizard-next"]') as HTMLButtonElement | null;
+    el(f).querySelector(
+      '[data-testid="wizard-next"]',
+    ) as HTMLButtonElement | null;
   const saveBtn = (f: ComponentFixture<TemplateDefineComponent>) =>
-    [...el(f).querySelectorAll('button')].find((b) =>
+    Array.from(el(f).querySelectorAll('button')).find((b) =>
       /Save Definition|Saving/.test(b.textContent ?? ''),
     ) as HTMLButtonElement | undefined;
 
@@ -245,7 +298,10 @@ describe('TemplateDefineComponent — mandatory eight-role SAVE gate (live-verif
     nextBtn(f)?.click();
     await f.whenStable();
   }
-  async function click(f: ComponentFixture<TemplateDefineComponent>, sel: string) {
+  async function click(
+    f: ComponentFixture<TemplateDefineComponent>,
+    sel: string,
+  ) {
     (q(f, sel) as HTMLElement).click();
     await f.whenStable();
   }
@@ -293,7 +349,7 @@ describe('TemplateDefineComponent — mandatory eight-role SAVE gate (live-verif
     return ctx;
   }
 
-  it('all eight roles mapped → Save enabled → click saves and redirects to the list', async () => {
+  it('all ten roles mapped → Save enabled → click saves and redirects to the list', async () => {
     const { fixture: f, defineTemplate, navigate } = await render();
 
     await clickNext(f); // → Metadata
@@ -304,13 +360,13 @@ describe('TemplateDefineComponent — mandatory eight-role SAVE gate (live-verif
     await typeInto(f, '[data-testid="serial-label-{{sn}}"]', 'Serial Number');
     expect(f.componentInstance.serialStepValid()).toBe(true);
 
+    await clickNext(f); // → Follow-up (optional, off)
     await clickNext(f); // → Review
     expect(f.componentInstance.canSave()).toBe(true);
     expect(saveBtn(f)!.disabled).toBe(false);
 
     saveBtn(f)!.click();
     await f.whenStable();
-
 
     expect(defineTemplate).toHaveBeenCalledTimes(1);
     const [, dto] = defineTemplate.mock.calls[0];
@@ -325,7 +381,9 @@ describe('TemplateDefineComponent — mandatory eight-role SAVE gate (live-verif
         'inspectionDate',
         'inspector',
         'inspectorSignature',
+        'inspectorSignatureDate',
         'supervisorSignature',
+        'supervisorSignatureDate',
         'poNumber',
         'reportNumber',
         'serialNumber',
@@ -345,10 +403,13 @@ describe('TemplateDefineComponent — mandatory eight-role SAVE gate (live-verif
     // Metadata step is NOT blocked (label-only) — the hole shows as an informational status.
     expect(f.componentInstance.headerStepValid()).toBe(true);
     expect(f.componentInstance.missingHeaderRoles()).toEqual(['poNumber']);
-    expect(q(f, '[data-testid="missing-roles"]')?.textContent).toContain('PO number');
+    expect(q(f, '[data-testid="missing-roles"]')?.textContent).toContain(
+      'PO number',
+    );
 
     await clickNext(f); // → Serial
     await typeInto(f, '[data-testid="serial-label-{{sn}}"]', 'Serial Number');
+    await clickNext(f); // → Follow-up
     await clickNext(f); // → Review
 
     // Save invariant bites here: button disabled, canSave false, nothing sent.
@@ -366,20 +427,44 @@ describe('TemplateDefineComponent — mandatory eight-role SAVE gate (live-verif
       displayName: 'Legacy Casing Report',
       regions: [{ id: 'serials', chunkSize: null }],
       fields: [
-        { key: 'sn', label: 'Serial', type: 'text', required: true, scope: 'item' },
-        { key: 'wall', label: 'Wall', type: 'number', required: false, scope: 'item' },
+        {
+          key: 'sn',
+          label: 'Serial',
+          type: 'text',
+          required: true,
+          scope: 'item',
+        },
+        {
+          key: 'wall',
+          label: 'Wall',
+          type: 'number',
+          required: false,
+          scope: 'item',
+        },
       ],
-      export: { global: [], regions: { serials: [{ token: '{{sn}}', source: 'rowSerial' }] } },
+      export: {
+        global: [],
+        regions: { serials: [{ token: '{{sn}}', source: 'rowSerial' }] },
+      },
     };
-    const getDefinition = jest.fn().mockResolvedValue({ definitionJson: legacyDef });
+    const getDefinition = jest
+      .fn()
+      .mockResolvedValue({ definitionJson: legacyDef });
     TestBed.configureTestingModule({
       imports: [TemplateDefineComponent],
       providers: [
         {
           provide: AdminTemplatesService,
-          useValue: { getTokens: jest.fn(), getDefinition, defineTemplate: jest.fn() },
+          useValue: {
+            getTokens: jest.fn(),
+            getDefinition,
+            defineTemplate: jest.fn(),
+          },
         },
-        { provide: Router, useValue: { navigate: jest.fn(), url: '/admin/templates/t1/define' } },
+        {
+          provide: Router,
+          useValue: { navigate: jest.fn(), url: '/admin/templates/t1/define' },
+        },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: { get: () => 't1' } } },
@@ -394,7 +479,9 @@ describe('TemplateDefineComponent — mandatory eight-role SAVE gate (live-verif
 
     // Opens read-only — the recap, not the authoring wizard, and no save/next controls.
     expect(f.componentInstance.readOnly()).toBe(true);
-    expect(el(f).querySelector('[data-testid="readonly-recap"]')).not.toBeNull();
+    expect(
+      el(f).querySelector('[data-testid="readonly-recap"]'),
+    ).not.toBeNull();
     expect(el(f).textContent).toContain('Legacy Casing Report');
     expect(el(f).querySelector('[data-testid="wizard-next"]')).toBeNull();
     expect(saveBtn(f)).toBeUndefined();

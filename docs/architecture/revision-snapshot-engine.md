@@ -16,7 +16,7 @@ The Revision Snapshot Engine ensures that `InspectionReport` and `ChildReport` e
 
 ### What a snapshot contains
 
-`header` (assembled from report metadata + `headerData` via the shared `assembleSnapshotHeader`), the bound `template` (key/version/hash), `serialNumbers` (sorted; each with `inspectionData` and the disposition resolved through the template definition), minimal `childReports`, the `transitionLogs`, and `signatures` — the frozen inspector-signature pointers in force at that moment (omitted when none). Free-entry **statistics are not part of the snapshot** (they are read live by the portal; see ADR-0013). Template-defined field signatures are not embedded either: they live in their own table per revision.
+`header` (assembled from report metadata + `headerData` via the shared `assembleSnapshotHeader`), the bound `template` (key/version/hash), `serialNumbers` (sorted; each with `inspectionData` and the disposition resolved through the template definition), minimal `childReports`, the `transitionLogs`, and `signatures` — the frozen inspector-signature pointers in force at that moment (omitted when none). Free-entry **statistics are not part of the snapshot** (they are read live by the portal; see ADR-0013). Template-defined statistics need no field of their own: the export computes them from the snapshot's `serialNumbers`, so a revision export carries the figures as of that revision (ADR-0015). Template-defined field signatures are not embedded either: they live in their own table per revision.
 
 ### 2. Immutability
 

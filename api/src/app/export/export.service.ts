@@ -18,7 +18,13 @@ import {
 } from '../storage/attachment-storage.types';
 import * as ExcelJS from 'exceljs';
 import JSZip from 'jszip';
-import { engineMap, ExportDefinition } from './export-engine';
+import {
+  engineMap,
+  ExportDefinition,
+  ExportEntry,
+  imageSlot,
+  walkPath,
+} from './export-engine';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   Prisma,
@@ -31,7 +37,7 @@ import {
 } from '@prisma/client';
 import { InspectionData, Snapshot } from '../common/inspection-data.types';
 import { assembleSnapshotHeader } from '../common/snapshot-header';
-import { resolveDisposition } from '../workflow/approval-gate';
+import { resolveDisposition } from '../common/approval-gate';
 import { embedSignatures, SignatureImage } from './signature-embed';
 import { PdfConverterService } from './pdf-converter.service';
 import { prepareWorkbookForPdf } from './pdf-page-setup';
@@ -278,6 +284,19 @@ export class ExportService {
     snapshot.header = snapshot.header || ({} as Snapshot['header']);
     snapshot.header.inspectedByName = inspectedByName;
     snapshot.header.approvedByName = approvedByName;
+    const inspectorSignature = await this.prisma.reportSignature.findFirst({
+      where: {
+        tenantId: user.tenantId,
+        inspectionReportId: reportId,
+        slot: INSPECTOR_SIGNATURE_SLOT,
+      },
+      orderBy: { signedAt: 'desc' },
+      select: { signedAt: true },
+    });
+    if (inspectorSignature) {
+      snapshot.header.inspectorSignedAt =
+        inspectorSignature.signedAt.toISOString();
+    }
 
     // Inject Customer Data
     if (!snapshot.header.customerName) {
@@ -377,6 +396,18 @@ export class ExportService {
           isParentApproved && revisionNumber === report.revisionNumber,
       },
     );
+    Object.assign(
+      signatureImages,
+      await this.loadFieldPictures(
+        user.tenantId,
+        reportId,
+        snapshot,
+        definition,
+        isChildApproved && childReport
+          ? childReport.serialNumbers.map((c) => c.inspectionData)
+          : [],
+      ),
+    );
 
     const allFiles: { buffer: Buffer; filename: string }[] = [];
     const poStr =
@@ -465,7 +496,9 @@ export class ExportService {
     // PDF: convert each finished workbook; the file set (single / zip of parts) is unchanged.
     if (format === 'pdf') {
       if (!this.pdfConverter) {
-        throw new InternalServerErrorException('PDF converter is not available');
+        throw new InternalServerErrorException(
+          'PDF converter is not available',
+        );
       }
       for (const f of allFiles) {
         f.buffer = await this.pdfConverter.xlsxToPdf(
@@ -555,9 +588,13 @@ export class ExportService {
       },
       select: { fileKey: true },
     });
-    const buffer = template ? await this.storage.getTemplate(template.fileKey) : null;
+    const buffer = template
+      ? await this.storage.getTemplate(template.fileKey)
+      : null;
     if (!buffer) {
-      throw new InternalServerErrorException('Template file could not be loaded');
+      throw new InternalServerErrorException(
+        'Template file could not be loaded',
+      );
     }
     return {
       buffer,
@@ -653,7 +690,13 @@ export class ExportService {
         templateBuffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
       );
       try {
-        await this.applyMapping(workbook, snapshot, serialNumbers, definition, signatureImages);
+        await this.applyMapping(
+          workbook,
+          snapshot,
+          serialNumbers,
+          definition,
+          signatureImages,
+        );
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : undefined;
         throw new BadRequestException(
@@ -679,7 +722,13 @@ export class ExportService {
           templateBuffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
         );
         try {
-          await this.applyMapping(workbook, snapshot, [sn], definition, signatureImages);
+          await this.applyMapping(
+            workbook,
+            snapshot,
+            [sn],
+            definition,
+            signatureImages,
+          );
         } catch (err: unknown) {
           const message = err instanceof Error ? err.message : undefined;
           throw new BadRequestException(
@@ -700,7 +749,10 @@ export class ExportService {
           used.add(candidate.toLowerCase());
           name = `${baseFilename}_${candidate}`;
         }
-        files.push({ buffer: Buffer.from(outBuffer), filename: `${name}.xlsx` });
+        files.push({
+          buffer: Buffer.from(outBuffer),
+          filename: `${name}.xlsx`,
+        });
       }
       return files;
     }
@@ -721,7 +773,13 @@ export class ExportService {
       );
 
       try {
-        await this.applyMapping(workbook, snapshot, serialNumbers, definition, signatureImages);
+        await this.applyMapping(
+          workbook,
+          snapshot,
+          serialNumbers,
+          definition,
+          signatureImages,
+        );
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : undefined;
         throw new BadRequestException(
@@ -747,7 +805,13 @@ export class ExportService {
         );
 
         try {
-          await this.applyMapping(workbook, snapshot, chunkSerials, definition, signatureImages);
+          await this.applyMapping(
+            workbook,
+            snapshot,
+            chunkSerials,
+            definition,
+            signatureImages,
+          );
         } catch (err: unknown) {
           const message = err instanceof Error ? err.message : undefined;
           throw new BadRequestException(
@@ -819,6 +883,66 @@ export class ExportService {
       await this.loadFieldSignatures(tenantId, reportId, definition, opts),
     );
     return images;
+  }
+
+  /**
+   * The pictures typed into the template's `image` fields: the ids the report holds in those
+   * fields (header and serials), read from the snapshot being exported. An id the report does
+   * not own, or whose file is gone, is simply left out and its cell stays blank.
+   */
+  private async loadFieldPictures(
+    tenantId: string,
+    reportId: string,
+    snapshot: Snapshot,
+    definition: ExportDefinition,
+    /** Inspection data of the child report's serials, exported alongside the parent. */
+    childSerialData: unknown[] = [],
+  ): Promise<Record<string, SignatureImage>> {
+    const entries: ExportEntry[] = [
+      ...definition.export.global,
+      ...Object.values(definition.export.regions).flat(),
+    ].filter((e) => e.image && e.field);
+    if (entries.length === 0) return {};
+
+    const ids = new Set<string>();
+    for (const e of entries) {
+      const fromHeader = walkPath(snapshot.header, e.field as string);
+      if (typeof fromHeader === 'string' && fromHeader) ids.add(fromHeader);
+      for (const sn of snapshot.serialNumbers ?? []) {
+        const v = walkPath(sn.inspectionData, e.field as string);
+        if (typeof v === 'string' && v) ids.add(v);
+      }
+      for (const data of childSerialData) {
+        const v = walkPath(data, e.field as string);
+        if (typeof v === 'string' && v) ids.add(v);
+      }
+    }
+    if (ids.size === 0) return {};
+
+    const report = await this.prisma.inspectionReport.findFirst({
+      where: { id: reportId, tenantId },
+      select: { id: true, customerId: true },
+    });
+    if (!report) return {};
+    const rows = await this.prisma.fieldImage.findMany({
+      where: { id: { in: [...ids] }, inspectionReportId: reportId, tenantId },
+    });
+    const out: Record<string, SignatureImage> = {};
+    for (const row of rows) {
+      const bytes = await this.storage.get({
+        tenantId,
+        customerId: report.customerId,
+        reportId,
+        attachmentId: row.id,
+      });
+      if (!bytes) continue;
+      out[imageSlot(row.id)] = {
+        bytes,
+        photo: true,
+        format: row.contentType === 'image/jpeg' ? 'jpeg' : 'png',
+      };
+    }
+    return out;
   }
 
   /** Freeze the report's approver's current account signature into `slot`; null if none. */
@@ -898,7 +1022,9 @@ export class ExportService {
             opts.revisionNumber,
           )) ?? undefined;
       }
-      const bytes = row ? await this.storage.getSignature(row.storageKey) : null;
+      const bytes = row
+        ? await this.storage.getSignature(row.storageKey)
+        : null;
       if (bytes) {
         images[spec.slot] = { bytes };
         continue;

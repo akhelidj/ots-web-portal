@@ -254,7 +254,8 @@ export class InspectionReportsService implements DataHydrationSource {
 
       const toUpsert: LocalTransitionLog[] = [];
       for (const lg of logs) {
-        if (!localMap.has(lg.id)) {
+        // Also refresh a cached log that predates `userName`, so history shows names.
+        if (!localMap.has(lg.id) || !localMap.get(lg.id)?.userName) {
           toUpsert.push(lg);
         }
       }
@@ -279,7 +280,15 @@ export class InspectionReportsService implements DataHydrationSource {
 
       for (const b of batches) {
         // Upsert Batch
+        const named = b as LocalInspectionApprovalBatch & {
+          submittedByUser?: { name: string | null; email: string } | null;
+          reviewedByUser?: { name: string | null; email: string } | null;
+        };
         const batchData = {
+          submittedByName:
+            named.submittedByUser?.name || named.submittedByUser?.email || null,
+          reviewedByName:
+            named.reviewedByUser?.name || named.reviewedByUser?.email || null,
           id: b.id,
           tenantId: b.tenantId,
           inspectionReportId: reportId,
@@ -416,8 +425,7 @@ export class InspectionReportsService implements DataHydrationSource {
               >;
               if (local?.inspectionJson && inspectionData) {
                 const localFinal = local.inspectionJson['final'] as
-                  | Record<string, unknown>
-                  | undefined;
+                  Record<string, unknown> | undefined;
                 const localDisp =
                   local.inspectionJson['disposition'] ||
                   localFinal?.['disposition'];
@@ -427,8 +435,7 @@ export class InspectionReportsService implements DataHydrationSource {
                   ] as string) ||
                   ((
                     (inspectionData as Record<string, unknown>)['final'] as
-                      | Record<string, unknown>
-                      | undefined
+                      Record<string, unknown> | undefined
                   )?.['disposition'] as string | undefined);
 
                 if (localDisp && !serverDisp) {
@@ -957,7 +964,11 @@ export class InspectionReportsService implements DataHydrationSource {
    * ADMIN, online-only: permanently delete a report and everything under it. The local
    * copy goes through the normal pull, whose prune drops reports the server no longer has.
    */
-  public async deleteReport(id: string, version: number, reason: string): Promise<void> {
+  public async deleteReport(
+    id: string,
+    version: number,
+    reason: string,
+  ): Promise<void> {
     await firstValueFrom(
       this.http.delete(`${environment.apiUrl}/inspection-reports/${id}`, {
         body: { version, reason },
@@ -1396,8 +1407,7 @@ export class InspectionReportsService implements DataHydrationSource {
     batch: LocalInspectionApprovalBatch,
     serialNumberIds: string[],
     targetStatus:
-      | typeof SERIAL_STATUSES.APPROVED
-      | typeof SERIAL_STATUSES.INSPECTED_DRAFT,
+      typeof SERIAL_STATUSES.APPROVED | typeof SERIAL_STATUSES.INSPECTED_DRAFT,
   ): Promise<void> {
     if (batch.childReportId) {
       const childReport = await this.crRepo.getById(batch.childReportId);
@@ -1531,6 +1541,33 @@ export class InspectionReportsService implements DataHydrationSource {
     }
 
     return attachment;
+  }
+
+  /** Remove an attachment (online-only, like upload) and drop it from the local cache. */
+  public async deleteAttachment(
+    reportId: string,
+    attachmentId: string,
+  ): Promise<void> {
+    if (!this.canUseNetwork) {
+      throw new AttachmentUploadOfflineError(
+        'Removing an attachment is only available while online.',
+      );
+    }
+    await firstValueFrom(
+      this.http.delete(
+        `${environment.apiUrl}/inspection-reports/${reportId}/attachments/${attachmentId}`,
+      ),
+    );
+    this.connectivity.markApiReachable();
+    const existing = await this.irRepo.getById(reportId);
+    if (existing) {
+      await this.irRepo.upsert({
+        ...existing,
+        attachments: (existing.attachments ?? []).filter(
+          (a) => a.id !== attachmentId,
+        ),
+      });
+    }
   }
 
   /**

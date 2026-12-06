@@ -27,7 +27,10 @@ export interface ApprovalSigning {
   roleBound: boolean;
 }
 
-export const NO_APPROVAL_SIGNING: ApprovalSigning = { fields: [], roleBound: false };
+export const NO_APPROVAL_SIGNING: ApprovalSigning = {
+  fields: [],
+  roleBound: false,
+};
 
 /** The approval signing duties of the report's pinned template. */
 export async function approvalSigningFor(
@@ -46,7 +49,9 @@ export async function approvalSigningFor(
   });
   const definition = template?.definitionJson as SignatureDefinitionView | null;
   return {
-    fields: signatureFieldsOf(definition).filter((f) => f.signer === 'SUPERVISOR'),
+    fields: signatureFieldsOf(definition).filter(
+      (f) => f.signer === 'SUPERVISOR',
+    ),
     roleBound: bindsSignatureRole(definition, SUPERVISOR_SIGNATURE_SLOT),
   };
 }

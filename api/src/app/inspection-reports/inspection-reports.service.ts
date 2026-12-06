@@ -1,3 +1,4 @@
+import { recordAudit } from '../common/audit';
 import {
   Injectable,
   NotFoundException,
@@ -14,7 +15,9 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { FilesService } from '../files/files.service';
+import { RevisionService } from '../revision/revision.service';
 import { normalizeStatistics } from './report-statistics';
+import { assertBatchNumbersFromInventory } from './equipment-lists';
 import { CreateInspectionReportDto } from './dto/create-inspection-report.dto';
 import {
   applySupervisorSignatures,
@@ -46,6 +49,7 @@ export class InspectionReportsService {
   constructor(
     private prisma: PrismaService,
     private filesService: FilesService,
+    private revisionService: RevisionService,
   ) {}
 
   async getReports(
@@ -152,7 +156,10 @@ export class InspectionReportsService {
     });
 
     // Newest version per key (ordered templateVersion desc within key → first wins).
-    const newestByKey = new Map<string, { templateKey: string; templateVersion: number }>();
+    const newestByKey = new Map<
+      string,
+      { templateKey: string; templateVersion: number }
+    >();
     for (const t of templates) {
       if (!newestByKey.has(t.templateKey)) {
         newestByKey.set(t.templateKey, t);
@@ -263,16 +270,14 @@ export class InspectionReportsService {
       });
 
       // An action on the report (counts toward who the inspector is while IN_INSPECTION).
-      await this.prisma.auditLog.create({
-        data: {
-          action: 'CREATE',
-          entity: 'Attachment',
-          entityId: attachment.id,
-          tenantId,
-          userId: userId ?? null,
-          reason: 'Added attachment',
-          inspectionReportId: id,
-        },
+      await recordAudit(this.prisma, {
+        action: 'CREATE',
+        entity: 'Attachment',
+        entityId: attachment.id,
+        tenantId,
+        userId: userId ?? null,
+        reason: 'Added attachment',
+        inspectionReportId: id,
       });
 
       return updated;
@@ -281,6 +286,56 @@ export class InspectionReportsService {
       await this.filesService.removeAttachmentBinary(ref);
       throw error;
     }
+  }
+
+  /** Remove an attachment (a mistaken upload). Same lock rule as adding one. */
+  async removeAttachment(
+    tenantId: string,
+    id: string,
+    attachmentId: string,
+    userId?: string,
+  ) {
+    const report = await this.prisma.inspectionReport.findFirst({
+      where: { id, tenantId },
+    });
+    if (!report) {
+      throw new NotFoundException(`InspectionReport ${id} not found`);
+    }
+    if (
+      report.status === InspectionReportStatus.APPROVED ||
+      report.status === InspectionReportStatus.CLOSED
+    ) {
+      throw new BadRequestException(
+        'Cannot remove attachment: Inspection Report is locked.',
+      );
+    }
+    const attachment = await this.prisma.attachment.findFirst({
+      where: { id: attachmentId, inspectionReportId: id },
+    });
+    if (!attachment) {
+      throw new NotFoundException(`Attachment ${attachmentId} not found`);
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.attachment.delete({ where: { id: attachmentId } });
+      await recordAudit(tx, {
+        action: 'DELETE',
+        entity: 'Attachment',
+        entityId: attachmentId,
+        tenantId,
+        userId: userId ?? null,
+        reason: `Removed attachment ${attachment.filename}`,
+        inspectionReportId: id,
+      });
+    });
+    // After the row is gone: a failed file delete leaves an orphan file, never a dangling row.
+    await this.filesService.removeAttachmentBinary({
+      tenantId,
+      customerId: report.customerId,
+      reportId: id,
+      attachmentId,
+    });
+    return { id: attachmentId };
   }
 
   async createReport(
@@ -398,15 +453,13 @@ export class InspectionReportsService {
         data: createData,
       });
 
-      await tx.auditLog.create({
-        data: {
-          action: 'CREATE',
-          entity: 'InspectionReport',
-          entityId: report.id,
-          tenantId,
-          userId,
-          inspectionReportId: report.id,
-        },
+      await recordAudit(tx, {
+        action: 'CREATE',
+        entity: 'InspectionReport',
+        entityId: report.id,
+        tenantId,
+        userId,
+        inspectionReportId: report.id,
       });
 
       return report;
@@ -449,14 +502,29 @@ export class InspectionReportsService {
     // exported value always comes from the transition-log-backed computed token, and the
     // form/specs read the derived value, never this key. Empty for every template with no
     // roled fields (all existing templates), so their header saves are unchanged.
-    const roledKeys =
+    const headerKeys =
       data.headerData !== undefined && data.headerData !== null
-        ? await this.roledHeaderKeys(
+        ? await this.headerFieldKeys(
             tenantId,
             existing.templateKey,
             existing.templateVersion,
           )
-        : new Set<string>();
+        : { roled: new Set<string>(), lists: new Set<string>() };
+    const roledKeys = headerKeys.roled;
+
+    // A batch number is never typed into a report: list rows carrying one come from the
+    // inventory (or are already on the report).
+    if (data.headerData !== undefined && data.headerData !== null) {
+      await assertBatchNumbersFromInventory(
+        this.prisma,
+        tenantId,
+        headerKeys.lists,
+        data.headerData as Record<string, unknown>,
+        existing.headerData && typeof existing.headerData === 'object'
+          ? (existing.headerData as Record<string, unknown>)
+          : {},
+      );
+    }
 
     return await this.prisma.$transaction(async (tx) => {
       const updateData: Prisma.InspectionReportUpdateInput = {
@@ -533,47 +601,50 @@ export class InspectionReportsService {
         });
       }
 
-      await tx.auditLog.create({
-        data: {
-          action: 'UPDATE',
-          entity: 'InspectionReport',
-          entityId: id,
-          tenantId,
-          userId,
-          reason: 'Manual update',
-          inspectionReportId: id,
-        },
+      await recordAudit(tx, {
+        action: 'UPDATE',
+        entity: 'InspectionReport',
+        entityId: id,
+        tenantId,
+        userId,
+        reason: 'Manual update',
+        inspectionReportId: id,
       });
       return updated;
     });
   }
 
   /**
-   * The header field keys bound to a system ROLE in the report's template definition.
-   * Their values are always derived at export (from the transition-log-backed computed
-   * token), so they are stripped from any incoming `headerData` on save — never stored
-   * from user input. Reads the bound template's `definitionJson`; returns an empty set
-   * when the template has no definition or no roled fields (every existing template), so
-   * their header saves are byte-for-byte unchanged.
+   * The header field keys the save has to treat specially, read from the report's bound
+   * template definition:
+   *  - `roled`: bound to a system ROLE. Their values are always derived at export (from the
+   *    transition-log-backed computed token), so they are stripped from any incoming
+   *    `headerData` — never stored from user input.
+   *  - `lists`: `object-list` fields, whose batch numbers must come from the inventory.
+   * Both are empty when the template has no definition or no such fields (every existing
+   * template without them), so those header saves are byte-for-byte unchanged.
    */
-  private async roledHeaderKeys(
+  private async headerFieldKeys(
     tenantId: string,
     templateKey: string,
     templateVersion: number,
-  ): Promise<Set<string>> {
+  ): Promise<{ roled: Set<string>; lists: Set<string> }> {
     const template = await this.prisma.template.findFirst({
       where: { tenantId, templateKey, templateVersion },
       select: { definitionJson: true },
     });
     const def = template?.definitionJson as
-      | { fields?: { key?: string; role?: string }[] }
+      | { fields?: { key?: string; role?: string; type?: string }[] }
       | null
       | undefined;
-    const keys = new Set<string>();
+    const roled = new Set<string>();
+    const lists = new Set<string>();
     for (const f of def?.fields ?? []) {
-      if (f && typeof f.key === 'string' && f.role) keys.add(f.key);
+      if (!f || typeof f.key !== 'string') continue;
+      if (f.role) roled.add(f.key);
+      if (f.type === 'object-list') lists.add(f.key);
     }
-    return keys;
+    return { roled, lists };
   }
 
   async submitForApproval(
@@ -682,7 +753,8 @@ export class InspectionReportsService {
         tenantId,
         inspectionReportId: reportId,
         slot: INSPECTOR_SIGNATURE_SLOT,
-        userId: (await resolveInspectorUserId(tx, tenantId, reportId)) ?? userId,
+        userId:
+          (await resolveInspectorUserId(tx, tenantId, reportId)) ?? userId,
       });
 
       // 4. Update Serial Statuses
@@ -748,16 +820,14 @@ export class InspectionReportsService {
       });
 
       // 6. Audit log
-      await tx.auditLog.create({
-        data: {
-          action: 'BATCH_SUBMIT',
-          entity: 'InspectionApprovalBatch',
-          entityId: batch.id,
-          reason: `Submitted ${data.serialNumberIds.length} S/N for approval`,
-          tenantId,
-          userId,
-          inspectionReportId: report.id,
-        },
+      await recordAudit(tx, {
+        action: 'BATCH_SUBMIT',
+        entity: 'InspectionApprovalBatch',
+        entityId: batch.id,
+        reason: `Submitted ${data.serialNumberIds.length} S/N for approval`,
+        tenantId,
+        userId,
+        inspectionReportId: report.id,
       });
 
       return { batch, updatedReport };
@@ -908,6 +978,8 @@ export class InspectionReportsService {
         },
       });
 
+      // A batch still awaiting review blocks approval. A RETURNED batch is history: its returned
+      // serials were corrected and resubmitted in a later batch, and every serial must be APPROVED.
       const shouldAutoApproveParent = !batch.childReportId
         ? (await tx.serialNumber.count({
             where: {
@@ -918,7 +990,7 @@ export class InspectionReportsService {
           (await tx.inspectionApprovalBatch.count({
             where: {
               inspectionReportId: report.id,
-              status: { not: InspectionApprovalBatchStatus.APPROVED },
+              status: InspectionApprovalBatchStatus.SUBMITTED,
             },
           })) === 0
         : false;
@@ -950,6 +1022,20 @@ export class InspectionReportsService {
           },
         });
 
+        // First approval of this report: freeze the immutable revision snapshot exactly as
+        // the direct APPROVED transition does (after the transition log, so the approver is
+        // captured; before the signatures, which are tagged with the revision). Later
+        // approvals follow a reopen, whose own snapshot already advanced the revision.
+        if (report.revisionNumber === 0) {
+          await this.revisionService.createInspectionReportSnapshot(
+            tx,
+            report.id,
+            'Initial approval',
+            userId,
+            tenantId,
+          );
+        }
+
         // The parent just became APPROVED: apply the approver's account signature to any
         // SUPERVISOR signature field, exactly as the direct APPROVED transition does. A
         // required one with no signature to apply rolls the whole approval back.
@@ -975,7 +1061,7 @@ export class InspectionReportsService {
           (await tx.inspectionApprovalBatch.count({
             where: {
               childReportId: batch.childReportId,
-              status: { not: InspectionApprovalBatchStatus.APPROVED },
+              status: InspectionApprovalBatchStatus.SUBMITTED,
             },
           })) === 0;
 
@@ -1016,20 +1102,16 @@ export class InspectionReportsService {
       }
 
       // Audit Log
-      await tx.auditLog.create({
-        data: {
-          action: 'BATCH_APPROVE',
-          entity: 'InspectionApprovalBatch',
-          entityId: batch.id,
-          reason:
-            (data.reason || 'Approved items') +
-            (data.serialNumberIds
-              ? ` (${data.serialNumberIds.length} S/N)`
-              : ''),
-          tenantId,
-          userId,
-          inspectionReportId: report.id,
-        },
+      await recordAudit(tx, {
+        action: 'BATCH_APPROVE',
+        entity: 'InspectionApprovalBatch',
+        entityId: batch.id,
+        reason:
+          (data.reason || 'Approved items') +
+          (data.serialNumberIds ? ` (${data.serialNumberIds.length} S/N)` : ''),
+        tenantId,
+        userId,
+        inspectionReportId: report.id,
       });
 
       return {
@@ -1190,6 +1272,28 @@ export class InspectionReportsService {
         },
       });
 
+      // A returned child serial must be editable again, which needs the child back in inspection.
+      if (batch.childReportId && filteredTargetIds.length > 0) {
+        const currentChild = await tx.childReport.findUnique({
+          where: { id: batch.childReportId },
+          select: { status: true },
+        });
+        if (currentChild?.status === ChildReportStatus.PENDING_APPROVAL) {
+          await tx.childReport.update({
+            where: { id: batch.childReportId },
+            data: { status: ChildReportStatus.IN_INSPECTION },
+          });
+          await tx.childReportTransitionLog.create({
+            data: {
+              childReportId: batch.childReportId,
+              fromStatus: currentChild.status,
+              toStatus: ChildReportStatus.IN_INSPECTION,
+              userId,
+            },
+          });
+        }
+      }
+
       // Update report
       const updatedReport = await tx.inspectionReport.update({
         where: { id: report.id },
@@ -1199,20 +1303,16 @@ export class InspectionReportsService {
       });
 
       // Audit Log
-      await tx.auditLog.create({
-        data: {
-          action: 'BATCH_RETURN',
-          entity: 'InspectionApprovalBatch',
-          entityId: batch.id,
-          reason:
-            data.reason +
-            (data.serialNumberIds
-              ? ` (${data.serialNumberIds.length} S/N)`
-              : ''),
-          tenantId,
-          userId,
-          inspectionReportId: report.id,
-        },
+      await recordAudit(tx, {
+        action: 'BATCH_RETURN',
+        entity: 'InspectionApprovalBatch',
+        entityId: batch.id,
+        reason:
+          data.reason +
+          (data.serialNumberIds ? ` (${data.serialNumberIds.length} S/N)` : ''),
+        tenantId,
+        userId,
+        inspectionReportId: report.id,
       });
 
       return { batch: updatedBatch, updatedReport };

@@ -1,4 +1,8 @@
-import { ReportLifecycleRailComponent } from '@portal/shared/components/report-lifecycle-rail/report-lifecycle-rail.component';
+import {
+  ReportSummaryStatusComponent,
+  SummaryBlocker,
+} from './sections/report-summary-status/report-summary-status.component';
+import { ReportLifecycleRailComponent } from '@portal/features/inspections/components/report-lifecycle-rail/report-lifecycle-rail.component';
 import {
   Component,
   inject,
@@ -28,7 +32,10 @@ import { UserPreferencesService } from '@portal/core/services/user-preferences.s
 import { InspectionReportsService } from '@portal/features/inspections/services/inspection-reports.service';
 import { ReportDeleteFlowService } from '@portal/features/inspections/services/report-delete-flow.service';
 import { AppRoutes } from '@portal/core/navigation/constants/routes.constants';
-import { ExportSplitButtonComponent, ExportFormat } from '@portal/shared/components/export-split-button/export-split-button.component';
+import {
+  ExportSplitButtonComponent,
+  ExportFormat,
+} from '@portal/shared/components/export-split-button/export-split-button.component';
 import { ConfirmService } from '@portal/shared/confirm/confirm.service';
 import {
   APP_ROLES,
@@ -82,14 +89,14 @@ import {
   definitionToFormSchema,
   resolveDisposition,
   SystemRoleValues,
-} from '@portal/features/templates/schemas/definition-to-form-schema';
-import { SectionSchema } from '@portal/features/templates/schemas/drill-pipe-v1.schema';
+} from '@portal/core/schemas/definition-to-form-schema';
+import { computeStatistics } from '@portal/features/inspections/statistics/computed-statistics';
+import { SectionSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
 import { eventLabel } from '@portal/features/metrics/report-timeline';
 import { InspectionReportHeaderComponent } from './sections/inspection-report-header/inspection-report-header.component';
 import { InspectionReportHeaderFieldsComponent } from './sections/inspection-report-header-fields/inspection-report-header-fields.component';
 import { InspectionReportHeaderEditComponent } from './sections/inspection-report-header-fields/inspection-report-header-edit.component';
 import { InspectionReportBannersComponent } from './sections/inspection-report-banners/inspection-report-banners.component';
-import { InspectionReportTransitionActionComponent } from './sections/inspection-report-transition-bar/inspection-report-transition-bar.component';
 import { ReportStatisticsComponent } from './sections/report-statistics/report-statistics.component';
 import { ReportAttachmentsComponent } from '../report-attachments/report-attachments.component';
 import { InspectionReportReworkStatusComponent } from './sections/inspection-report-rework-status/inspection-report-rework-status.component';
@@ -98,9 +105,7 @@ import { InspectionReportApprovalBatchesComponent } from './sections/inspection-
 import { InspectionReportTransitionHistoryComponent } from './sections/inspection-report-transition-history/inspection-report-transition-history.component';
 import { InspectionReportSerialsTableComponent } from './sections/inspection-report-serials-table/inspection-report-serials-table.component';
 import { CustomerSerialsTableComponent } from './sections/customer-serials-table/customer-serials-table.component';
-import {
-  BadgeSeverity,
-} from '@portal/shared/components/status-badge/status-badge.component';
+import { BadgeSeverity } from '@portal/shared/components/status-badge/status-badge.component';
 
 /** The customer app frame's views — one per sidebar entry, one shown at a time. */
 export type CustomerView =
@@ -134,10 +139,19 @@ const INSPECTOR_WIDTH_KEY = 'ots_cx_inspector_width';
 const INSPECTOR_MIN_WIDTH = 352;
 const INSPECTOR_DEFAULT_WIDTH = 440;
 
+/** Report statuses before any inspection work exists (see `inspectionStarted`). */
+const PRE_INSPECTION_STATUSES: readonly string[] = [
+  REPORT_STATUSES.DRAFT,
+  REPORT_STATUSES.RECEIVED,
+  REPORT_STATUSES.READY_FOR_CLEANING,
+  REPORT_STATUSES.READY_FOR_INSPECTION,
+];
+
 @Component({
   selector: 'app-inspection-report-detail',
   standalone: true,
   imports: [
+    ReportSummaryStatusComponent,
     ExportSplitButtonComponent,
     ReportLifecycleRailComponent,
     CommonModule,
@@ -146,7 +160,6 @@ const INSPECTOR_DEFAULT_WIDTH = 440;
     SerialInspectionReactiveFormComponent,
     InspectionReportHeaderComponent,
     InspectionReportBannersComponent,
-    InspectionReportTransitionActionComponent,
     ReportStatisticsComponent,
     ReportAttachmentsComponent,
     InspectionReportReworkStatusComponent,
@@ -184,7 +197,8 @@ export class InspectionReportDetailComponent
   public prefs = inject(UserPreferencesService);
 
   // Focusable validation error-summary target (moved focus after a failed transition).
-  @ViewChild('validationSummary') validationSummaryRef?: ElementRef<HTMLElement>;
+  @ViewChild('validationSummary')
+  validationSummaryRef?: ElementRef<HTMLElement>;
 
   public reportId = '';
   public report = signal<LocalInspectionReport | null>(null);
@@ -196,7 +210,8 @@ export class InspectionReportDetailComponent
    * the input's type honest. Null (pre-cutover) → the form's legacy hardcoded schema.
    */
   public get reportDefinition(): TemplateFormDefinition | null {
-    return (this.report()?.definitionJson ?? null) as TemplateFormDefinition | null;
+    return (this.report()?.definitionJson ??
+      null) as TemplateFormDefinition | null;
   }
 
   /**
@@ -357,9 +372,7 @@ export class InspectionReportDetailComponent
    */
   public hasReworkRuleConfigured = computed(() => {
     const def = this.report()?.definitionJson as
-      | { rules?: unknown[] }
-      | null
-      | undefined;
+      { rules?: unknown[] } | null | undefined;
     const rules = def?.rules;
     if (!Array.isArray(rules)) return false;
     return rules.some((rule) => {
@@ -376,6 +389,17 @@ export class InspectionReportDetailComponent
         (sn) => sn.approvalStatus === SERIAL_STATUSES.NOT_INSPECTED,
       ).length,
   );
+  private readonly validationTick = signal(0);
+  /** What stands in the way of moving the report forward, for the Summary tab. */
+  public summaryBlockers = computed<SummaryBlocker[]>(() => {
+    // `validationResult` is a plain field; the tick says it was just recomputed.
+    this.validationTick();
+    return (this.validationResult?.issues ?? []).map((i) => ({
+      message: i.message,
+      level: i.level,
+      tab: 'serials' as const,
+    }));
+  });
   public pendingApprovalCount = computed(
     () =>
       this.approvalBatches().filter(
@@ -401,17 +425,7 @@ export class InspectionReportDetailComponent
     );
   });
 
-  // The standalone global-comment editor's model. The rest of the header-scope
-  // `form*` scaffold (grade/nomWT/equipment/…) was retired in Phase D step 2 —
-  // header editing is now the generic definition-driven `header-edit` component
-  // writing a single `headerData` map (see `onSaveHeader`).
-  public formGlobalComment = '';
-
   public isEditingMeta = signal<boolean>(false);
-  public isEditingGlobalComment = signal<boolean>(false);
-  // Restored workflow modal — a signal (not the old plain field) so a reopen after an
-  // await re-renders under zoneless change detection.
-  public isWorkflowModalOpen = signal<boolean>(false);
 
   ngAfterViewInit(): void {
     this.setupShellScrollTracking();
@@ -549,18 +563,58 @@ export class InspectionReportDetailComponent
    */
   public systemRoleValues: SystemRoleValues = {};
 
-  // Statistics — free-entry, typed by the inspector (never computed). Read straight off
-  // the report; the cache write in `persistStatistics` is what makes edits show through.
-  public statistics = computed<ReportStatistic[]>(
-    () => this.report()?.statistics ?? [],
+  // Statistics (ADR-0015): COMPUTED from the report's serials by the template's statistic
+  // rules, so they follow every serial edit. Statistics typed under ADR-0013 (free entry)
+  // stay on reports that have them, as read-only history after the computed ones.
+  // They only mean something once the inspection has started: before that (draft, received,
+  // cleaning, ready for inspection) every serial is empty, so no computed figure is shown.
+  public inspectionStarted = computed<boolean>(
+    () => !PRE_INSPECTION_STATUSES.includes(this.report()?.status ?? ''),
   );
 
-  /** Same gate as the Specs edit: inspector-capable roles while the report is editable. */
-  public canEditStatistics = computed(
-    () =>
+  public statistics = computed<ReportStatistic[]>(() => [
+    ...(this.inspectionStarted()
+      ? computeStatistics(
+          this.report()?.definitionJson as TemplateFormDefinition | null,
+          this.serials(),
+          (this.report()?.headerData as Record<string, unknown> | null) ??
+            undefined,
+        )
+      : []),
+    ...(this.report()?.statistics ?? []),
+  ]);
+
+  /** A manual statistic is typed by whoever may edit the report's header. */
+  public canEditManualStatistics(): boolean {
+    return (
       this.isInspectorCapable() &&
-      !!this.uiState?.actions?.['IR_EDIT_META']?.visible,
-  );
+      !!this.uiState?.actions?.['IR_EDIT_META']?.visible
+    );
+  }
+
+  /** Save a manual statistic's typed value into the report's header data (merged). */
+  public async onSaveManualStatistic(e: {
+    field: string;
+    value: string;
+  }): Promise<void> {
+    this.formError = '';
+    try {
+      const r = this.report();
+      const merged: Record<string, unknown> = {
+        ...(r?.headerData && typeof r.headerData === 'object'
+          ? (r.headerData as Record<string, unknown>)
+          : {}),
+        [e.field]: e.value,
+      };
+      await this.irService.saveReportUpdates(this.reportId, {
+        headerData: merged,
+      });
+      await this.refreshData();
+    } catch (error) {
+      this.formError =
+        (error as Error).message || 'Failed to save the statistic.';
+    }
+  }
 
   // Serials modal — opened by clicking a statistic that lists serials.
   public activeStatistic = signal<ReportStatistic | null>(null);
@@ -638,10 +692,8 @@ export class InspectionReportDetailComponent
   }>(() => {
     const logs = this.enrichedTransitionLogs(); // newest-first
     const received =
-      [...logs]
-        .reverse()
-        .find((l) => l.toStatus === REPORT_STATUSES.RECEIVED)?.timestamp ??
-      null;
+      [...logs].reverse().find((l) => l.toStatus === REPORT_STATUSES.RECEIVED)
+        ?.timestamp ?? null;
     const completed =
       logs.find(
         (l) =>
@@ -682,7 +734,12 @@ export class InspectionReportDetailComponent
     }
     const serialCount = this.filteredSerials().length;
     if (serialCount > 0) {
-      items.push({ view: 'serials', label: 'Serials', count: serialCount, unit: 'serial' });
+      items.push({
+        view: 'serials',
+        label: 'Serials',
+        count: serialCount,
+        unit: 'serial',
+      });
     }
     const childCount = this.customerChildReports().length;
     if (childCount > 0) {
@@ -695,7 +752,12 @@ export class InspectionReportDetailComponent
     }
     const docCount = this.attachmentCount();
     if (docCount > 0) {
-      items.push({ view: 'documents', label: 'Documents', count: docCount, unit: 'file' });
+      items.push({
+        view: 'documents',
+        label: 'Documents',
+        count: docCount,
+        unit: 'file',
+      });
     }
     if (this.enrichedTransitionLogs().length > 0) {
       items.push({ view: 'history', label: 'History' });
@@ -710,7 +772,9 @@ export class InspectionReportDetailComponent
    */
   public activeCustomerView = computed<CustomerView>(() => {
     const wanted = this.customerView();
-    return this.customerNav().some((i) => i.view === wanted) ? wanted : 'overview';
+    return this.customerNav().some((i) => i.view === wanted)
+      ? wanted
+      : 'overview';
   });
 
   public activeCustomerNavItem = computed<CustomerNavItem>(
@@ -725,7 +789,9 @@ export class InspectionReportDetailComponent
   private readonly keepActiveSegmentInView = effect(() => {
     this.activeCustomerView();
     setTimeout(() => {
-      const item = document.querySelector<HTMLElement>('.cxa-nav-item.is-active');
+      const item = document.querySelector<HTMLElement>(
+        '.cxa-nav-item.is-active',
+      );
       const bar = item?.closest<HTMLElement>('.cxa-sidebar');
       if (!item || !bar || bar.scrollWidth <= bar.clientWidth) return;
       bar.scrollTo({
@@ -859,7 +925,8 @@ export class InspectionReportDetailComponent
   private readInspectorWidth(): number {
     try {
       const stored = Number(localStorage.getItem(INSPECTOR_WIDTH_KEY));
-      if (Number.isFinite(stored) && stored >= INSPECTOR_MIN_WIDTH) return stored;
+      if (Number.isFinite(stored) && stored >= INSPECTOR_MIN_WIDTH)
+        return stored;
     } catch {
       /* storage unavailable — default width */
     }
@@ -868,7 +935,9 @@ export class InspectionReportDetailComponent
 
   private setInspectorWidth(px: number): void {
     const max = Math.max(INSPECTOR_MIN_WIDTH, window.innerWidth * 0.5);
-    this.inspectorWidth.set(Math.round(Math.min(max, Math.max(INSPECTOR_MIN_WIDTH, px))));
+    this.inspectorWidth.set(
+      Math.round(Math.min(max, Math.max(INSPECTOR_MIN_WIDTH, px))),
+    );
   }
 
   private persistInspectorWidth(): void {
@@ -890,7 +959,9 @@ export class InspectionReportDetailComponent
     if (this.resizePointerId !== event.pointerId) return;
     const inspector = (event.currentTarget as HTMLElement).parentElement;
     if (!inspector) return;
-    this.setInspectorWidth(inspector.getBoundingClientRect().right - event.clientX);
+    this.setInspectorWidth(
+      inspector.getBoundingClientRect().right - event.clientX,
+    );
   }
 
   public endInspectorResize(event: PointerEvent): void {
@@ -904,7 +975,9 @@ export class InspectionReportDetailComponent
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
     event.stopPropagation();
-    this.setInspectorWidth(this.inspectorWidth() + (event.key === 'ArrowLeft' ? 24 : -24));
+    this.setInspectorWidth(
+      this.inspectorWidth() + (event.key === 'ArrowLeft' ? 24 : -24),
+    );
     this.persistInspectorWidth();
   }
 
@@ -917,11 +990,14 @@ export class InspectionReportDetailComponent
   /** App-style shortcuts for the customer frame. Ignored while typing or under a modal. */
   @HostListener('document:keydown', ['$event'])
   public onCustomerShortcut(event: KeyboardEvent): void {
-    if (!this.isCustomer() || event.defaultPrevented || this.activeStatistic()) return;
+    if (!this.isCustomer() || event.defaultPrevented || this.activeStatistic())
+      return;
     const target = event.target;
     if (
       target instanceof Element &&
-      target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')
+      target.closest(
+        'input, textarea, select, [contenteditable="true"], [role="dialog"]',
+      )
     ) {
       return;
     }
@@ -930,10 +1006,16 @@ export class InspectionReportDetailComponent
     if (event.key === 'Escape' && this.inspectingSn()) {
       event.preventDefault();
       this.closeInspectionForm();
-    } else if ((event.key === 'ArrowDown' || event.key === 'j') && this.inspectingSn()) {
+    } else if (
+      (event.key === 'ArrowDown' || event.key === 'j') &&
+      this.inspectingSn()
+    ) {
       event.preventDefault();
       this.goToNextSn();
-    } else if ((event.key === 'ArrowUp' || event.key === 'k') && this.inspectingSn()) {
+    } else if (
+      (event.key === 'ArrowUp' || event.key === 'k') &&
+      this.inspectingSn()
+    ) {
       event.preventDefault();
       this.goToPrevSn();
     } else if (event.key === 'ArrowRight') {
@@ -1002,8 +1084,6 @@ export class InspectionReportDetailComponent
       report.status === REPORT_STATUSES.CLOSED
     );
   });
-
-  public isTransitionExpanded = true;
 
   public canPublishReport = computed(() => {
     const role = this.userRole().toUpperCase();
@@ -1077,18 +1157,20 @@ export class InspectionReportDetailComponent
       this.customerView.set(requestedView as CustomerView);
     }
     this.selectedChildId.set(this.route.snapshot.queryParamMap.get('child'));
-    this.selectedFindingId.set(this.route.snapshot.queryParamMap.get('finding'));
+    this.selectedFindingId.set(
+      this.route.snapshot.queryParamMap.get('finding'),
+    );
     if (this.reportId && this.reportId !== 'reports') {
-      this.refreshData();
+      void this.refreshData();
 
       toObservable(this.irService.reports, {
         injector: this.injector,
       }).subscribe(() => {
-        this.refreshData();
+        void this.refreshData();
       });
 
       this.crService.changes$.subscribe(() => {
-        this.refreshData();
+        void this.refreshData();
       });
 
       if (
@@ -1117,11 +1199,22 @@ export class InspectionReportDetailComponent
     // Enrich logs with user names
     const enrichedLogs = [];
     for (const log of logs) {
-      let userName = 'Unknown';
-      if (log.userId) {
+      // A customer sees stages only, never who handled them.
+      if (this.isCustomer()) {
+        enrichedLogs.push({ ...log, userName: '' });
+        continue;
+      }
+      let userName = log.userName || '';
+      if (!userName && log.userId) {
         const u = await this.userRepo.getById(log.userId);
         if (u) userName = u.name || u.email;
       }
+      // A transition made offline by the signed-in user is not on the server yet.
+      if (!userName && log.userId === this.session.profile()?.id) {
+        userName =
+          this.session.profile()?.name || this.session.profile()?.email || '';
+      }
+      userName ||= 'Unknown';
       enrichedLogs.push({ ...log, userName });
     }
     // Sort by timestamp desc for timeline feel (newest first)
@@ -1149,19 +1242,21 @@ export class InspectionReportDetailComponent
           batchStatus: snMap.get(sn.id),
         }));
 
-      let submittedByName = 'Unknown';
-      if (batch.submittedByUserId) {
+      let submittedByName = batch.submittedByName || '';
+      if (!submittedByName && batch.submittedByUserId) {
         const u = await this.userRepo.getById(batch.submittedByUserId);
         if (u) submittedByName = u.name || u.email;
       }
 
-      let reviewedByName = 'Unknown';
-      if (batch.reviewedByUserId) {
+      let reviewedByName = batch.reviewedByName || '';
+      if (!reviewedByName && batch.reviewedByUserId) {
         const reviewer = await this.userRepo.getById(batch.reviewedByUserId);
         if (reviewer) {
           reviewedByName = reviewer.name || reviewer.email;
         }
       }
+      submittedByName ||= 'Unknown';
+      reviewedByName ||= 'Unknown';
 
       enrichedBatches.push({
         batch,
@@ -1304,6 +1399,24 @@ export class InspectionReportDetailComponent
     // computed (inspector/approver names) plus the report's updatedAt for the date. No
     // second derivation: a roled field's row reads straight from this map. 'N/A' (the
     // no-actor sentinel above) → a neutral pending state naming what it waits on.
+    const latestTransitionDate = (statuses: string[]): string => {
+      let best = -Infinity;
+      for (const l of logs) {
+        if (!statuses.includes(String(l.toStatus)) || !l.timestamp) continue;
+        const t = new Date(l.timestamp).getTime();
+        if (!Number.isNaN(t) && t > best) best = t;
+      }
+      return Number.isFinite(best)
+        ? formatDate(best, 'mediumDate', 'en-US')
+        : '';
+    };
+    const inspectorSignedOn = latestTransitionDate([
+      REPORT_STATUSES.PENDING_APPROVAL,
+    ]);
+    const supervisorSignedOn = latestTransitionDate([
+      REPORT_STATUSES.APPROVED,
+      REPORT_STATUSES.CLOSED,
+    ]);
     const dateValue = r?.updatedAt
       ? formatDate(r.updatedAt, 'mediumDate', 'en-US')
       : '';
@@ -1364,6 +1477,19 @@ export class InspectionReportDetailComponent
         pendingLabel: 'Applied at export',
         source: "From the approver's account signature",
       },
+      // Dates beside the two signatures: read from the transition log, never typed.
+      inspectorSignatureDate: {
+        value: inspectorSignedOn,
+        pending: !inspectorSignedOn,
+        pendingLabel: 'Set when submitted',
+        source: 'Set at submission',
+      },
+      supervisorSignatureDate: {
+        value: supervisorSignedOn,
+        pending: !supervisorSignedOn,
+        pendingLabel: 'Set when approved',
+        source: 'Set at approval',
+      },
     };
 
     // --- APPLY ALL STATE SYNCHRONOUSLY AT THE END ---
@@ -1376,6 +1502,7 @@ export class InspectionReportDetailComponent
 
     if (r) {
       this.validationResult = vResult;
+      this.validationTick.update((n) => n + 1);
       this.uiState = newUiState;
       this.allowedTransitions = newUiState ? newUiState.transitionChoices : [];
       this.customerAddress = newCustomerAddress;
@@ -1401,24 +1528,9 @@ export class InspectionReportDetailComponent
           }
         }
       }
-
-      // Header-scope fields are no longer hydrated into a `form*` scaffold — the
-      // generic header-edit component seeds itself from `[data]` (the header view).
-      // Only the standalone global-comment editor keeps a model here, read from the
-      // generic `headerData` store (the sole header source after step 3) so a Specs
-      // edit of the comment shows through.
-      if (!this.isEditingGlobalComment()) {
-        const generic =
-          r.headerData && typeof r.headerData === 'object'
-            ? (r.headerData as Record<string, unknown>)
-            : {};
-        this.formGlobalComment =
-          typeof generic['inspectorComment'] === 'string'
-            ? (generic['inspectorComment'] as string)
-            : '';
-      }
     } else {
       this.validationResult = null;
+      this.validationTick.update((n) => n + 1);
       this.uiState = null;
       this.allowedTransitions = [];
     }
@@ -1454,20 +1566,22 @@ export class InspectionReportDetailComponent
     try {
       await this.irService.addSerialNumbers(this.reportId, uniqueLines);
       this.formBulkSerials = '';
-      this.refreshData();
+      void this.refreshData();
     } catch (error) {
       const e = error as Error;
       this.formError = e.message || 'Failed to add serials.';
     }
   }
 
-  public openReasonSelect(transition: {
-    toStatus: string;
-    requiresReason: boolean;
-  }): void {
-    this.selectedTransition = transition;
-    this.formReason = '';
+  /** Run a workflow step picked in the header (with its reason when one is required). */
+  public async onRunTransition(request: {
+    transition: { toStatus: string; requiresReason: boolean; label?: string };
+    reason: string;
+  }): Promise<void> {
+    this.selectedTransition = request.transition;
+    this.formReason = request.reason;
     this.formError = '';
+    await this.onTransition();
   }
 
   public async onTransition() {
@@ -1482,7 +1596,7 @@ export class InspectionReportDetailComponent
       );
       this.selectedTransition = null;
       this.formReason = '';
-      this.refreshData();
+      void this.refreshData();
     } catch (error) {
       const e = error as Error;
       this.formError = e.message || 'Failed to transition report.';
@@ -1526,7 +1640,7 @@ export class InspectionReportDetailComponent
     try {
       await this.irService.renameSerialNumber(sn.id, newValue);
       this.cancelEditSn();
-      this.refreshData();
+      void this.refreshData();
     } catch (error) {
       const e = error as Error;
       this.formError = e.message || 'Failed to rename serial number.';
@@ -1578,7 +1692,7 @@ export class InspectionReportDetailComponent
 
     try {
       await this.irService.deleteSerialNumber(sn.id);
-      this.refreshData();
+      void this.refreshData();
     } catch (error) {
       const e = error as Error;
       this.formError = e.message || 'Failed to delete serial number.';
@@ -1604,7 +1718,6 @@ export class InspectionReportDetailComponent
       : {};
 
     this.formError = '';
-    this.isTransitionExpanded = false; // Auto-collapse transition bar to save screen space
   }
 
   public closeInspectionForm(): void {
@@ -1616,7 +1729,6 @@ export class InspectionReportDetailComponent
     this.inspectingSn.set(null);
     this.inspectionFormData = {};
     this.inspectionSaveError.set('');
-    this.isTransitionExpanded = true; // Auto-expand when done
   }
 
   public goToNextSn(): void {
@@ -1683,6 +1795,55 @@ export class InspectionReportDetailComponent
     });
   };
 
+  /**
+   * Spreadsheet-style entry (ADR-0016): the serials table types straight into the cells
+   * whenever the drawer form would be editable — the same field-mode gate, never for a
+   * customer. Per-serial lock (submitted / approved) is applied by the table itself.
+   */
+  public canEditInGrid(): boolean {
+    if (this.isCustomer()) return false;
+    const modes = this.uiState?.fieldModes;
+    return (
+      modes?.['inspectionData'] === 'editable' ||
+      modes?.['disposition'] === 'editable'
+    );
+  }
+
+  /**
+   * The grid's writer: one serialised write per changed serial through the SAME path as
+   * the drawer (online PATCH, or the offline outbox), then the rework child sync and one
+   * refresh for the whole batch. Rejects with the first failure after refreshing, so the
+   * table shows what actually saved.
+   */
+  public saveGridRows = async (
+    rows: { id: string; data: Record<string, unknown> }[],
+  ): Promise<void> => {
+    const run = this.autosaveChain.then(async () => {
+      for (const row of rows) {
+        await this.irService.saveSerialNumberInspection(row.id, row.data);
+      }
+    });
+    this.autosaveChain = run.catch(() => undefined);
+    let failure: unknown;
+    try {
+      await run;
+      if (
+        this.hasReworkRuleConfigured() &&
+        !this.reportId.startsWith('local-ir-')
+      ) {
+        try {
+          await this.crService.generateReworkChildReport(this.reportId);
+        } catch {
+          // non-fatal — the serial writes succeeded; rework re-syncs on the next save
+        }
+      }
+    } catch (e) {
+      failure = e;
+    }
+    await this.refreshData();
+    if (failure) throw failure;
+  };
+
   public async saveInspectionForm(
     inspectionData: Record<string, unknown>,
   ): Promise<void> {
@@ -1724,7 +1885,9 @@ export class InspectionReportDetailComponent
       const e = error as Error;
       // Surface inside the drawer where the user is looking (the shared `formError`
       // renders only on the workflow-actions panel, hidden behind the drawer).
-      this.inspectionSaveError.set(e.message || 'Failed to save inspection data.');
+      this.inspectionSaveError.set(
+        e.message || 'Failed to save inspection data.',
+      );
     } finally {
       this.isSavingInspection.set(false);
     }
@@ -1749,52 +1912,6 @@ export class InspectionReportDetailComponent
     } catch (error) {
       const e = error as Error;
       this.formError = e.message || 'Failed to save details.';
-    }
-  }
-
-  /** The effective inspector comment, read from the generic headerData store. */
-  private effectiveInspectorComment(): string {
-    const r = this.report();
-    const generic =
-      r?.headerData && typeof r.headerData === 'object'
-        ? (r.headerData as Record<string, unknown>)
-        : {};
-    return typeof generic['inspectorComment'] === 'string'
-      ? (generic['inspectorComment'] as string)
-      : '';
-  }
-
-  public startEditingGlobalComment(): void {
-    this.formGlobalComment = this.effectiveInspectorComment();
-    this.isEditingGlobalComment.set(true);
-  }
-
-  public cancelEditingGlobalComment(): void {
-    this.formGlobalComment = this.effectiveInspectorComment();
-    this.isEditingGlobalComment.set(false);
-  }
-
-  public async saveGlobalComment(): Promise<void> {
-    this.formError = '';
-    try {
-      // Write through the generic header store too (merged full map), so the
-      // comment lands on the SAME axis the Specs edit uses — no column-vs-headerData
-      // masking. Named columns are retired in step 3.
-      const r = this.report();
-      const merged: Record<string, unknown> = {
-        ...(r?.headerData && typeof r.headerData === 'object'
-          ? (r.headerData as Record<string, unknown>)
-          : {}),
-        inspectorComment: this.formGlobalComment,
-      };
-      await this.irService.saveReportUpdates(this.reportId, {
-        headerData: merged,
-      });
-      this.isEditingGlobalComment.set(false);
-      await this.refreshData();
-    } catch (error) {
-      const e = error as Error;
-      this.formError = e.message || 'Failed to save global comment.';
     }
   }
 
@@ -1905,30 +2022,15 @@ export class InspectionReportDetailComponent
   public openStatisticModal(stat: ReportStatistic): void {
     const wanted = new Set(stat.serials);
     this.activeStatistic.set(stat);
-    this.modalEquipmentList = this.serials().filter((sn) => wanted.has(sn.value));
+    this.modalEquipmentList = this.serials().filter((sn) =>
+      wanted.has(sn.value),
+    );
   }
 
   public closeStatisticModal(): void {
     this.activeStatistic.set(null);
     this.modalEquipmentList = [];
   }
-
-  /**
-   * Persist the whole statistics list through the report-update path (same offline outbox
-   * as the header edit). An arrow property so it can be handed to the editor as a callback;
-   * resolves to an error message, or null on success.
-   */
-  public persistStatistics = async (
-    statistics: ReportStatistic[],
-  ): Promise<string | null> => {
-    try {
-      await this.irService.saveReportUpdates(this.reportId, { statistics });
-      await this.refreshData();
-      return null;
-    } catch (error) {
-      return (error as Error).message || 'Failed to save statistics.';
-    }
-  };
 
   public get isAllEligibleSelected(): boolean {
     const eligible = this.filteredSerials().filter(
@@ -1977,7 +2079,7 @@ export class InspectionReportDetailComponent
       await this.irService.submitApprovalBatch(this.reportId, selectedIds);
 
       this.selectedForApproval.set(new Set());
-      this.refreshData();
+      void this.refreshData();
     } catch (e) {
       const err = e as Error;
       this.formError = err.message || 'Failed to submit batch for approval.';
@@ -2073,7 +2175,7 @@ export class InspectionReportDetailComponent
     this.formError = '';
     try {
       await this.irService.publishReport(this.reportId);
-      this.refreshData();
+      void this.refreshData();
     } catch (e) {
       const err = e as Error;
       this.formError = err.message || 'Failed to publish report.';
@@ -2081,7 +2183,6 @@ export class InspectionReportDetailComponent
       this.isPublishingReport.set(false);
     }
   }
-
 
   public onTabClick(
     tab: 'summary' | 'serials' | 'approvals' | 'specs' | 'history',

@@ -1,3 +1,4 @@
+import { ReasonDto } from '../common/dto/reason.dto';
 import {
   Controller,
   Post,
@@ -22,7 +23,7 @@ import { DefineTemplateDto } from './definition-authoring.types';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { UserRole } from '@prisma/client';
-import { AuthenticatedRequest } from '../auth/authenticated-request';
+import { AuthenticatedRequest } from '../common/authenticated-request';
 import 'multer'; // Ensure Express.Multer types are available
 
 @Controller('templates')
@@ -90,7 +91,7 @@ export class TemplateController {
   async rejectTemplate(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
-    @Body() body: { reason?: string },
+    @Body() body: ReasonDto,
   ) {
     if (!body?.reason?.trim()) {
       throw new BadRequestException('reason is required to reject a template');
@@ -199,7 +200,9 @@ export class TemplateController {
     const userId = req.user.userId;
     const parsed = Number(revisionNumber);
     if (!Number.isInteger(parsed) || parsed < 1) {
-      throw new BadRequestException('revisionNumber must be a positive integer');
+      throw new BadRequestException(
+        'revisionNumber must be a positive integer',
+      );
     }
     return this.templateDefinitionService.restoreDefinitionRevision(
       tenantId,
@@ -228,7 +231,7 @@ export class TemplateController {
   async deleteTemplate(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
-    @Body() body?: { reason?: string },
+    @Body() body?: ReasonDto,
   ) {
     return this.templateService.deleteTemplate(
       req.user.tenantId,

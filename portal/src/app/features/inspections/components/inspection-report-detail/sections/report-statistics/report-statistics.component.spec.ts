@@ -1,165 +1,104 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import {
-  LocalSerialNumber,
-  ReportStatistic,
-} from '@portal/core/offline/models/types';
+import { ReportStatistic } from '@portal/core/offline/models/types';
 import { ReportStatisticsComponent } from './report-statistics.component';
 
-const serial = (value: string): LocalSerialNumber => ({
-  id: `id-${value}`,
-  inspectionReportId: 'r1',
-  value,
-  version: 1,
-});
-
 const STATS: ReportStatistic[] = [
-  { id: 's1', label: 'Toto', value: '15', serials: [] },
-  { id: 's2', label: 'Accepted', value: '3', serials: ['A1', 'A2'] },
+  { id: 's1', label: 'Pin need repair', value: '0', serials: [] },
+  { id: 's2', label: 'Box need repair', value: '2', serials: ['A1', 'A2'] },
 ];
 
-/** The component's protected editor API, exposed for the tests only. */
-interface DraftRow {
-  id: string;
-  label: string;
-  value: string;
-  serials: string[];
-  filter: string;
-}
-interface Internals {
-  draft(): DraftRow[];
-  invalid: boolean;
-  addRow(): void;
-  toggleSerial(row: DraftRow, value: string): void;
-  selectShown(row: DraftRow): void;
-  clearSerials(row: DraftRow): void;
-  submit(): Promise<void>;
-}
-
-describe('ReportStatisticsComponent', () => {
+describe('ReportStatisticsComponent (read-only cards)', () => {
   let f: ComponentFixture<ReportStatisticsComponent>;
   let c: ReportStatisticsComponent;
 
   const el = () => f.nativeElement as HTMLElement;
-  const internals = () => c as unknown as Internals;
-  const q = (sel: string) => el().querySelector(sel) as HTMLElement | null;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ imports: [ReportStatisticsComponent] });
     f = TestBed.createComponent(ReportStatisticsComponent);
     c = f.componentInstance;
-    c.serials = [serial('A1'), serial('A2'), serial('B1')];
   });
 
-  it('shows each typed label + value, nothing computed', () => {
+  it('shows each label and value, a zero included', () => {
     c.statistics = STATS;
     f.detectChanges();
     const text = el().textContent ?? '';
-    expect(text).toContain('Toto');
-    expect(text).toContain('15');
-    expect(text).toContain('Accepted');
-    expect(text).not.toContain('Pass Rate');
+    expect(text).toContain('Pin need repair');
+    expect(text).toContain('Box need repair');
+    expect(text).toContain('0');
+    expect(text).toContain('2');
   });
 
-  it('only a statistic with serials is clickable and emits itself', () => {
+  it('renders nothing when there are no statistics', () => {
+    f.detectChanges();
+    expect(el().querySelector('[data-testid="statistics-grid"]')).toBeNull();
+  });
+
+  it.each(['ops', 'customer'] as const)(
+    'offers no editor (%s variant)',
+    (variant) => {
+      c.statistics = STATS;
+      c.variant = variant;
+      f.detectChanges();
+      expect(el().querySelector('[data-testid="statistics-edit"]')).toBeNull();
+      expect(
+        el().querySelector('[data-testid="statistics-editor"]'),
+      ).toBeNull();
+    },
+  );
+
+  describe('a manual statistic', () => {
+    const MANUAL: ReportStatistic = {
+      id: 'stat:visual',
+      label: 'Visual rejects',
+      value: '-',
+      serials: [],
+      manualField: 'visual',
+    };
+    const input = () =>
+      el().querySelector<HTMLInputElement>(
+        '[data-testid="manual-stat-visual"]',
+      );
+
+    it('is typed into the card by someone who may edit, and saved on change', () => {
+      c.statistics = [MANUAL];
+      c.canEditManual = true;
+      const saved: { field: string; value: string }[] = [];
+      c.manualSave.subscribe((e) => saved.push(e));
+      f.detectChanges();
+      const box = input();
+      expect(box).not.toBeNull();
+      expect(box?.value).toBe('');
+      box!.value = ' 7 ';
+      box!.dispatchEvent(new Event('change'));
+      expect(saved).toEqual([{ field: 'visual', value: '7' }]);
+    });
+
+    it('is read-only for everyone else', () => {
+      c.statistics = [MANUAL];
+      c.canEditManual = false;
+      f.detectChanges();
+      expect(input()).toBeNull();
+      expect(el().textContent).toContain('Visual rejects');
+    });
+  });
+
+  it('only a card with serials is clickable, and it emits the statistic', () => {
     c.statistics = STATS;
     const opened: ReportStatistic[] = [];
     c.statisticOpen.subscribe((s) => opened.push(s));
     f.detectChanges();
-
-    const cards = el().querySelectorAll('[data-testid="statistics-grid"] > *');
-    (cards[0] as HTMLElement).click(); // Toto — no serials
-    expect(opened).toHaveLength(0);
-    (cards[1] as HTMLElement).click(); // Accepted — has serials
+    const clickable = el().querySelectorAll('[role="button"]');
+    expect(clickable).toHaveLength(1);
+    (clickable[0] as HTMLElement).click();
     expect(opened).toEqual([STATS[1]]);
   });
 
-  it('renders nothing for a customer with no statistics, and hides the edit button', () => {
-    c.variant = 'customer';
-    c.statistics = [];
-    f.detectChanges();
-    expect(q('[data-testid="statistics-grid"]')).toBeNull();
-    expect(q('[data-testid="statistics-edit"]')).toBeNull();
-  });
-
-  it('offers the editor only when editable', () => {
+  it('customer variant: a card with serials is a button, one without is not', () => {
     c.statistics = STATS;
+    c.variant = 'customer';
     f.detectChanges();
-    expect(q('[data-testid="statistics-edit"]')).toBeNull();
-
-    f.componentRef.setInput('editable', true);
-    f.detectChanges();
-    expect(q('[data-testid="statistics-edit"]')).not.toBeNull();
-  });
-
-  it('saves the whole typed list (trimmed) with chosen serials, then closes', async () => {
-    const persist = jest.fn().mockResolvedValue(null);
-    c.editable = true;
-    c.statistics = [];
-    c.persist = persist;
-    f.detectChanges();
-
-    q('[data-testid="statistics-edit"]')!.click();
-    f.detectChanges();
-    internals().addRow();
-    f.detectChanges();
-
-    const row = internals().draft()[0];
-    row.label = '  Toto ';
-    row.value = ' 15 ';
-    internals().toggleSerial(row, 'B1');
-
-    await internals().submit();
-    f.detectChanges();
-
-    expect(persist).toHaveBeenCalledWith([
-      { id: row.id, label: 'Toto', value: '15', serials: ['B1'] },
-    ]);
-    expect(q('[data-testid="statistics-editor"]')).toBeNull();
-  });
-
-  it('refuses to save a row without label or value', async () => {
-    const persist = jest.fn().mockResolvedValue(null);
-    c.editable = true;
-    c.persist = persist;
-    f.detectChanges();
-    q('[data-testid="statistics-edit"]')!.click();
-    internals().addRow();
-    f.detectChanges();
-
-    await internals().submit();
-    expect(persist).not.toHaveBeenCalled();
-    expect(internals().invalid).toBe(true);
-  });
-
-  it('keeps the editor open with the error when the save fails', async () => {
-    c.editable = true;
-    c.persist = jest.fn().mockResolvedValue('Version mismatch');
-    f.detectChanges();
-    q('[data-testid="statistics-edit"]')!.click();
-    internals().addRow();
-    const row = internals().draft()[0];
-    row.label = 'L';
-    row.value = '1';
-
-    await internals().submit();
-    f.detectChanges();
-
-    expect(q('[data-testid="statistics-editor"]')).not.toBeNull();
-    expect(el().textContent).toContain('Version mismatch');
-  });
-
-  it('select shown / clear act on the filtered serial pool', () => {
-    c.editable = true;
-    c.statistics = [{ id: 's', label: 'L', value: '1', serials: [] }];
-    f.detectChanges();
-    q('[data-testid="statistics-edit"]')!.click();
-    const row = internals().draft()[0];
-
-    row.filter = 'a';
-    internals().selectShown(row);
-    expect(row.serials).toEqual(['A1', 'A2']);
-
-    internals().clearSerials(row);
-    expect(row.serials).toEqual([]);
+    expect(el().querySelectorAll('button')).toHaveLength(1);
+    expect(el().textContent).toContain('Pin need repair');
   });
 });

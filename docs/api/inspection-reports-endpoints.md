@@ -11,6 +11,7 @@ All endpoints are tenant-scoped and require authentication (Bearer JWT). Role ch
 | `POST /inspection-reports`                                          | ADMIN, RECEIVER                                  |
 | `PATCH /inspection-reports/:id`                                     | ADMIN, RECEIVER, INSPECTOR, SUPERVISOR           |
 | `POST /inspection-reports/:id/attachments`                          | ADMIN, RECEIVER, INSPECTOR, SUPERVISOR           |
+| `DELETE /inspection-reports/:id/attachments/:attachmentId`          | ADMIN, RECEIVER, INSPECTOR, SUPERVISOR           |
 | `POST .../approval-batches`                                         | ADMIN, INSPECTOR                                 |
 | `POST .../approval-batches/:batchId/approve` / `return`             | ADMIN, SUPERVISOR                                |
 | `GET .../approval-batches`, `.../:batchId`, `.../approval-progress` | ADMIN, RECEIVER, SUPERVISOR, INSPECTOR           |
@@ -63,7 +64,7 @@ Optimistic concurrency: the body must carry the last-known `version`. Accepted f
 
 - `poNumber`
 - `headerData` — the template's header-scope values. Values for **roled** header fields (inspector, supervisor, inspection date) are system-derived and silently dropped.
-- `statistics` — free-entry report statistics, see below. Replaces the whole list; `null` or `[]` clears it; omitting it leaves it untouched.
+- `statistics` — **legacy** free-entry report statistics (ADR-0013), see below. No client sends it any more (statistics are template-defined and computed, [ADR-0015](../adr/0015-template-defined-statistics.md)); still accepted so a change queued offline before the upgrade syncs. Replaces the whole list; `null` or `[]` clears it; omitting it leaves it untouched.
 - `status` — in practice status changes go through the workflow endpoint; see [transitions](inspection-report-transitions.md).
 
 Errors: `409` on version mismatch, `400` when the report is `APPROVED` or `CLOSED` ("Cannot mutate an Approved or Closed report. Admin revision required."), `404`.
@@ -76,6 +77,12 @@ Errors: `409` on version mismatch, `400` when the report is `APPROVED` or `CLOSE
 
 Multipart upload (`file`). Rejected with `400` when the report is `APPROVED`/`CLOSED`. Bytes go through the pluggable attachment storage (local disk or S3, selected by config). Download via `GET /api/files/attachments/:id`.
 
+Remove a mistaken upload with `DELETE /inspection-reports/:id/attachments/:attachmentId` (same roles; `400` when the report is `APPROVED`/`CLOSED`, `404` when the attachment is not on this report). It deletes the row and the stored file and writes an audit entry. Online-only; customers have no access.
+
+### Field pictures: `POST /inspection-reports/:id/images`
+
+Multipart upload (`file`) for an `image` template field ([ADR-0019](../adr/0019-image-fields.md)). Returns `{ id, filename }`; the id is stored as the field's value. PNG or JPEG only (checked by content), max 5 MB, else `400`. `400` when the report is `APPROVED`/`CLOSED`. `DELETE /inspection-reports/:id/images/:imageId` removes it (`404` when not on this report). Roles: ADMIN, SUPERVISOR, INSPECTOR, RECEIVER. Online only. Download via `GET /api/files/images/:id`.
+
 ## 7. Approval batches
 
 Serials are reviewed in batches; see [Dispositions](dispositions.md) and [transitions](inspection-report-transitions.md).
@@ -85,4 +92,4 @@ Serials are reviewed in batches; see [Dispositions](dispositions.md) and [transi
 - **Return** — `POST .../:batchId/return` `{ batchVersion, reportVersion, serialNumberIds[], reason }`. `reason` is required.
 - **Read** — `GET .../approval-batches`, `GET .../approval-batches/:batchId`, `GET .../approval-progress`.
 
-Both batch and report versions are checked (`409` on mismatch).
+Both batch and report versions are checked (`409` on mismatch). A batch that was partly returned stays `RETURNED` as history; only a batch still awaiting review (`SUBMITTED`) holds back the automatic approval, so a report or child approves once every serial is approved.

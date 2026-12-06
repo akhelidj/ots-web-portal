@@ -3,7 +3,7 @@
   "$schema": "../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "api/src",
   "projectType": "application",
-  "tags": [],
+  "tags": ["scope:api"],
   "targets": {
     "build": {
       "executor": "nx:run-commands",
@@ -43,6 +43,18 @@
     "prune": {
       "dependsOn": ["prune-lockfile", "copy-workspace-modules"],
       "executor": "nx:noop"
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^default", "{workspaceRoot}/tsconfig.base.json"],
+      "options": {
+        "commands": [
+          "tsc -p api/tsconfig.app.json --noEmit",
+          "tsc -p api/tsconfig.spec.json --noEmit"
+        ],
+        "parallel": false
+      }
     },
     "test": {
       "executor": "@nx/jest:jest",

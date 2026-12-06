@@ -7,45 +7,24 @@ facts are recorded here — not cleanup sequencing or counts.
 
 ## Offline-sync core (`portal/src/app/core/offline/`)
 
-Three confirmed defects in the sync engine. Full flow: `docs/architecture/report-lifecycle.md`.
+Confirmed defects in the sync engine (all three now resolved). Full flow: `docs/architecture/report-lifecycle.md`.
 
-### 1. A conflicted entity row never returns to SYNCED
-When the server 409s a stale offline write, the dispatcher marks the local row
-`syncState: 'CONFLICT'` (`sync-dispatcher.service.ts:751`). No code path ever resets
-it to `'SYNCED'`: `pullAllAndCache` overwrites a row only when it is absent or already
-`'SYNCED'`, explicitly skipping `CONFLICT`/`PENDING`/`ERROR`
-(`inspection-reports.service.ts:299, :325`).
-**Impact:** a conflicted report can stay stuck showing stale local data flagged
-CONFLICT indefinitely.
-**Confidence:** confirmed at code level; the end-to-end "stuck forever" outcome needs
-runtime/device confirmation.
+### 1. A conflicted entity row never returns to SYNCED — RESOLVED
 
-### 2. `clearConflicts` over-deletes and discards the local edit
-The only resolution primitive — `OutboxService.clearConflicts()` (`outbox.service.ts:59`;
-UI trigger `shell.component.ts:86`) — runs a cursor over the whole outbox store and
-hard-deletes every item where
-`status === 'CONFLICT' || status === 'FAILED' || item.lastError`
-(`outbox-local.repo.ts:84`; the over-delete clause is `|| item.lastError` at `:87`).
-That third clause also purges still-retryable `PENDING` items that merely recorded a
-transient error. Entity stores are left untouched.
-**Impact:** server-wins with no merge or diff UI — the user's queued offline edit is
-thrown away, while the entity row remains CONFLICT (see #1).
+A 409 still parks the edit and flags the row `CONFLICT`, and hydration still never overwrites a `CONFLICT` row (pinned by `conflict-terminal.spec.ts`) — that is deliberate, so the user's work is never silently replaced. Recovery is now explicit: the **Sync conflicts** screen (`features/sync-conflicts`, route `/sync-conflicts`, linked from the header when a conflict exists) driven by `ConflictResolutionService` (`core/offline/conflicts/`). For plain updates (report, serial inspection data, customer, child report) it fetches the server's current record and shows a field-by-field diff; the user keeps their values, the server's, or a mix. Other operations offer _Try again_ or _Discard my change_. Edits queued behind the conflict are released with their expected versions rebased. Covered by `conflict-merge.spec.ts` and `conflict-resolution.service.spec.ts`.
 
-### 3. `idempotencyKey` is generated but never transmitted
-Every enqueue mints a `crypto.randomUUID()` idempotency key and stores it on the
-`OutboxItem` (`inspection-reports.service.ts:116` and the other enqueue sites), but the
-dispatcher never attaches it to any request — no header, not in the body
-(`sync-dispatcher.service.ts:38`–`748`; the key is only logged at `:739`). A 5xx, or a
-network error carrying no `status`, returns the item to `PENDING`
-(`outbox.service.ts:135`) for a byte-identical retry.
-**Impact:** a 5xx that actually committed server-side, then auto-retries, can create a
-duplicate. No server-side dedup was found on the create paths.
-**Confidence:** client-side facts confirmed; the "duplicate actually created" outcome
-needs an integration/device scenario.
+### 2. `clearConflicts` discards the local edit — RESOLVED
+
+`OutboxService.clearConflicts()` only deletes `CONFLICT`/`FAILED` items (never retryable `PENDING` ones; pinned by `clear-conflicts.spec.ts`). Users are no longer pushed to it: the merge screen above resolves each conflict individually and preserves the local edit unless the server's version is chosen.
+
+### 3. `idempotencyKey` is generated but never transmitted — RESOLVED
+
+Every queued operation keeps the `idempotencyKey` minted at enqueue, and `SyncDispatcherService` sends it as the `Idempotency-Key` header on every retry (`sync-idempotency.spec.ts`). On the API, a global `IdempotencyInterceptor` (`api/src/app/common/idempotency/`) executes a mutating request once per `(tenant, user, key)` and answers repeats from the stored response (table `IdempotencyKey`, 7-day retention), so a 5xx or lost response that actually committed can no longer create a duplicate or surface as a phantom version conflict. Failed requests store nothing, so a genuine failure retries normally; an in-progress key answers a retryable 503 and an abandoned one (>2 min) is taken over. Requests without the header behave exactly as before.
 
 ## API-side data / validation
 
 ### 4. Disposition source — RESOLVED (0de2e3f)
+
 Resolved. Disposition is now resolved everywhere through one
 shared `resolveDisposition(data, definition)` (`approval-gate.ts`), a first-truthy
 coalesce over the template's declared `disposition.source`. The drill-pipe definition
@@ -60,26 +39,18 @@ diverge on where disposition lives. Existing immutable snapshots recorded
 re-derives disposition at read time — no backfill. See #18 for the disposition /
 required-field coupling this surfaced.
 
-### 5. Global exception filter flattens structured HttpException bodies
-`AllExceptionsFilter` (`api/src/main.ts:18`) is a global catch-all that builds its
-response from `.message`/`.stack`/`.getStatus()` and never reads `.getResponse()`
-(`main.ts:25–31, :38`). NestJS collapses a structured response to its `message` string,
-so a structured `{ code: 'VALIDATION_FAILED', missingDispositionSerials,
-missingRequiredFields }` body from the approval gate is flattened to
-`{ statusCode, message, stack }` in production. The integration suite has no HTTP/e2e
-harness, so it never registers this filter and the structured body survives in tests
-only. Fix: read `.getResponse()` to preserve structured bodies.
+### 5. Global exception filter flattens structured HttpException bodies — RESOLVED
 
-### 6. Environment variables are not validated at boot
-`ConfigModule.forRoot({ ... })` (`api/src/app/app.module.ts:26`) is configured without a
-`validationSchema`, so environment variables (e.g. `DATABASE_URL`, JWT secret, CORS
-origins) are not checked at application startup. A missing or malformed value surfaces
-only when first used at runtime, not as a fail-fast error at boot.
-**Note:** observation from code — not tied to any particular validation library.
+`AllExceptionsFilter` (`api/src/app/common/filters/all-exceptions.filter.ts`) now reads `.getResponse()`: `message` stays the exception's message string (what the portal reads) and the structured fields (`code`, `missingDispositionSerials`, `missingRequiredFields`, …) ride alongside it. In production an unexpected fault returns a generic message and no stack.
+
+### 6. Environment variables are not validated at boot — RESOLVED
+
+`ConfigModule` runs `validateEnv` (`api/src/app/config/env.validation.ts`) at startup: `DATABASE_URL` and `JWT_ACCESS_SECRET` are required, numeric settings must be positive integers, and `STORAGE_DRIVER` must be `local` or `s3` (with its bucket/region). All problems are reported in one error. A production JWT secret under 32 characters only logs a warning.
 
 ### 18. On drill-pipe the disposition source is also a required field — a missing disposition always reports as two failures
+
 The drill-pipe definition maps disposition from `body.emiResult`
-(`disposition.source: ["body.emiResult"]`), and `body.emiResult` is *also* a
+(`disposition.source: ["body.emiResult"]`), and `body.emiResult` is _also_ a
 `required: true` item field (the EMI-result `select`). So a drill-pipe serial with no
 `body.emiResult` is, by construction, both (a) missing its disposition and (b) missing a
 required field. `engineGate` (`approval-gate.ts`) runs those two checks independently, so
@@ -93,7 +64,7 @@ Confirmed live: a blank-EMI serial surfaces in both arrays of the `VALIDATION_FA
 catches it.** The disposition check is gated solely on
 `disposition.requiredForApproval` and reads the declared source through
 `resolveDisposition` — it does **not** depend on the source path also being a required
-field. So if a future template maps disposition to a field that is *not* `required`,
+field. So if a future template maps disposition to a field that is _not_ `required`,
 a serial with no disposition still fails approval via `missingDispositionSerials`
 whenever `requiredForApproval: true`, even though required-field validation passes. The
 only way a disposition-less serial clears the gate is when `requiredForApproval` is
@@ -104,29 +75,20 @@ gate does not rely on drill-pipe's source doubling as a required field. See #4.
 
 ## Export mapping quirks
 
-These two are string-coercion artifacts that originated in the retired legacy drill-pipe
-mapper. They are **deliberately preserved** in the definition-driven engine's
-`objectListJoin` / `stringListJoin` transforms (`api/src/app/export/export-engine.ts`),
-which `export-engine.equivalence.spec.ts` pins. Correcting them changes export output, so
-it must be a separate, deliberate change.
+These two string-coercion artifacts came from the retired legacy drill-pipe mapper and were carried into the engine's `objectListJoin` / `stringListJoin` transforms (`api/src/app/export/export-engine.ts`). Both are fixed.
 
-### 13. `{{equipment}}` renders the literal `"undefined"` for a name-less entry
-The `objectListJoin` transform (`export-engine.ts`) joins `${e.name}` plus an optional
-` #number` suffix. When an `equipmentUsed[]` entry has no
-`name`, `${e.name}` coerces `undefined` to the string `"undefined"`, so the cell reads
-e.g. `"undefined #3"` instead of omitting the name.
-**Impact:** cosmetic — a malformed equipment entry surfaces `"undefined"` in the export.
-Fix post-migration by guarding the name (`e.name ?? ''`).
+### 13. `{{equipment}}` rendered the literal `"undefined"` for a name-less entry — RESOLVED
 
-### 14. `{{methods}}` renders `"[object Object]"` for a name-less object entry
-The `stringListJoin` transform (`export-engine.ts`) maps `typeof m === 'string' ? m : m.name || m`. An object entry lacking `name` falls
-through `m.name || m` to the object itself, which `join` coerces to `"[object Object]"`.
-**Impact:** cosmetic — a malformed method entry surfaces `"[object Object]"`.
-Fix post-migration by coercing the fallback to a string (`m.name ?? ''`).
+A name-less `equipmentUsed[]` entry now renders its number alone (`#3`) and an entry with neither name nor number is skipped. Pinned by `export-engine.equivalence.spec.ts` (G1b); well-formed entries are unchanged and still match the frozen golden output.
+
+### 14. `{{methods}}` rendered `"[object Object]"` for a name-less object entry — RESOLVED
+
+Objects contribute their `name`; one without a name is skipped. Same spec.
 
 ## Type system / upstream friction
 
 ### 7. ExcelJS / JSZip buffer loads require `as unknown as` casts
+
 Newer `@types/node` makes `Buffer` generic (`Buffer<ArrayBufferLike>`), while ExcelJS's
 `load(buffer: Buffer)` and JSZip's `loadAsync` type defs have not caught up
 ([exceljs #2877](https://github.com/exceljs/exceljs/issues/2877)). Buffer loads are cast
@@ -135,6 +97,7 @@ as `as unknown as …` rather than plain-annotated. Sites: the `workbook.xlsx.lo
 code smell — the casts are the honest form until the defs update.
 
 ### 9. Prisma `JsonValue` is not directly indexable
+
 `snapshotJson` and `inspectionData` are typed by Prisma as the recursive `JsonValue`
 union, which cannot be indexed. Reads go through the authored `Snapshot` /
 `InspectionData` interfaces (`api/src/app/common/inspection-data.types.ts`), not direct
@@ -142,41 +105,18 @@ property access.
 
 ## Build / test tooling
 
-### 10. Portal spec tsconfig cannot type-check (phantom errors)
-`portal/tsconfig.spec.json` uses `moduleResolution: node`, under which Angular's
-package-`exports` entrypoints (`@angular/common/http`, `@angular/core/testing`, …) fail
-to resolve (9× `TS2307`). That cascades into ~110 phantom errors (e.g. 81 in
-`sync-dispatcher.service.ts`, 29 in a portal service — `TS2571`/`TS18046`/`TS2698`). The
-app build (`moduleResolution: bundler`) compiles the same files at **0 errors**. These
-are a spec-tsconfig misconfiguration, not real type violations. Fix: align spec
-resolution with the app so the spec suite becomes type-checkable.
+### 10-12. Spec typing and strict-null friction — RESOLVED
 
-### 11. Two latent type errors invisible to Jest (swc transpile, not tsc)
-Jest transpiles with swc, so neither fails tests today:
-(a) `api/src/app/export/export.integration.spec.ts` — `TS2352` `cell.value` cast;
-(b) `portal/src/test-setup.ts` — `TS2307` `node:v8` unresolved under app config
-`types: []`.
-
-### 12. JWT secret and revision number reach strict-null-check sites as possibly-undefined
-`jwt.strategy` passes `secretOrKey: string | undefined`; `export.controller` parses a
-possibly-`NaN`/`undefined` `revisionNumber`. Genuine `strictNullChecks` cases — read
-the intended runtime contract before "fixing" either.
+The spec tsconfigs resolve like the app and both apps' specs are type-checked in CI (`npm run typecheck`), which cleared the phantom errors (#10) and the latent spec type errors (#11). The JWT secret is read with `getOrThrow` and the export controller rejects a non-numeric `revisionNumber` (#12).
 
 ## Portal UI
 
-### 16. Child-report route renders a blank page when no child exists
-The child-report route — `reports/:id/child` (all roles;
-`app.routes.ts:70, :92, :107, :122, :133`) → `ChildReportDetailComponent` — pulls
-the child via `GET /child-reports/:id` (`child-report-detail.component.ts`). When the
-parent has no generated child report, that request 404s; the component logs "Failed to
-pull child report …" and leaves the main content area empty — no not-found or
-empty-state UI. In practice the route is not linked while a serial's child is
-"Not Generated", so it is reached only by a typed/stale URL.
-**Impact:** cosmetic/edge — a customer (or any role) who lands on the route directly
-sees a blank page rather than an explanatory empty state. Fix: render a not-found /
-"no child report" state on the 404.
+### 16. Child-report route renders a blank page when no child exists — RESOLVED
+
+When `GET /child-reports/:id` finds nothing, the page now shows a "Child report not found" state with a **Go back** button instead of an empty area.
 
 ### 17. Serials-table column labels/group titles are only as good as the template definition
+
 Both serials tables — the ops table and the customer document table — derive their
 column headers and group bands entirely from the template's item-scope form sections
 via the shared `buildSerialColumnGroups` (`sections/serial-matrix.ts`): a group band is
@@ -194,7 +134,7 @@ raw-key header is not later mistaken for a rendering bug. Fix belongs in the tem
 definition (author section titles / field labels), not in the table components.
 
 **Cross-template confirmation (customer document view).** Verified the customer
-document surface against a *second* seeded template (`NCO-260901-101413`), whose
+document surface against a _second_ seeded template (`NCO-260901-101413`), whose
 definition is authored independently of the NOBLECORP one. The shared derivation
 renders that template's own group bands ("Box", "Pin") and its own column labels
 ("OD", "CONDITION", "TONGUE SPACE", "THREAD TYPE", …) with no code change — the six
@@ -203,7 +143,7 @@ the definition-driven serial columns are generic across templates. Its Specifica
 block additionally renders the authored empty state ("This report's template has no
 usable field definition yet…") when the definition declares no metadata fields — again
 an authoring condition surfaced faithfully, not a rendering fault. Separately, that same
-template's *export* fails at the API with a `400` ("Repeating-row tokens span multiple
+template's _export_ fails at the API with a `400` ("Repeating-row tokens span multiple
 worksheet rows: row 41 … row 45"): its uploaded Excel template blob spreads row-scope
 tokens across rows 41–45 instead of one repeating row (`export.service.ts:430`). That is
 a template-blob authoring fault in the export mapper — a different subsystem from the
@@ -211,20 +151,6 @@ label derivation above, and likewise not a view/rendering fault.
 
 ## Revisions / export
 
-### 19. Approval-batch auto-approval writes no revision snapshot
-> **Update:** the default export (no `revision` asked for) is now built from live data, so it
-> always mirrors what the app shows (inspector, serials, header, signatures) — including after
-> a reopen + re-approval. Snapshots are used only when a specific revision is requested. The
-> missing snapshot below therefore only affects historical-revision exports, not the default.
-`InspectionReportsService.approveBatch` flips the parent to `APPROVED` once every serial and
-batch is approved, but — unlike the direct `APPROVED` transition in
-`InspectionReportWorkflowService.transition` — it never calls
-`RevisionService.createInspectionReportSnapshot`. A report approved this way keeps
-`revisionNumber = 0`, and `ExportService` then builds "revision 0" **live** from current rows
-instead of from an immutable snapshot (`export.service.ts`, the `revisionNumber === 0` branch).
-Re-approval after a reopen (`isFirstApproval` is only true while `revisionNumber === 0`) takes
-no new snapshot on either path.
-**Impact:** for batch-approved reports the export is not frozen at approval time — later edits
-(e.g. after a reopen) show through; the audit guarantee of ADR-0001 only holds for the direct
-transition and reopen snapshots. **Confidence:** confirmed at code level; verify end-to-end
-before changing, since export, signatures and revision numbering all key off `revisionNumber`.
+### 19. Approval-batch auto-approval writes no revision snapshot — RESOLVED
+
+`InspectionReportsService.approveBatch` now takes the same first-approval snapshot as the direct `APPROVED` transition when the parent flips to `APPROVED` with `revisionNumber === 0` (same transaction, after the transition log, before supervisor signatures are applied). Pinned by `revision-snapshot.integration.spec.ts`. **Not backfilled:** reports batch-approved before this fix still have `revisionNumber = 0` and export live, as before. The default export (no `revision` asked for) is built from live data regardless, so it always mirrors what the app shows; snapshots matter only for an explicitly requested revision.

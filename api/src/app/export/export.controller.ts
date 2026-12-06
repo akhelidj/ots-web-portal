@@ -1,7 +1,7 @@
 import { Controller, Get, Param, Query, Res, Req } from '@nestjs/common';
 import { ExportService } from './export.service';
 import { Response } from 'express';
-import { AuthenticatedRequest } from '../auth/authenticated-request';
+import { AuthenticatedRequest } from '../common/authenticated-request';
 
 @Controller('inspection-reports')
 export class ExportController {

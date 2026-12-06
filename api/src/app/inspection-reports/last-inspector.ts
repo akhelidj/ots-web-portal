@@ -7,7 +7,10 @@ import type { PrismaClient } from '@prisma/client';
  * actions — they are workflow moves, so a reopen alone never changes the inspector.
  */
 const INSPECTION_ACTIONS = [
-  { entity: 'SerialNumber', action: { in: ['UPDATE', 'CREATE_BULK', 'DELETE'] } },
+  {
+    entity: 'SerialNumber',
+    action: { in: ['UPDATE', 'CREATE_BULK', 'DELETE'] },
+  },
   { entity: 'InspectionReport', action: 'UPDATE' },
   { entity: 'Attachment', action: 'CREATE' },
 ];
@@ -82,7 +85,8 @@ export async function findLastInspectorUserId(
     const t = a.timestamp.getTime();
     if (
       windows.some(
-        (w) => t >= w.start.getTime() && (w.end === null || t <= w.end.getTime()),
+        (w) =>
+          t >= w.start.getTime() && (w.end === null || t <= w.end.getTime()),
       )
     ) {
       return a.userId;
@@ -103,7 +107,12 @@ export async function resolveInspectorUserId(
   reportId: string,
   until?: Date,
 ): Promise<string | null> {
-  const userId = await findLastInspectorUserId(prisma, tenantId, reportId, until);
+  const userId = await findLastInspectorUserId(
+    prisma,
+    tenantId,
+    reportId,
+    until,
+  );
   if (userId) return userId;
   const starter = await prisma.inspectionReportTransitionLog.findFirst({
     where: {
@@ -131,7 +140,12 @@ export async function resolveInspector(
   reportId: string,
   until?: Date,
 ): Promise<{ userId: string | null; name: string | null }> {
-  const userId = await resolveInspectorUserId(prisma, tenantId, reportId, until);
+  const userId = await resolveInspectorUserId(
+    prisma,
+    tenantId,
+    reportId,
+    until,
+  );
   if (!userId) return { userId: null, name: null };
   const user = await prisma.user.findFirst({
     where: { id: userId, tenantId },

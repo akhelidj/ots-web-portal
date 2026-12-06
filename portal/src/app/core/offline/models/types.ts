@@ -22,6 +22,8 @@ export interface ReportStatistic {
   label: string;
   value: string;
   serials: string[];
+  /** Set on a manual statistic (typed, not computed): the report header key its value lives under. */
+  manualField?: string;
 }
 
 export interface LocalInspectionReport {
@@ -58,10 +60,7 @@ export interface LocalInspectionReport {
 }
 
 export type SerialApprovalStatus =
-  | 'NOT_INSPECTED'
-  | 'INSPECTED_DRAFT'
-  | 'SUBMITTED_FOR_APPROVAL'
-  | 'APPROVED';
+  'NOT_INSPECTED' | 'INSPECTED_DRAFT' | 'SUBMITTED_FOR_APPROVAL' | 'APPROVED';
 
 export interface LocalSerialNumber {
   id: string;
@@ -86,6 +85,9 @@ export interface LocalInspectionApprovalBatch {
   status: 'SUBMITTED' | 'APPROVED' | 'RETURNED';
   notes?: string | null;
   version: number;
+  /** Names as the server sends them with the batch (a non-admin cannot read the user list). */
+  submittedByName?: string | null;
+  reviewedByName?: string | null;
   syncState?: 'PENDING' | 'SYNCED' | 'CONFLICT' | 'ERROR';
 }
 
@@ -160,6 +162,8 @@ export interface LocalTransitionLog {
   timestamp: string;
   reason?: string | null;
   previousActiveStatus?: ReportStatus | null;
+  /** Who did it, as the server names them (a non-admin cannot read the user list). */
+  userName?: string | null;
 }
 
 export interface LocalChildReport {

@@ -160,9 +160,35 @@ export class ReportAttachmentsComponent implements OnDestroy {
       URL.revokeObjectURL(url);
     } catch {
       this.errorMessage.set(
-        `Couldn't download "${attachment.filename}". Check your connection and try again.`,
+        `Couldn't download "${attachment.filename}". Try again.`,
       );
       this.retryAction.set(() => void this.download(attachment));
+    }
+  }
+
+  /** Remove a (mistaken) attachment after a confirmation. */
+  public async remove(attachment: Attachment): Promise<void> {
+    if (!window.confirm(`Remove "${attachment.filename}" from this report?`)) {
+      return;
+    }
+    this.clearError();
+    try {
+      await this.reportsService.deleteAttachment(
+        this.reportId(),
+        attachment.id,
+      );
+      const url = this.thumbObjectUrls.get(attachment.id);
+      if (url) {
+        URL.revokeObjectURL(url);
+        this.thumbObjectUrls.delete(attachment.id);
+      }
+    } catch (err: unknown) {
+      this.errorMessage.set(
+        err instanceof AttachmentUploadOfflineError
+          ? `Couldn't remove "${attachment.filename}": you're offline.`
+          : `Couldn't remove "${attachment.filename}". Try again.`,
+      );
+      this.retryAction.set(() => void this.remove(attachment));
     }
   }
 
@@ -191,9 +217,9 @@ export class ReportAttachmentsComponent implements OnDestroy {
 
   private describeUploadError(err: unknown, filename: string): string {
     if (err instanceof AttachmentUploadOfflineError) {
-      return `Couldn't upload "${filename}" — you're offline. Reconnect and try again.`;
+      return `Couldn't upload "${filename}": you're offline.`;
     }
-    return `Couldn't upload "${filename}". Check your connection and try again.`;
+    return `Couldn't upload "${filename}". Try again.`;
   }
 
   private async loadThumb(id: string): Promise<void> {
@@ -227,5 +253,4 @@ export class ReportAttachmentsComponent implements OnDestroy {
   public onThumbError(id: string): void {
     this.thumbFailed.update((m) => ({ ...m, [id]: true }));
   }
-
 }

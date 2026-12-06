@@ -35,9 +35,28 @@ function regionDto(): DefineTemplateDto {
     },
     disposition: { field: 'emi', requiredForApproval: true },
     fields: [
-      { token: '{{poNumber}}', label: 'PO Number', type: 'text', required: false, scope: 'header' },
-      { token: '{{reportDate}}', label: 'Report Date', type: 'date', required: false, scope: 'header' },
-      { token: '{{b_od}}', label: 'Box Min OD', type: 'text', required: true, scope: 'item', section: 'Box' },
+      {
+        token: '{{poNumber}}',
+        label: 'PO Number',
+        type: 'text',
+        required: false,
+        scope: 'header',
+      },
+      {
+        token: '{{reportDate}}',
+        label: 'Report Date',
+        type: 'date',
+        required: false,
+        scope: 'header',
+      },
+      {
+        token: '{{b_od}}',
+        label: 'Box Min OD',
+        type: 'text',
+        required: true,
+        scope: 'item',
+        section: 'Box',
+      },
       {
         token: '{{emi}}',
         label: 'EMI Result',
@@ -59,8 +78,9 @@ describe('Region builder output — frozen structural baseline', () => {
     if (!existsSync(BASELINE_PATH)) {
       mkdirSync(dirname(BASELINE_PATH), { recursive: true });
       writeFileSync(BASELINE_PATH, JSON.stringify(built, null, 2) + '\n');
-      // eslint-disable-next-line no-console
-      console.warn(`[baseline] wrote frozen region builder output → ${BASELINE_PATH}`);
+      console.warn(
+        `[baseline] wrote frozen region builder output → ${BASELINE_PATH}`,
+      );
       return;
     }
 
@@ -74,7 +94,7 @@ describe('Region builder output — frozen structural baseline', () => {
     const dto = regionDto();
     // The region id is now an internal constant (ignored from the DTO), so mutate a
     // field that still flows to the output — the serial token — to prove non-vacuity.
-    dto.region.marker = '{{different_sn}}';
+    dto.region!.marker = '{{different_sn}}';
     expect(buildDefinition(META, dto)).not.toEqual(frozen);
   });
 });

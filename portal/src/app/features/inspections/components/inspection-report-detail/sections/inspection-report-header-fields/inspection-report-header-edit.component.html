@@ -6,54 +6,56 @@
     <p class="text-sm font-medium">
       This report’s template has no usable field definition yet.
     </p>
-    <p class="mt-1 text-sm">
-      An administrator must define this template before its metadata fields can be
-      edited.
-    </p>
+    <p class="mt-1 text-sm">An admin must define this template first.</p>
   </div>
 } @else {
   <form [formGroup]="form()" (ngSubmit)="onSave()" class="space-y-8">
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+    <!-- Same shape as the read view: sections stacked, each a responsive 1/2/3-column grid of
+         compact fields. A repeating list (object-list) needs room, so it takes the full row. -->
+    <div class="space-y-10">
       @for (section of schema()!.sections; track section.key) {
         @if (section.fields.length > 0) {
-          <div
-            class="space-y-4"
-            [attr.data-testid]="'header-edit-section-' + section.key"
-          >
+          <div [attr.data-testid]="'header-edit-section-' + section.key">
             @if (section.title) {
               <h4
-                class="text-xs font-condensed font-semibold text-gray-400 uppercase tracking-widest"
+                class="mb-5 text-xs font-semibold text-gray-400 uppercase tracking-widest border-b border-gray-100 pb-2"
               >
                 {{ section.title }}
               </h4>
             }
-            @for (field of section.fields; track field.key) {
-              @if (field.role) {
-                <!-- System-owned field: no control, no validator, nothing saved. The
-                     value is derived and shown read-only with a "System" badge. -->
-                <div [attr.data-testid]="'header-edit-field-' + field.key">
-                  <app-system-field-row
-                    [fieldKey]="field.key"
-                    [label]="field.label"
-                    [value]="systemValues[field.role]"
-                  />
-                </div>
-              } @else {
-                <div
-                  class="space-y-1"
-                  [attr.data-testid]="'header-edit-field-' + field.key"
-                >
-                  <!-- The ONE shared field renderer: dispatches by type (scalars + the
-                       generic object-list array editor), no field-name awareness. -->
-                  <app-definition-field-input
-                    [field]="field"
-                    [control]="controlFor(field.key)"
-                    [options]="getFieldOptions(field)"
-                    testidPrefix="header-edit"
-                  />
-                </div>
+            <div
+              class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-10 gap-y-6 items-start"
+            >
+              @for (field of section.fields; track field.key) {
+                @if (field.role) {
+                  <!-- System-owned field: no control, no validator, nothing saved. The
+                       value is derived and shown read-only with a "System" badge. -->
+                  <div [attr.data-testid]="'header-edit-field-' + field.key">
+                    <app-system-field-row
+                      [fieldKey]="field.key"
+                      [label]="field.label"
+                      [value]="systemValues[field.role]"
+                    />
+                  </div>
+                } @else {
+                  <div
+                    class="min-w-0 space-y-1"
+                    [class.col-span-full]="field.inputType === 'object-list'"
+                    [attr.data-testid]="'header-edit-field-' + field.key"
+                  >
+                    <!-- The ONE shared field renderer: dispatches by type (scalars + the
+                         generic object-list array editor), no field-name awareness. -->
+                    <app-definition-field-input
+                      [field]="field"
+                      [control]="controlFor(field.key)"
+                      [options]="getFieldOptions(field)"
+                      testidPrefix="header-edit"
+                      [reportId]="reportId"
+                    />
+                  </div>
+                }
               }
-            }
+            </div>
           </div>
         }
       }

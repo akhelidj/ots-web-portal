@@ -33,7 +33,9 @@ describe('TemplateDefineComponent — zoneless DOM rendering (stuck-loading regr
           useValue: {
             getTokens,
             // Undefined template: load() reads the definition first (null) → authoring flow.
-            getDefinition: jest.fn().mockResolvedValue({ definitionJson: null }),
+            getDefinition: jest
+              .fn()
+              .mockResolvedValue({ definitionJson: null }),
             defineTemplate: jest.fn(),
           },
         },
@@ -60,13 +62,17 @@ describe('TemplateDefineComponent — zoneless DOM rendering (stuck-loading regr
     await fixture.componentInstance.load();
     await fixture.whenStable();
 
-    // Stuck-loading no more: the wizard shows its FIRST step (Detect Tokens), always 4 steps.
+    // Stuck-loading no more: the wizard shows its FIRST step (Detect Tokens), always 5 steps.
     expect(html().textContent).not.toContain('Loading tokens');
-    expect(html().textContent).toContain('Step 1 of 4');
+    expect(html().textContent).toContain('Step 1 of 5');
     expect(html().textContent).toContain('Detect Tokens');
     // The read-only detect inventory renders every token.
-    expect(html().querySelector('[data-testid="detect-count"]')?.textContent).toContain('2');
-    expect(html().querySelector('[data-testid="detect-token-{{poNumber}}"]')).not.toBeNull();
+    expect(
+      html().querySelector('[data-testid="detect-count"]')?.textContent,
+    ).toContain('2');
+    expect(
+      html().querySelector('[data-testid="detect-token-{{poNumber}}"]'),
+    ).not.toBeNull();
 
     // Walk to the Metadata step the way a user does — a real "Next" click fires the zoneless
     // scheduler again (still NO manual detectChanges). The header grid appears only if that
@@ -76,16 +82,20 @@ describe('TemplateDefineComponent — zoneless DOM rendering (stuck-loading regr
     ).click();
     await fixture.whenStable();
 
-    expect(html().textContent).toContain('Step 2 of 4');
+    expect(html().textContent).toContain('Step 2 of 5');
     const include = html().querySelector(
       '[data-testid="header-include-{{poNumber}}"]',
     ) as HTMLInputElement;
     expect(include).not.toBeNull();
     // Its label control is not built until the token is included — checking it in reveals
     // the inline describe controls purely through scheduler-driven CD.
-    expect(html().querySelector('[data-testid="header-label-{{poNumber}}"]')).toBeNull();
+    expect(
+      html().querySelector('[data-testid="header-label-{{poNumber}}"]'),
+    ).toBeNull();
     include.click();
     await fixture.whenStable();
-    expect(html().querySelector('[data-testid="header-label-{{poNumber}}"]')).not.toBeNull();
+    expect(
+      html().querySelector('[data-testid="header-label-{{poNumber}}"]'),
+    ).not.toBeNull();
   });
 });

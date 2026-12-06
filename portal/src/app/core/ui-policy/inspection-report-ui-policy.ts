@@ -75,28 +75,28 @@ export function getInspectionReportUiState(
   if (ctx.reportStatus === REPORT_STATUSES.ON_HOLD) {
     state.banners.push({
       type: 'warning',
-      message: `On Hold — reason: ${ctx.onHoldReason || 'Unknown'}, previous status: ${ctx.previousStatus || 'Unknown'}`,
+      message: `On Hold. Reason: ${ctx.onHoldReason || 'Unknown'}. Previous status: ${ctx.previousStatus || 'Unknown'}`,
     });
   }
   if (ctx.reportStatus === REPORT_STATUSES.PENDING_APPROVAL) {
     // Legacy status, should not happen in new batch flow, but kept for UI safety
     state.banners.push({
       type: 'info',
-      message: 'Pending Approval — Inspector edits locked.',
+      message: 'Pending Approval. Inspector edits locked.',
     });
   }
   if (ctx.reportStatus === REPORT_STATUSES.APPROVED) {
     state.banners.push({
       type: 'info',
       message:
-        'Locked — Approved (exportable).' +
+        'Locked: Approved (exportable).' +
         (isAdminLike ? ' Admin edits create a Revision.' : ''),
     });
   }
   if (ctx.reportStatus === REPORT_STATUSES.CLOSED) {
     state.banners.push({
       type: 'info',
-      message: 'Locked — Closed (exportable).',
+      message: 'Locked: Closed (exportable).',
     });
   }
 
@@ -209,7 +209,11 @@ export function getInspectionReportUiState(
   // Transition logic
   if (ctx.syncState !== 'CONFLICT') {
     if (ctx.reportStatus === REPORT_STATUSES.DRAFT) {
-      if ([APP_ROLES.RECEIVER, APP_ROLES.ADMIN, APP_ROLES.SUPERVISOR].some((r) => r === ctx.role)) {
+      if (
+        [APP_ROLES.RECEIVER, APP_ROLES.ADMIN, APP_ROLES.SUPERVISOR].some(
+          (r) => r === ctx.role,
+        )
+      ) {
         state.transitionChoices.push({
           toStatus: REPORT_STATUSES.RECEIVED,
           label: 'Receive',

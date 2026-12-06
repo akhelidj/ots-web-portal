@@ -16,28 +16,29 @@ import { AppRole } from '@portal/core/constants/app.constants';
       </h2>
       <ul class="mt-4 space-y-2 text-sm text-neutral-700">
         <li>
-          <strong>Free entry:</strong> Statistics are typed by the inspector — a
-          label (e.g. "Accepted") and a value (e.g. "15"). Nothing is computed
-          automatically from dispositions.
+          <strong>Automatic:</strong> Statistics (e.g. "Box need repair") are
+          defined in the template and worked out from the report's serials. You
+          never type them, and they update as serials change.
         </li>
         @if (
           role === 'INSPECTOR' || role === 'SUPERVISOR' || role === 'ADMIN'
         ) {
           <li>
-            <strong>Editing:</strong> Use the statistics editor on the report
-            while it is still editable: add rows, optionally attach the serials
-            each one concerns (filter, "Select shown", or tick individually),
-            then "Save statistics". The whole list is saved at once; saving an
-            empty list clears them. Every row needs a label and a value.
-          </li>
-          <li>
-            <strong>Locked after approval:</strong> Statistics cannot be changed
-            once the report is Approved.
+            <strong>Defining them:</strong> In the template wizard, give a
+            metadata field the type "statistic", then describe it in the
+            Statistics step: which serials it counts (conditions on serial
+            fields, against a value or another field) and how to summarise them
+            (count, percentage, sum, average, smallest or largest).
           </li>
         }
         <li>
-          <strong>Serials:</strong> A statistic that lists serials is clickable
-          and opens the list of those serials; one without is a plain figure.
+          <strong>Serials:</strong> A statistic with matching serials is
+          clickable and opens the list of those serials; one with none is a
+          plain figure. Statistics also fill their cell in the exported file.
+        </li>
+        <li>
+          <strong>Older reports:</strong> Statistics typed on reports created
+          before this change are kept as they were, read-only.
         </li>
         @if (role === 'CUSTOMER') {
           <li>

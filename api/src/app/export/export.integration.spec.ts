@@ -87,7 +87,11 @@ describe('Deterministic xlsx export (foundation baseline) [integration]', () => 
       new LocalAttachmentStorage(),
     );
     workflow = new InspectionReportWorkflowService(prisma, revisionService);
-    reports = new InspectionReportsService(prisma, makeFilesServiceStub());
+    reports = new InspectionReportsService(
+      prisma,
+      makeFilesServiceStub(),
+      new RevisionService(prisma),
+    );
   });
 
   afterAll(async () => {
@@ -207,7 +211,7 @@ describe('Deterministic xlsx export (foundation baseline) [integration]', () => 
     if (v == null) return null;
     if (typeof v === 'object') {
       // richText / formula-result / hyperlink; merge slaves already returned null.
-      const anyV = v as Record<string, unknown>;
+      const anyV = v as unknown as Record<string, unknown>;
       if (Array.isArray(anyV.richText)) {
         return (anyV.richText as Array<{ text: string }>)
           .map((r) => r.text)
@@ -501,11 +505,13 @@ describe('Deterministic xlsx export (foundation baseline) [integration]', () => 
       expect(names).toContain('attachments/photo.jpg');
       expect(names).toContain('attachments/photo (2).jpg');
       // Path separators are neutralised: nothing escapes attachments/.
-      expect(names.filter((n) => !n.startsWith('attachments/'))).toHaveLength(1);
+      expect(names.filter((n) => !n.startsWith('attachments/'))).toHaveLength(
+        1,
+      );
       expect(names).toContain('attachments/.._evil_name.pdf');
-      expect(
-        await zip.file('attachments/photo.jpg')?.async('string'),
-      ).toBe('JPG-BYTES');
+      expect(await zip.file('attachments/photo.jpg')?.async('string')).toBe(
+        'JPG-BYTES',
+      );
     });
   });
 });

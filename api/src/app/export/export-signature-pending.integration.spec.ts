@@ -40,7 +40,9 @@ function makePng(): Buffer {
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     ihdr,
-    Buffer.from([0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]),
+    Buffer.from([
+      0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    ]),
   ]);
 }
 
@@ -51,8 +53,11 @@ function makePng(): Buffer {
 function memoryStorage(): AttachmentStorage {
   const objects = new Map<string, Buffer>();
   return Object.assign(Object.create(new LocalAttachmentStorage()), {
-    buildSignatureKey: (ref: { tenantId: string; userId: string; objectId: string }) =>
-      `${ref.tenantId}/signatures/${ref.userId}/${ref.objectId}`,
+    buildSignatureKey: (ref: {
+      tenantId: string;
+      userId: string;
+      objectId: string;
+    }) => `${ref.tenantId}/signatures/${ref.userId}/${ref.objectId}`,
     putSignature: (key: string, buf: Buffer) => {
       objects.set(key, buf);
       return Promise.resolve();
@@ -87,13 +92,15 @@ describe('export gate for signature fields [integration]', () => {
     const revisionService = new RevisionService(prisma);
     exportService = new ExportService(prisma, revisionService, storage);
     workflow = new InspectionReportWorkflowService(prisma, revisionService);
-    reports = new InspectionReportsService(prisma, makeFilesServiceStub());
+    reports = new InspectionReportsService(
+      prisma,
+      makeFilesServiceStub(),
+      new RevisionService(prisma),
+    );
     signatures = new SignaturesService(prisma, storage);
   });
 
   const clearAll = async () => {
-    await prisma.userSignature.deleteMany();
-    await prisma.user.deleteMany();
     await resetInspectionDomain(prisma);
   };
 
@@ -117,14 +124,43 @@ describe('export gate for signature fields [integration]', () => {
       poNumber: 'PO-SIGX',
       templateKey: 'DRILL_PIPE_REPORT',
     });
-    const admin = { id: 'user-admin', tenantId: tenant.id, role: UserRole.ADMIN };
+    const admin = {
+      id: 'user-admin',
+      tenantId: tenant.id,
+      role: UserRole.ADMIN,
+    };
 
-    let r = await workflow.transition(admin, created.id, S.RECEIVED, created.version);
-    r = await workflow.transition(admin, created.id, S.READY_FOR_CLEANING, r.version);
-    r = await workflow.transition(admin, created.id, S.READY_FOR_INSPECTION, r.version);
-    r = await workflow.transition(admin, created.id, S.IN_INSPECTION, r.version);
+    let r = await workflow.transition(
+      admin,
+      created.id,
+      S.RECEIVED,
+      created.version,
+    );
+    r = await workflow.transition(
+      admin,
+      created.id,
+      S.READY_FOR_CLEANING,
+      r.version,
+    );
+    r = await workflow.transition(
+      admin,
+      created.id,
+      S.READY_FOR_INSPECTION,
+      r.version,
+    );
+    r = await workflow.transition(
+      admin,
+      created.id,
+      S.IN_INSPECTION,
+      r.version,
+    );
     await seedApprovableSerial(prisma, tenant.id, created.id, 'SN-001');
-    const pending = await workflow.transition(admin, created.id, S.PENDING_APPROVAL, r.version);
+    const pending = await workflow.transition(
+      admin,
+      created.id,
+      S.PENDING_APPROVAL,
+      r.version,
+    );
     await workflow.transition(admin, created.id, S.APPROVED, pending.version);
 
     // Declare the signature field on the (already pinned) template after approval — the
@@ -187,7 +223,9 @@ describe('export gate for signature fields [integration]', () => {
     expect(err).toBeInstanceOf(ConflictException);
     expect((err as ConflictException).getResponse()).toMatchObject({
       code: 'SIGNATURE_PENDING',
-      pending: [{ key: 'custSig', label: 'Customer approval', signer: 'CUSTOMER' }],
+      pending: [
+        { key: 'custSig', label: 'Customer approval', signer: 'CUSTOMER' },
+      ],
     });
 
     await signatures.signCustomerField(
@@ -201,7 +239,10 @@ describe('export gate for signature fields [integration]', () => {
       'custSig',
       makePng(),
     );
-    const res = await exportService.exportInspectionReport(exporter(tenant.id), reportId);
+    const res = await exportService.exportInspectionReport(
+      exporter(tenant.id),
+      reportId,
+    );
     expect(Buffer.isBuffer(res.buffer)).toBe(true);
   });
 
@@ -261,7 +302,11 @@ describe('export gate for signature fields [integration]', () => {
         poNumber: 'PO-SUP',
         templateKey: 'DRILL_PIPE_REPORT',
       });
-      const admin = { id: 'user-admin', tenantId: tenant.id, role: UserRole.ADMIN };
+      const admin = {
+        id: 'user-admin',
+        tenantId: tenant.id,
+        role: UserRole.ADMIN,
+      };
       const supervisor = await prisma.user.create({
         data: {
           tenantId: tenant.id,
@@ -271,12 +316,37 @@ describe('export gate for signature fields [integration]', () => {
         },
       });
 
-      let r = await workflow.transition(admin, created.id, S.RECEIVED, created.version);
-      r = await workflow.transition(admin, created.id, S.READY_FOR_CLEANING, r.version);
-      r = await workflow.transition(admin, created.id, S.READY_FOR_INSPECTION, r.version);
-      r = await workflow.transition(admin, created.id, S.IN_INSPECTION, r.version);
+      let r = await workflow.transition(
+        admin,
+        created.id,
+        S.RECEIVED,
+        created.version,
+      );
+      r = await workflow.transition(
+        admin,
+        created.id,
+        S.READY_FOR_CLEANING,
+        r.version,
+      );
+      r = await workflow.transition(
+        admin,
+        created.id,
+        S.READY_FOR_INSPECTION,
+        r.version,
+      );
+      r = await workflow.transition(
+        admin,
+        created.id,
+        S.IN_INSPECTION,
+        r.version,
+      );
       await seedApprovableSerial(prisma, tenant.id, created.id, 'SN-001');
-      const pending = await workflow.transition(admin, created.id, S.PENDING_APPROVAL, r.version);
+      const pending = await workflow.transition(
+        admin,
+        created.id,
+        S.PENDING_APPROVAL,
+        r.version,
+      );
       await workflow.transition(
         { id: supervisor.id, tenantId: tenant.id, role: UserRole.SUPERVISOR },
         created.id,
@@ -318,7 +388,8 @@ describe('export gate for signature fields [integration]', () => {
     }
 
     it('adopts the approver signature when they registered it after approving, and keeps it', async () => {
-      const { tenant, reportId, supervisor } = await approvedByUnsignedSupervisor();
+      const { tenant, reportId, supervisor } =
+        await approvedByUnsignedSupervisor();
 
       // No signature yet: exports fine, nothing frozen.
       await exportService.exportInspectionReport(exporter(tenant.id), reportId);
@@ -332,9 +403,14 @@ describe('export gate for signature fields [integration]', () => {
         { id: supervisor.id, tenantId: tenant.id },
         makePng(),
       );
-      const res = await exportService.exportInspectionReport(exporter(tenant.id), reportId);
+      const res = await exportService.exportInspectionReport(
+        exporter(tenant.id),
+        reportId,
+      );
       const zip = await JSZip.loadAsync(res.buffer);
-      expect(Object.keys(zip.files).some((n) => n.startsWith('xl/media/'))).toBe(true);
+      expect(
+        Object.keys(zip.files).some((n) => n.startsWith('xl/media/')),
+      ).toBe(true);
 
       const frozen = await prisma.reportSignature.findFirstOrThrow({
         where: { inspectionReportId: reportId, slot: 'field:supSig' },
@@ -355,8 +431,12 @@ describe('export gate for signature fields [integration]', () => {
     });
 
     it('migrating the legacy field to the supervisorSignature role keeps past exports intact', async () => {
-      const { tenant, reportId, supervisor } = await approvedByUnsignedSupervisor();
-      await signatures.saveForUser({ id: supervisor.id, tenantId: tenant.id }, makePng());
+      const { tenant, reportId, supervisor } =
+        await approvedByUnsignedSupervisor();
+      await signatures.saveForUser(
+        { id: supervisor.id, tenantId: tenant.id },
+        makePng(),
+      );
       await exportService.exportInspectionReport(exporter(tenant.id), reportId);
       const legacy = await prisma.reportSignature.findFirstOrThrow({
         where: { inspectionReportId: reportId, slot: 'field:supSig' },
@@ -371,12 +451,16 @@ describe('export gate for signature fields [integration]', () => {
       });
       const def = tpl.definitionJson as unknown as {
         fields: { key: string; role?: string; signer?: string }[];
-        export: { global: { token: string; computed?: string; signature?: string }[] };
+        export: {
+          global: { token: string; computed?: string; signature?: string }[];
+        };
       };
       expect(def.fields.find((f) => f.key === 'supSig')).toMatchObject({
         role: 'supervisorSignature',
       });
-      expect(def.fields.find((f) => f.key === 'supSig')?.signer).toBeUndefined();
+      expect(
+        def.fields.find((f) => f.key === 'supSig')?.signer,
+      ).toBeUndefined();
       expect(def.export.global).toContainEqual({
         token: '{{supSig}}',
         computed: 'supervisorSignature',
@@ -396,9 +480,14 @@ describe('export gate for signature fields [integration]', () => {
       ).toBe(1);
 
       // The export still carries the picture.
-      const res = await exportService.exportInspectionReport(exporter(tenant.id), reportId);
+      const res = await exportService.exportInspectionReport(
+        exporter(tenant.id),
+        reportId,
+      );
       const zip = await JSZip.loadAsync(res.buffer);
-      expect(Object.keys(zip.files).some((n) => n.startsWith('xl/media/'))).toBe(true);
+      expect(
+        Object.keys(zip.files).some((n) => n.startsWith('xl/media/')),
+      ).toBe(true);
 
       // Idempotent.
       await runSupervisorRoleMigration();
@@ -406,7 +495,9 @@ describe('export gate for signature fields [integration]', () => {
         where: { tenantId: tenant.id },
         include: { definitionRevisions: true },
       });
-      expect(again.definitionRevisions).toHaveLength(tpl.definitionRevisions.length);
+      expect(again.definitionRevisions).toHaveLength(
+        tpl.definitionRevisions.length,
+      );
       expect(
         await prisma.reportSignature.count({
           where: { inspectionReportId: reportId, slot: 'supervisorSignature' },
@@ -445,9 +536,27 @@ describe('export gate for signature fields [integration]', () => {
     it('migration: extra legacy fields are re-pointed at the role picture and dropped', async () => {
       const t = await templateWith({
         fields: [
-          { key: 'a', type: 'signature', signer: 'SUPERVISOR', scope: 'header', label: 'A' },
-          { key: 'b', type: 'signature', signer: 'SUPERVISOR', scope: 'header', label: 'B' },
-          { key: 'c', type: 'signature', signer: 'CUSTOMER', scope: 'header', required: true },
+          {
+            key: 'a',
+            type: 'signature',
+            signer: 'SUPERVISOR',
+            scope: 'header',
+            label: 'A',
+          },
+          {
+            key: 'b',
+            type: 'signature',
+            signer: 'SUPERVISOR',
+            scope: 'header',
+            label: 'B',
+          },
+          {
+            key: 'c',
+            type: 'signature',
+            signer: 'CUSTOMER',
+            scope: 'header',
+            required: true,
+          },
         ],
         export: {
           global: [
@@ -466,9 +575,15 @@ describe('export gate for signature fields [integration]', () => {
         export: { global: Record<string, string>[] };
       };
       expect(def.fields.map((f) => f.key)).toEqual(['a', 'c']);
-      expect(def.fields[0]).toMatchObject({ type: 'text', role: 'supervisorSignature' });
+      expect(def.fields[0]).toMatchObject({
+        type: 'text',
+        role: 'supervisorSignature',
+      });
       expect(def.fields[0].signer).toBeUndefined();
-      expect(def.fields[1]).toMatchObject({ type: 'signature', signer: 'CUSTOMER' });
+      expect(def.fields[1]).toMatchObject({
+        type: 'signature',
+        signer: 'CUSTOMER',
+      });
       expect(def.export.global).toEqual([
         { token: '{{a}}', computed: 'supervisorSignature' },
         { token: '{{b}}', signature: 'supervisorSignature' },
@@ -480,8 +595,18 @@ describe('export gate for signature fields [integration]', () => {
     it('migration: when the role is already bound, only the legacy field is re-pointed', async () => {
       const t = await templateWith({
         fields: [
-          { key: 'sup', type: 'text', role: 'supervisorSignature', scope: 'header' },
-          { key: 'a', type: 'signature', signer: 'SUPERVISOR', scope: 'header' },
+          {
+            key: 'sup',
+            type: 'text',
+            role: 'supervisorSignature',
+            scope: 'header',
+          },
+          {
+            key: 'a',
+            type: 'signature',
+            signer: 'SUPERVISOR',
+            scope: 'header',
+          },
         ],
         export: {
           global: [

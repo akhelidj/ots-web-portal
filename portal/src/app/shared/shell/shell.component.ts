@@ -77,7 +77,9 @@ export class ShellComponent {
     const p = this.profile();
     if (!p) return '';
     if (this.isCustomer()) {
-      return this.theme.branding()?.name || p.customer?.name || p.tenant?.name || '';
+      return (
+        this.theme.branding()?.name || p.customer?.name || p.tenant?.name || ''
+      );
     }
     return p.tenant?.name || p.customer?.name || 'Internal';
   });
@@ -104,26 +106,31 @@ export class ShellComponent {
     if (this.syncState() === 'sync-error') {
       return this.lastSyncError() || 'Local changes could not be synchronized';
     }
-    if (!this.isOnline()) return 'Offline — changes are saved on this device';
+    if (!this.isOnline()) return 'Offline. Changes are saved on this device';
     const last = this.lastSyncedAt();
     return last
-      ? `Last synced ${this.formatLastSynced(last)} — click to sync now`
+      ? `Last synced ${this.formatLastSynced(last)}. Click to sync now`
       : 'Click to sync now';
   });
 
   public initials = computed(() => {
     const p = this.profile();
     if (!p) return '';
-    const words = (p.name?.trim() || p.email).split(/[\s@._-]+/).filter(Boolean);
+    const words = (p.name?.trim() || p.email)
+      .split(/[\s@._-]+/)
+      .filter(Boolean);
     const [first = '', second = ''] = words;
-    return (second ? `${first.charAt(0)}${second.charAt(0)}` : first.slice(0, 2)).toUpperCase();
+    return (
+      second ? `${first.charAt(0)}${second.charAt(0)}` : first.slice(0, 2)
+    ).toUpperCase();
   });
 
   public isDevMode = !environment.production;
   public mobileMenuOpen = signal(false);
   public accountMenuOpen = signal(false);
   @ViewChild('accountMenu') private accountMenuRef?: ElementRef<HTMLElement>;
-  @ViewChild('accountButton') private accountButtonRef?: ElementRef<HTMLButtonElement>;
+  @ViewChild('accountButton')
+  private accountButtonRef?: ElementRef<HTMLButtonElement>;
   public readonly APP_ROUTES = AppRoutes;
 
   /** The active route asked for the full-height app frame (`data: { appFrame: true }`):
@@ -194,7 +201,9 @@ export class ShellComponent {
 
   private menuItems(): HTMLElement[] {
     const root = this.accountMenuRef?.nativeElement;
-    return root ? Array.from(root.querySelectorAll<HTMLElement>('[role="menuitem"]')) : [];
+    return root
+      ? Array.from(root.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+      : [];
   }
 
   /** ↑/↓/Home/End move between items; Esc closes back onto the button; Tab leaves. */
@@ -252,7 +261,7 @@ export class ShellComponent {
 
   public onSignOut() {
     this.session.logout();
-    this.router.navigate(['/login']);
+    void this.router.navigate(['/login']);
   }
 
   public async clearSyncErrors() {

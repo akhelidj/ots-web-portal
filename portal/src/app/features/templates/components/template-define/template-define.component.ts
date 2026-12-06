@@ -1,7 +1,6 @@
 import {
   afterNextRender,
   Component,
-  computed,
   ElementRef,
   inject,
   Injector,
@@ -23,9 +22,35 @@ import {
   SignatureSigner,
   StoredDefinition,
 } from '@portal/features/templates/services/admin-templates.service';
-import {
-} from '@portal/features/templates/schemas/definition-to-form-schema';
+import {} from '@portal/core/schemas/definition-to-form-schema';
 import { ToastService } from '@portal/shared/toast/toast.service';
+import {
+  childReportTypeLabel,
+  fieldTypeLabel,
+  FIELD_TYPE_HINTS,
+} from './field-type-labels';
+import {
+  AGGREGATE_OPTIONS,
+  canCompareToField,
+  compareFieldChoices,
+  ConditionDraft,
+  describeDraft,
+  draftComplete,
+  draftFromRule,
+  emptyDraft,
+  isUnary,
+  newCondition,
+  NUMERIC_AGGREGATE_VALUES,
+  OP_LABELS,
+  opsFor,
+  ruleFromDraft,
+  StatFieldInfo,
+  StatisticDraft,
+} from './statistic-drafts';
+import type {
+  ConditionOp,
+  StatisticCondition,
+} from '@portal/core/statistics/statistic-rules';
 
 /**
  * Phase D — the Define-Template wizard, reshaped to a fixed FOUR-step flow that mirrors
@@ -55,17 +80,32 @@ import { ToastService } from '@portal/shared/toast/toast.service';
 /** The repeating region's id — an internal constant (the API ignores `region.id`). */
 const REGION_ID = 'serials';
 
-const FIELD_TYPES: OpsFieldType[] = ['text', 'number', 'boolean', 'select', 'date'];
+const FIELD_TYPES: OpsFieldType[] = [
+  'text',
+  'number',
+  'boolean',
+  'select',
+  'date',
+  'image',
+];
 
-/** A HEADER field may also be a `signature` (a per-report signer's picture); a serial field
- *  may not — a signature is per report, never per serial (server check `signature-header-scope`). */
-const HEADER_FIELD_TYPES: OpsFieldType[] = [...FIELD_TYPES, 'signature'];
+/** A HEADER field may also be a `signature` (a per-report signer's picture) or an
+ *  `object-list` (a repeated name/number list — the tools; the report header offers the
+ *  equipment inventory on it, ADR-0014). A serial field may be neither: a signature is per
+ *  report (server check `signature-header-scope`) and lists are header-only (builder). */
+const HEADER_FIELD_TYPES: OpsFieldType[] = [
+  ...FIELD_TYPES,
+  'object-list',
+  'signature',
+  // Computed from the serials by a rule defined in the Statistics step (ADR-0015).
+  'statistic',
+];
 
 /** The child report types a rework rule may upsert (mirrors the API's ChildReportType). */
 const CHILD_REPORT_TYPES: ChildReportTypeChoice[] = ['REWORK', 'SCRAP', 'HOLD'];
 
 /** The system roles a HEADER field may carry, shown in the Header step's Role select. All
- *  eight are MANDATORY: a definition cannot be saved until every one is mapped to a token (the
+ *  ten are MANDATORY: a definition cannot be saved until every one is mapped to a token (the
  *  server enforces the same via check 4c `roles-mandatory`). `inspectorSignature` /
  *  `supervisorSignature` mark where the inspector's / approving supervisor's account signature
  *  is placed at export — ops picks the token name. */
@@ -78,13 +118,9 @@ export const HEADER_ROLE_OPTIONS: { value: FieldRole; label: string }[] = [
   { value: 'inspectionDate', label: 'Inspection date' },
   { value: 'inspectorSignature', label: 'Inspector signature' },
   { value: 'supervisorSignature', label: 'Supervisor signature' },
+  { value: 'inspectorSignatureDate', label: 'Inspector signature date' },
+  { value: 'supervisorSignatureDate', label: 'Supervisor signature date' },
 ];
-
-/** One trigger-field choice for the rework rule (see the region-mode dropdown). */
-export interface TriggerFieldOption {
-  key: string;
-  label: string;
-}
 
 /**
  * One row of the describe state — one per extracted token. A token is claimed by AT MOST
@@ -112,20 +148,57 @@ export interface DescribeRow {
   signer: SignatureSigner | '';
 }
 
-export type WizardStepKey = 'detect' | 'header' | 'serial' | 'review';
+export type WizardStepKey =
+  'detect' | 'header' | 'serial' | 'statistics' | 'followup' | 'review';
 
 export interface WizardStep {
   key: WizardStepKey;
   label: string;
 }
 
-/** The fixed four-step sequence — no dynamic/optional steps any more. */
-const STEPS: WizardStep[] = [
+/** The base five-step sequence. Statistics is spliced in before Follow-up only when a
+ *  metadata field has type `statistic` (see `steps`), so templates without them skip it.
+ *  Follow-up is always shown: its first question is simply "do you want one?". */
+const BASE_STEPS: WizardStep[] = [
   { key: 'detect', label: 'Detect Tokens' },
   { key: 'header', label: 'Metadata' },
   { key: 'serial', label: 'Serial' },
+  { key: 'followup', label: 'Follow-up' },
   { key: 'review', label: 'Review & Save' },
 ];
+const STATISTICS_STEP: WizardStep = { key: 'statistics', label: 'Statistics' };
+
+/** Plain-language guide shown at the top of every step: the question the author is
+ *  answering and what to do about it. Copy only — no behaviour hangs off it. */
+export const STEP_GUIDE: Record<
+  WizardStepKey,
+  { question: string; hint: string }
+> = {
+  detect: {
+    question: 'Did we find the right fields?',
+    hint: 'Check the list against your workbook, then continue.',
+  },
+  header: {
+    question: 'Which fields describe the whole report?',
+    hint: 'Tick the report-level fields and name each one. Map every system role.',
+  },
+  serial: {
+    question: 'What is recorded for each serial?',
+    hint: 'Keep the fields inspectors fill in per serial, and pick the Serial Number.',
+  },
+  statistics: {
+    question: 'How should each statistic be calculated?',
+    hint: 'Describe a rule for every statistic field; it is computed from the serials.',
+  },
+  followup: {
+    question: 'Should a follow-up report be raised automatically?',
+    hint: 'Optional. Choose which serials get one (for example a rework report). Skip it if you do not need it.',
+  },
+  review: {
+    question: 'Ready to save?',
+    hint: 'Name the template, set the export option, then check the summary.',
+  },
+};
 
 @Component({
   selector: 'app-template-define',
@@ -145,7 +218,28 @@ export class TemplateDefineComponent implements OnInit {
   public readonly headerFieldTypes = HEADER_FIELD_TYPES;
   public readonly childReportTypes = CHILD_REPORT_TYPES;
   public readonly headerRoleOptions = HEADER_ROLE_OPTIONS;
-  public readonly steps = STEPS;
+  public readonly aggregateOptions = AGGREGATE_OPTIONS;
+  public readonly opLabels = OP_LABELS;
+  public readonly typeLabel = fieldTypeLabel;
+  public readonly childTypeLabel = childReportTypeLabel;
+
+  /** "Text — Any words or letters", for the type dropdowns. */
+  public typeOptionLabel(type: string): string {
+    const hint = FIELD_TYPE_HINTS[type];
+    return hint ? `${fieldTypeLabel(type)}: ${hint}` : fieldTypeLabel(type);
+  }
+
+  /** What a field is, in plain words, for the Review chips: its system role's name, else
+   *  its friendly type. */
+  public kindLabel(row: DescribeRow): string {
+    if (row.role === 'serialNumber') return 'Serial number';
+    if (row.role) {
+      return (
+        HEADER_ROLE_OPTIONS.find((o) => o.value === row.role)?.label ?? row.role
+      );
+    }
+    return fieldTypeLabel(row.type);
+  }
 
   public templateId = '';
 
@@ -156,10 +250,11 @@ export class TemplateDefineComponent implements OnInit {
   // already notified by the DOM event, and two-way binding needs a plain field).
   public displayName = '';
   public reworkEnabled = false;
+  /** Which serials raise the follow-up report — the SAME condition list as a statistic's
+   *  (ADR-0017), edited by the same shared editor in the Follow-up step. */
+  public reworkDraft: StatisticDraft = emptyDraft();
   /** The sheet holds ONE serial: export emits one file per serial (`region.singleSerial`). */
   public singleSerial = false;
-  public reworkField = '';
-  public reworkEquals = '';
   public reworkChildType: ChildReportTypeChoice = 'REWORK';
   public reworkSuffix = '';
 
@@ -196,17 +291,101 @@ export class TemplateDefineComponent implements OnInit {
 
   public readonly currentStep = signal(0);
 
-  public readonly activeStep = computed<WizardStep>(() => {
-    const i = Math.min(Math.max(this.currentStep(), 0), STEPS.length - 1);
-    // The clamped index is always in range; the fallback is only for the type checker
-    // (noUncheckedIndexedAccess). STEPS always starts with `detect`.
-    return STEPS[i] ?? { key: 'detect', label: 'Detect Tokens' };
-  });
+  /** The wizard's steps: the base five, plus Statistics before Follow-up when a metadata
+   *  field is a `statistic`. A METHOD (like the other row-derived checks): rows are edited in
+   *  place through ngModel, so a cached signal derivation would never see a type change. */
+  public steps(): WizardStep[] {
+    return this.rows().some((r) => r.header && r.type === 'statistic')
+      ? [...BASE_STEPS.slice(0, -2), STATISTICS_STEP, ...BASE_STEPS.slice(-2)]
+      : BASE_STEPS;
+  }
 
-  public readonly isFirstStep = computed(() => this.currentStep() === 0);
-  public readonly isLastStep = computed(
-    () => this.currentStep() >= STEPS.length - 1,
-  );
+  public activeStep(): WizardStep {
+    const steps = this.steps();
+    const i = Math.min(Math.max(this.currentStep(), 0), steps.length - 1);
+    // The clamped index is always in range; the fallback is only for the type checker
+    // (noUncheckedIndexedAccess). The steps always start with `detect`.
+    return steps[i] ?? { key: 'detect', label: 'Detect Tokens' };
+  }
+
+  public guide(): { question: string; hint: string } {
+    return STEP_GUIDE[this.activeStep().key];
+  }
+
+  /** The step after the current one, for the "Next: …" button. */
+  public nextStepLabel(): string {
+    return this.steps()[this.currentStep() + 1]?.label ?? '';
+  }
+
+  /** A step is "done" once the author has moved past it (and it is valid). */
+  public isStepDone(i: number): boolean {
+    const step = this.steps()[i];
+    return !!step && i < this.currentStep() && this.stepValid(step.key);
+  }
+
+  /** The rail lets the author jump back freely, and forward only as far as every step in
+   *  between is valid — the same gate Next applies, never a way around it. */
+  public canJumpTo(i: number): boolean {
+    const steps = this.steps();
+    if (i < 0 || i >= steps.length || i === this.currentStep()) return false;
+    if (i < this.currentStep()) return true;
+    return steps
+      .slice(this.currentStep(), i)
+      .every((st) => this.stepValid(st.key));
+  }
+
+  public jumpTo(i: number): void {
+    if (!this.canJumpTo(i)) return;
+    this.currentStep.set(i);
+    this.onStepEntered();
+  }
+
+  /** Why Next is disabled right now, in the author's words — shown beside the button. */
+  public blockedReason(): string {
+    switch (this.activeStep().key) {
+      case 'header':
+        return this.headerStepValid()
+          ? ''
+          : 'Give every ticked metadata field a label.';
+      case 'serial':
+        if (this.serialRows().length === 0) {
+          return 'Include at least one serial field.';
+        }
+        if (this.serialMarkerRow() === undefined) {
+          return 'Mark one field as the Serial Number.';
+        }
+        return this.serialStepValid()
+          ? ''
+          : 'Give every included serial field a label.';
+      case 'statistics':
+        return this.statisticsStepValid()
+          ? ''
+          : 'Finish the rule for every statistic.';
+      case 'followup':
+        return this.followUpStepValid()
+          ? ''
+          : 'Add at least one condition, and finish each one.';
+      default:
+        return '';
+    }
+  }
+
+  /** The eight system roles with whether each is mapped yet — drives the checklist. */
+  public roleChecklist(): { label: string; assigned: boolean }[] {
+    const missing = new Set(this.missingHeaderRoles());
+    return HEADER_ROLE_OPTIONS.map((o) => ({
+      label: o.label,
+      assigned: !missing.has(o.value),
+    }));
+  }
+
+  public isFirstStep(): boolean {
+    return this.currentStep() === 0;
+  }
+
+  public isLastStep(): boolean {
+    return this.currentStep() >= this.steps().length - 1;
+  }
 
   async ngOnInit(): Promise<void> {
     this.templateId = this.route.snapshot.paramMap.get('id') ?? '';
@@ -223,10 +402,15 @@ export class TemplateDefineComponent implements OnInit {
       // authoring flow, unchanged.
       const detail = await this.templatesService.getDefinition(this.templateId);
       this.rejectionReason.set(
-        detail.approvalStatus === 'REJECTED' ? (detail.rejectionReason ?? '') : null,
+        detail.approvalStatus === 'REJECTED'
+          ? (detail.rejectionReason ?? '')
+          : null,
       );
       this.prefilledFromVersion.set(null);
-      if (this.isDefined(detail.definitionJson) && detail.approvalStatus !== 'REJECTED') {
+      if (
+        this.isDefined(detail.definitionJson) &&
+        detail.approvalStatus !== 'REJECTED'
+      ) {
         this.hydrateFromDefinition(detail.definitionJson);
         // Signal write LAST — flips the view to the recap and schedules the CD pass that
         // renders it (also flushing the scalar fields hydrateFromDefinition set).
@@ -241,7 +425,9 @@ export class TemplateDefineComponent implements OnInit {
           this.prefillRows(rows, detail.definitionJson);
         } else if (detail.previousDefinition) {
           this.prefillRows(rows, detail.previousDefinition.definitionJson);
-          this.prefilledFromVersion.set(detail.previousDefinition.templateVersion);
+          this.prefilledFromVersion.set(
+            detail.previousDefinition.templateVersion,
+          );
         }
         this.rows.set(rows);
         this.ensureSerialMarkerDefault();
@@ -298,6 +484,7 @@ export class TemplateDefineComponent implements OnInit {
     this.displayName = def.displayName ?? '';
     this.singleSerial = def.regions?.[0]?.singleSerial === true;
     this.hydrateRework(def);
+    this.hydrateStatistics(def);
   }
 
   /**
@@ -309,7 +496,8 @@ export class TemplateDefineComponent implements OnInit {
   private prefillRows(rows: DescribeRow[], def: StoredDefinition): void {
     const markerToken = this.markerTokenFromExport(def);
     const byKey = new Map((def.fields ?? []).map((f) => [f.key, f]));
-    const strip = (t: string) => t.replace(/^\{\{\s*/, '').replace(/\s*\}\}$/, '');
+    const strip = (t: string) =>
+      t.replace(/^\{\{\s*/, '').replace(/\s*\}\}$/, '');
     let matched = 0;
     for (const row of rows) {
       const field =
@@ -325,7 +513,9 @@ export class TemplateDefineComponent implements OnInit {
       row.type = field.type ?? 'text';
       row.required = !!field.required;
       row.section = field.section ?? '';
-      row.optionsText = Array.isArray(field.options) ? field.options.join(', ') : '';
+      row.optionsText = Array.isArray(field.options)
+        ? field.options.join(', ')
+        : '';
       row.role = field.role ?? '';
       row.signer = field.signer ?? '';
       if (field.role === 'serialNumber') this.markerTouched = true;
@@ -333,9 +523,22 @@ export class TemplateDefineComponent implements OnInit {
     if (matched === 0) return;
     this.displayName = def.displayName ?? '';
     this.hydrateRework(def);
-    if (this.reworkEnabled && !rows.some((r) => strip(r.token) === this.reworkField)) {
+    // The follow-up rule only survives when every field it tests is still a serial field.
+    const serialKeys = new Set(
+      rows
+        .filter((r) => r.serial && !r.header && r.role !== 'serialNumber')
+        .map((r) => strip(r.token)),
+    );
+    if (
+      this.reworkEnabled &&
+      !this.reworkDraft.conditions.every(
+        (c) =>
+          serialKeys.has(c.field) &&
+          (c.rhs !== 'field' || serialKeys.has(c.valueField)),
+      )
+    ) {
       this.reworkEnabled = false;
-      this.reworkField = '';
+      this.reworkDraft = emptyDraft();
     }
   }
 
@@ -345,27 +548,66 @@ export class TemplateDefineComponent implements OnInit {
   private markerTokenFromExport(def: StoredDefinition): string | undefined {
     const regionId = def.regions?.[0]?.id ?? REGION_ID;
     const byRegion = def.export?.regions?.[regionId];
-    const entry = byRegion?.find((e) => e.source === 'rowSerial') ?? byRegion?.[0];
+    const entry =
+      byRegion?.find((e) => e.source === 'rowSerial') ?? byRegion?.[0];
     return entry?.token;
   }
 
+  /** Load the stored statistic rules into editable drafts (read-only recap, a rejected
+   *  version's edit, or an upgrade pre-fill). */
+  private hydrateStatistics(def: StoredDefinition): void {
+    this.statDrafts.clear();
+    for (const rule of def.statistics ?? []) {
+      this.statDrafts.set(rule.field, draftFromRule(rule));
+    }
+  }
+
   /** Reverse-map the stored rework rule (`rules[0]`, the interpreter's `when`/`then` shape)
-   *  back onto the recap's scalar fields. Absent/malformed → no rule. */
+   *  back onto the Follow-up step. Both stored triggers load: the condition list (ADR-0017)
+   *  and the original single `field eq value` (shown as one "is" condition). Absent or
+   *  malformed -> no rule. */
   private hydrateRework(def: StoredDefinition): void {
     const rule = Array.isArray(def.rules) ? def.rules[0] : undefined;
     const r = (rule ?? {}) as {
-      when?: { field?: string; value?: unknown };
+      when?: {
+        field?: string;
+        value?: unknown;
+        combinator?: 'and' | 'or';
+        conditions?: StatisticCondition[];
+      };
       then?: { childType?: string; reportNumberSuffix?: string };
     };
-    const field = r.when?.field;
     const childType = r.then?.childType;
-    if (!field || !childType) {
+    const when = r.when;
+    let draft: StatisticDraft | undefined;
+    if (when?.conditions && when.combinator) {
+      draft = draftFromRule({
+        field: '',
+        aggregate: 'count',
+        combinator: when.combinator,
+        conditions: when.conditions,
+      });
+    } else if (when?.field) {
+      draft = draftFromRule({
+        field: '',
+        aggregate: 'count',
+        combinator: 'and',
+        conditions: [
+          {
+            field: when.field,
+            op: 'eq',
+            value: when.value == null ? '' : String(when.value),
+          },
+        ],
+      });
+    }
+    if (!draft || !childType) {
       this.reworkEnabled = false;
+      this.reworkDraft = emptyDraft();
       return;
     }
     this.reworkEnabled = true;
-    this.reworkField = field;
-    this.reworkEquals = r.when?.value == null ? '' : String(r.when.value);
+    this.reworkDraft = draft;
     this.reworkChildType = CHILD_REPORT_TYPES.includes(
       childType as ChildReportTypeChoice,
     )
@@ -488,6 +730,11 @@ export class TemplateDefineComponent implements OnInit {
   public onTypeChange(row: DescribeRow): void {
     row.signer = row.type === 'signature' ? 'CUSTOMER' : '';
     if (row.type === 'signature') row.required = true;
+    // A statistic is computed: never required, never a system role.
+    if (row.type === 'statistic') {
+      row.required = false;
+      row.role = '';
+    }
     this.clearSubmitFeedback();
   }
 
@@ -535,9 +782,10 @@ export class TemplateDefineComponent implements OnInit {
    *  server forbids a `signature`-typed field from carrying a role — check
    *  `signature-no-role`), but they place a signature picture, so they read as "signature". */
   public roledTypeLabel(row: DescribeRow): string {
-    return row.role === 'inspectorSignature' || row.role === 'supervisorSignature'
-      ? 'signature'
-      : row.type;
+    return row.role === 'inspectorSignature' ||
+      row.role === 'supervisorSignature'
+      ? 'Signature'
+      : fieldTypeLabel(row.type);
   }
 
   /**
@@ -593,20 +841,6 @@ export class TemplateDefineComponent implements OnInit {
     return token.replace(/^\{\{\s*/, '').replace(/\s*\}\}$/, '');
   }
 
-  /**
-   * The fields eligible as a rework trigger — the included SERIAL fields (what the
-   * interpreter matches on), minus the `serialNumber` marker (an identity, not a datum).
-   * A METHOD so it reflects in-place row edits by the time the author reaches Review.
-   */
-  public triggerFieldOptions(): TriggerFieldOption[] {
-    return this.serialRows()
-      .filter((r) => r.role !== 'serialNumber')
-      .map((r) => ({
-        key: this.stripToken(r.token),
-        label: r.label.trim() || r.token,
-      }));
-  }
-
   // ---------------------------------------------------------------------------
   // Per-step validity — ONE source of truth (gates "Next"; `submit()` reuses these).
   // ---------------------------------------------------------------------------
@@ -657,6 +891,164 @@ export class TemplateDefineComponent implements OnInit {
     return serial.filter((r) => r.role === 'serialNumber').length === 1;
   }
 
+  // ---------------------------------------------------------------------------
+  // Statistics step (ADR-0015) — one rule per `statistic` metadata field.
+  // ---------------------------------------------------------------------------
+
+  /** Rule drafts keyed by the statistic field's key (its token without braces). */
+  private readonly statDrafts = new Map<string, StatisticDraft>();
+
+  /** The metadata fields of type `statistic` — one rule is defined for each. */
+  public statisticRows(): DescribeRow[] {
+    return this.headerRows().filter((r) => r.type === 'statistic');
+  }
+
+  /** The rule draft for a statistic field (created empty on first use). */
+  public draftFor(row: DescribeRow): StatisticDraft {
+    const key = this.stripToken(row.token);
+    let draft = this.statDrafts.get(key);
+    if (!draft) {
+      draft = emptyDraft();
+      this.statDrafts.set(key, draft);
+    }
+    return draft;
+  }
+
+  /** The serial fields a rule may read: every included serial field except the serial
+   *  number itself and the types that carry no comparable value. */
+  public statFields(): StatFieldInfo[] {
+    return this.serialRows()
+      .filter(
+        (r) =>
+          r.role !== 'serialNumber' &&
+          r.type !== 'signature' &&
+          r.type !== 'object-list' &&
+          r.type !== 'image' &&
+          r.type !== 'statistic',
+      )
+      .map((r) => ({
+        key: this.stripToken(r.token),
+        label: r.label.trim() || r.token,
+        type: r.type,
+        options: r.optionsText
+          .split(',')
+          .map((s) => s.trim())
+          .filter((s) => s.length > 0),
+      }));
+  }
+
+  public numberFields(): StatFieldInfo[] {
+    return this.statFields().filter((f) => f.type === 'number');
+  }
+
+  public needsNumberField(draft: StatisticDraft): boolean {
+    return NUMERIC_AGGREGATE_VALUES.includes(draft.aggregate);
+  }
+
+  public addCondition(draft: StatisticDraft): void {
+    draft.conditions.push(newCondition(this.statFields()[0]));
+    this.clearSubmitFeedback();
+  }
+
+  public removeCondition(draft: StatisticDraft, index: number): void {
+    draft.conditions.splice(index, 1);
+    this.clearSubmitFeedback();
+  }
+
+  public fieldInfo(key: string): StatFieldInfo | undefined {
+    return this.statFields().find((f) => f.key === key);
+  }
+
+  /** The native input that fits the tested field: number, date picker, or plain text. */
+  public valueInputType(cond: ConditionDraft): 'number' | 'date' | 'text' {
+    const type = this.fieldInfo(cond.field)?.type;
+    return type === 'number' ? 'number' : type === 'date' ? 'date' : 'text';
+  }
+
+  public opsForCondition(cond: ConditionDraft): ConditionOp[] {
+    return opsFor(this.fieldInfo(cond.field)?.type ?? 'text');
+  }
+
+  /** Picking another field resets the rest of the condition — the old operator/value may not
+   *  fit the new field's type. */
+  public onConditionFieldChange(cond: ConditionDraft): void {
+    const fresh = newCondition(this.fieldInfo(cond.field));
+    Object.assign(cond, fresh, { field: cond.field });
+    this.clearSubmitFeedback();
+  }
+
+  public onConditionOpChange(cond: ConditionDraft): void {
+    if (!canCompareToField(cond.op)) cond.rhs = 'value';
+    if (isUnary(cond.op) || cond.op === 'in') {
+      cond.value = '';
+      cond.valueField = '';
+    }
+    if (cond.op !== 'in') cond.values = [];
+    this.clearSubmitFeedback();
+  }
+
+  public isUnaryOp(op: string): boolean {
+    return isUnary(op);
+  }
+
+  public canCompareField(cond: ConditionDraft): boolean {
+    return (
+      canCompareToField(cond.op) &&
+      compareFieldChoices(cond, this.statFields()).length > 0
+    );
+  }
+
+  public compareChoices(cond: ConditionDraft): StatFieldInfo[] {
+    return compareFieldChoices(cond, this.statFields());
+  }
+
+  public toggleConditionValue(cond: ConditionDraft, option: string): void {
+    cond.values = cond.values.includes(option)
+      ? cond.values.filter((v) => v !== option)
+      : [...cond.values, option];
+    this.clearSubmitFeedback();
+  }
+
+  /** Statistics step: every statistic has a complete rule over fields that still exist. */
+  public statisticsStepValid(): boolean {
+    const fields = this.statFields();
+    return this.statisticRows().every((r) =>
+      draftComplete(this.draftFor(r), fields),
+    );
+  }
+
+  /** Follow-up step: when on, at least one condition, each complete over fields that still
+   *  exist. Off -> nothing to check. */
+  public followUpStepValid(): boolean {
+    if (!this.reworkEnabled) return true;
+    return (
+      this.reworkDraft.conditions.length > 0 &&
+      draftComplete(this.reworkDraft, this.statFields())
+    );
+  }
+
+  /** The follow-up trigger in words ("where EMI is FAIL OR Wall is less than 8"). */
+  public followUpSummary(): string {
+    return describeDraft(this.reworkDraft, this.statFields()).replace(
+      /^.*?: /,
+      '',
+    );
+  }
+
+  /** Turning the follow-up on starts with one blank condition, so the author lands on
+   *  something to fill in rather than an empty list. */
+  public onFollowUpToggled(): void {
+    if (this.reworkEnabled && this.reworkDraft.conditions.length === 0) {
+      this.addCondition(this.reworkDraft);
+    }
+    this.clearSubmitFeedback();
+  }
+
+  /** Plain-English summary of one statistic's rule, for the Review recap. */
+  public statisticSummary(row: DescribeRow): string {
+    return describeDraft(this.draftFor(row), this.statFields());
+  }
+
   public stepValid(key: WizardStepKey): boolean {
     switch (key) {
       case 'detect':
@@ -665,6 +1057,10 @@ export class TemplateDefineComponent implements OnInit {
         return this.headerStepValid();
       case 'serial':
         return this.serialStepValid();
+      case 'statistics':
+        return this.statisticsStepValid();
+      case 'followup':
+        return this.followUpStepValid();
       case 'review':
         return this.canSave();
     }
@@ -676,7 +1072,7 @@ export class TemplateDefineComponent implements OnInit {
 
   public next(): void {
     if (!this.canGoNext()) return;
-    if (this.currentStep() < STEPS.length - 1) {
+    if (this.currentStep() < this.steps().length - 1) {
       this.currentStep.update((s) => s + 1);
       this.onStepEntered();
     }
@@ -740,6 +1136,8 @@ export class TemplateDefineComponent implements OnInit {
     return (
       this.headerStepValid() &&
       this.serialStepValid() &&
+      this.statisticsStepValid() &&
+      this.followUpStepValid() &&
       this.missingHeaderRoles().length === 0
     );
   }
@@ -794,10 +1192,17 @@ export class TemplateDefineComponent implements OnInit {
     if (this.displayName.trim()) {
       dto.displayName = this.displayName.trim();
     }
+    const statRows = this.statisticRows();
+    if (statRows.length > 0) {
+      dto.statistics = statRows.map((r) =>
+        ruleFromDraft(this.stripToken(r.token), this.draftFor(r)),
+      );
+    }
     if (this.reworkEnabled) {
+      const trigger = ruleFromDraft('', this.reworkDraft);
       dto.reworkRule = {
-        field: this.reworkField,
-        equals: this.reworkEquals.trim(),
+        combinator: trigger.combinator,
+        conditions: trigger.conditions,
         childType: this.reworkChildType,
       };
       // Always suffixed: a bare suffix would give the child the parent's exact number.
@@ -854,7 +1259,10 @@ export class TemplateDefineComponent implements OnInit {
   private async persist(): Promise<void> {
     this.isSubmitting.set(true);
     try {
-      await this.templatesService.defineTemplate(this.templateId, this.buildDto());
+      await this.templatesService.defineTemplate(
+        this.templateId,
+        this.buildDto(),
+      );
       this.success.set(true);
       // Save landed — leave the wizard for the templates list and carry the confirmation
       // there as a toast (app-level, survives the navigation), rather than stranding the
@@ -865,9 +1273,12 @@ export class TemplateDefineComponent implements OnInit {
       );
       await this.navigateToList();
     } catch (e: unknown) {
-      const body = (e as { error?: { check?: string; message?: string } })?.error;
+      const body = (e as { error?: { check?: string; message?: string } })
+        ?.error;
       this.failedCheck.set(body?.check ?? '');
-      this.submitError.set(this.errorMessage(e, 'Failed to save the definition.'));
+      this.submitError.set(
+        this.errorMessage(e, 'Failed to save the definition.'),
+      );
       this.scrollWizardToTop();
     } finally {
       this.isSubmitting.set(false);
@@ -875,7 +1286,7 @@ export class TemplateDefineComponent implements OnInit {
   }
 
   public backToList(): void {
-    this.navigateToList();
+    void this.navigateToList();
   }
 
   // Relative to the role area this page is mounted under (/admin or /supervisor):

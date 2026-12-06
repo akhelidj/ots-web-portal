@@ -4,7 +4,7 @@
   "projectType": "application",
   "prefix": "app",
   "sourceRoot": "portal/src",
-  "tags": [],
+  "tags": ["scope:portal"],
   "targets": {
     "build": {
       "executor": "@angular/build:application",
@@ -69,8 +69,17 @@
       "defaultConfiguration": "development",
       "dependsOn": ["sync-version"]
     },
-    "lint": {
-      "executor": "@nx/eslint:lint"
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^default", "{workspaceRoot}/tsconfig.base.json"],
+      "options": {
+        "commands": [
+          "tsc -p portal/tsconfig.app.json --noEmit",
+          "tsc -p portal/tsconfig.spec.json --noEmit"
+        ],
+        "parallel": false
+      }
     },
     "test": {
       "executor": "@nx/jest:jest",

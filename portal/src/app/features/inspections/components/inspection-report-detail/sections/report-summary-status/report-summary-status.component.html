@@ -1,0 +1,136 @@
+<div class="space-y-6">
+  <!-- Where the report stands -->
+  <ol
+    class="flex flex-wrap items-center gap-x-2 gap-y-2"
+    aria-label="Report stage"
+    data-testid="summary-stages"
+  >
+    @for (s of stages(); track s.label) {
+      <li
+        class="flex items-center gap-2 text-xs"
+        [attr.aria-current]="s.state === 'current' ? 'step' : null"
+        [attr.data-state]="s.state"
+      >
+        <span
+          class="inline-flex h-5 w-5 items-center justify-center rounded-full border text-[10px] font-bold"
+          [ngClass]="{
+            'bg-primary text-white border-primary': s.state === 'current',
+            'bg-primary/10 text-primary border-primary/30': s.state === 'done',
+            'border-neutral-300 text-neutral-400': s.state === 'upcoming',
+          }"
+          aria-hidden="true"
+        >
+          {{ s.state === 'done' ? '✓' : '' }}
+        </span>
+        <span
+          [ngClass]="
+            s.state === 'current'
+              ? 'font-semibold text-neutral-900'
+              : s.state === 'done'
+                ? 'text-neutral-600'
+                : 'text-neutral-400'
+          "
+          >{{ s.label }}</span
+        >
+        <span class="text-neutral-300" aria-hidden="true">›</span>
+      </li>
+    }
+  </ol>
+  @if (offTrack()) {
+    <p class="text-xs text-warning-dark" data-testid="summary-off-track">
+      This report is currently {{ status().replace('_', ' ') | lowercase }}.
+    </p>
+  }
+
+  <!-- What stands in the way -->
+  <section aria-labelledby="summary-next-heading">
+    <h3
+      id="summary-next-heading"
+      class="text-sm font-semibold text-neutral-900"
+    >
+      Next step
+    </h3>
+    @if (blockers().length) {
+      <ul class="mt-2 space-y-2" data-testid="summary-blockers">
+        @for (b of blockers(); track b.message) {
+          <li>
+            <button
+              type="button"
+              class="flex w-full items-start gap-2 rounded-lg border px-3 py-2 text-left text-sm hover:bg-neutral-50"
+              [ngClass]="
+                b.level === 'BLOCKER'
+                  ? 'border-error/30 text-error-dark'
+                  : 'border-warning/30 text-warning-dark'
+              "
+              (click)="openTab.emit(b.tab)"
+            >
+              <span class="flex-1">{{ b.message }}</span>
+              <span class="shrink-0 text-xs underline">{{
+                b.tab === 'specs' ? 'Open Specs' : 'Open Pipes'
+              }}</span>
+            </button>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="mt-1 text-sm text-neutral-600" data-testid="summary-clear">
+        Nothing is blocking this report.
+      </p>
+    }
+  </section>
+
+  <!-- Progress -->
+  <dl
+    class="grid grid-cols-2 gap-3 lg:grid-cols-4"
+    data-testid="summary-progress"
+  >
+    <div class="rounded-lg border border-neutral-200 p-3">
+      <dt class="detail-label">Pipes</dt>
+      <dd class="text-xl font-semibold text-neutral-900">
+        {{ serialCount() }}
+      </dd>
+    </div>
+    <div class="rounded-lg border border-neutral-200 p-3">
+      <dt class="detail-label">With a result</dt>
+      <dd class="text-xl font-semibold text-neutral-900">
+        {{ decided()
+        }}<span class="text-sm text-neutral-400"> / {{ serialCount() }}</span>
+      </dd>
+      @if (dispositions().length) {
+        <dd class="mt-1 text-xs text-neutral-500">
+          @for (d of dispositions(); track d[0]; let last = $last) {
+            {{ d[1] }} {{ d[0] | lowercase }}{{ last ? '' : ' · ' }}
+          }
+        </dd>
+      }
+    </div>
+    @if (showApprovals()) {
+      <div class="rounded-lg border border-neutral-200 p-3">
+        <dt class="detail-label">Awaiting approval</dt>
+        <dd class="text-xl font-semibold text-neutral-900">
+          {{ pendingApprovals() }}
+        </dd>
+        @if (pendingApprovals() > 0) {
+          <dd class="mt-1">
+            <button
+              type="button"
+              class="text-xs text-primary underline"
+              (click)="openTab.emit('approvals')"
+            >
+              Open Approvals
+            </button>
+          </dd>
+        }
+      </div>
+    }
+    <div class="rounded-lg border border-neutral-200 p-3">
+      <dt class="detail-label">People</dt>
+      <dd class="text-sm text-neutral-900">
+        Inspected by {{ inspectedBy() || 'N/A' }}
+      </dd>
+      <dd class="text-sm text-neutral-900">
+        Approved by {{ approvedBy() || 'N/A' }}
+      </dd>
+    </div>
+  </dl>
+</div>

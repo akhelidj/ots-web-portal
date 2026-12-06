@@ -26,7 +26,13 @@ const STORED: StoredDefinition = {
   displayName: 'Casing Report',
   regions: [{ id: 'serials', label: 'Serials', chunkSize: null }],
   fields: [
-    { key: 'poNumber', label: 'PO Number', type: 'text', required: false, scope: 'header' },
+    {
+      key: 'poNumber',
+      label: 'PO Number',
+      type: 'text',
+      required: false,
+      scope: 'header',
+    },
     {
       key: 'sn',
       label: 'Serial Number',
@@ -133,8 +139,10 @@ describe('TemplateDefineComponent — read-only recap for a defined template', (
 
     // Rework rule read back from rules[0].
     expect(c.reworkEnabled).toBe(true);
-    expect(c.reworkField).toBe('emi');
-    expect(c.reworkEquals).toBe('REWORK');
+    expect(c.reworkDraft.combinator).toBe('and');
+    expect(c.reworkDraft.conditions).toEqual([
+      expect.objectContaining({ field: 'emi', op: 'eq', value: 'REWORK' }),
+    ]);
     expect(c.reworkChildType).toBe('REWORK');
     expect(c.reworkSuffix).toBe('_rw');
 
@@ -147,7 +155,14 @@ describe('TemplateDefineComponent — read-only recap for a defined template', (
   it('hydrates singleSerial from the stored region and shows it in the recap', async () => {
     const f = await render({
       ...STORED,
-      regions: [{ id: 'serials', label: 'Serials', chunkSize: null, singleSerial: true }],
+      regions: [
+        {
+          id: 'serials',
+          label: 'Serials',
+          chunkSize: null,
+          singleSerial: true,
+        },
+      ],
     });
     expect(f.componentInstance.singleSerial).toBe(true);
     expect(q(f, '[data-testid="recap-single-serial"]')?.textContent).toContain(
@@ -161,7 +176,7 @@ describe('TemplateDefineComponent — read-only recap for a defined template', (
     expect(q(f, '[data-testid="readonly-recap"]')).not.toBeNull();
     // None of the authoring affordances exist in the DOM.
     expect(q(f, '[data-testid="wizard-next"]')).toBeNull();
-    expect(text(f)).not.toContain('Step 1 of 4');
+    expect(text(f)).not.toContain('Step 1 of 5');
     expect(text(f)).not.toContain('Save Definition');
 
     // Even a direct call cannot save from read-only mode.

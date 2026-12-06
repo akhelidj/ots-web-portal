@@ -37,7 +37,9 @@ describe('InspectionReportTransitionHistoryComponent — squared static marker (
   }
 
   /** The colored inner marker div for the single rendered timeline row. */
-  const marker = (f: ComponentFixture<InspectionReportTransitionHistoryComponent>) =>
+  const marker = (
+    f: ComponentFixture<InspectionReportTransitionHistoryComponent>,
+  ) =>
     (f.nativeElement as HTMLElement).querySelector(
       '.h-2.w-2',
     ) as HTMLElement | null;
@@ -82,5 +84,35 @@ describe('InspectionReportTransitionHistoryComponent — squared static marker (
     expect(ring.classList.contains('rounded-none')).toBe(true);
     expect(ring.classList.contains('rounded-full')).toBe(false);
     expect(ring.classList.contains('group-hover:scale-110')).toBe(true);
+  });
+});
+
+describe('InspectionReportTransitionHistoryComponent — who acted', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  async function render(showNames: boolean) {
+    TestBed.configureTestingModule({
+      imports: [InspectionReportTransitionHistoryComponent],
+    });
+    const fixture = TestBed.createComponent(
+      InspectionReportTransitionHistoryComponent,
+    );
+    fixture.componentInstance.logs = [log('RECEIVED')];
+    fixture.componentInstance.showNames = showNames;
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  it('names who acted by default', async () => {
+    expect(await render(true)).toContain('Tester');
+  });
+
+  it('shows the stages but never a name when names are off (customer screens)', async () => {
+    const text = await render(false);
+    expect(text).not.toContain('Tester');
+    expect(text).not.toContain('System');
+    expect(text).toContain('DRAFT');
+    expect(text).toContain('RECEIVED');
   });
 });

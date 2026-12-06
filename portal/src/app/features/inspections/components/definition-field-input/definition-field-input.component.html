@@ -5,21 +5,28 @@
   <span class="field-label-compact block">{{ field.label }}</span>
   <div class="space-y-2">
     @for (row of rows.controls; track $index; let i = $index) {
-      <div class="flex gap-2" [formGroup]="asGroup(row)">
-        <input
-          type="text"
-          formControlName="name"
-          placeholder="Name"
-          class="field-control text-sm"
-          [attr.data-testid]="testid(field.key + '-name-' + i)"
-        />
-        <input
-          type="text"
-          formControlName="number"
-          placeholder="Number / S/N"
-          class="field-control text-sm w-32"
-          [attr.data-testid]="testid(field.key + '-number-' + i)"
-        />
+      <div class="flex items-center gap-2" [formGroup]="asGroup(row)">
+        @if (hasBatchNumber(row)) {
+          <!-- Picked from the inventory: the label and its batch number, as plain text.
+               Only a supervisor or admin can change a batch number (Equipment page). -->
+          <span
+            class="flex-1 min-w-0 text-sm text-neutral-900 truncate"
+            [attr.data-testid]="testid(field.key + '-item-' + i)"
+          >
+            {{ row.value.name }}
+            <span class="text-neutral-500 tabular-nums">{{
+              row.value.number
+            }}</span>
+          </span>
+        } @else {
+          <input
+            type="text"
+            formControlName="name"
+            placeholder="Name"
+            class="field-control text-sm flex-1"
+            [attr.data-testid]="testid(field.key + '-name-' + i)"
+          />
+        }
         <button
           type="button"
           (click)="removeRow(i)"
@@ -38,6 +45,27 @@
     >
       + Add
     </button>
+    @if (toolGroups().length > 0) {
+      <!-- Equipment inventory (ADR-0014): copies { name, number } into a row. -->
+      <select
+        class="field-control text-sm"
+        aria-label="Add from inventory"
+        #picker
+        (change)="addFromInventory(picker.value); picker.value = ''"
+        [attr.data-testid]="testid(field.key + '-inventory')"
+      >
+        <option value="">Add from inventory…</option>
+        @for (group of toolGroups(); track group.label) {
+          <optgroup [label]="group.label">
+            @for (tool of group.tools; track tool.id) {
+              <option [value]="tool.id">
+                {{ tool.name }}{{ tool.number ? ' · ' + tool.number : '' }}
+              </option>
+            }
+          </optgroup>
+        }
+      </select>
+    }
   </div>
 } @else {
   <label [for]="inputId" class="field-label-compact">
@@ -48,6 +76,16 @@
   </label>
 
   @switch (field.inputType) {
+    @case ('image') {
+      <app-field-image
+        [imageId]="scalarControl.value || ''"
+        [reportId]="reportId"
+        [editable]="scalarControl.enabled"
+        [label]="field.label"
+        [inputId]="inputId"
+        (imageIdChange)="setImage($event)"
+      />
+    }
     @case ('boolean') {
       <!-- Reconciled boolean control: tri-state Yes/No/blank select (one control
            everywhere), so an unanswered boolean stays distinct from an explicit No. -->

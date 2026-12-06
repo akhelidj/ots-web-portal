@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_GUARD } from '@nestjs/core';
+import { validateEnv } from './config/env.validation';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { IdempotencyInterceptor } from './common/idempotency/idempotency.interceptor';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { DefaultDenyGuard } from './common/guards/default-deny.guard';
@@ -17,6 +20,7 @@ import { WorkflowModule } from './workflow/workflow.module';
 import { ExportModule } from './export/export.module';
 import { UsersModule } from './users/users.module';
 import { CustomersModule } from './customers/customers.module';
+import { EquipmentModule } from './equipment/equipment.module';
 import { InspectionReportsModule } from './inspection-reports/inspection-reports.module';
 import { SerialNumbersModule } from './serial-numbers/serial-numbers.module';
 import { ChildReportsModule } from './child-reports/child-reports.module';
@@ -29,14 +33,18 @@ import { MetricsModule } from './metrics/metrics.module';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      validate: validateEnv,
       envFilePath: 'api/.env', // explicit path since monorepo root is CWD
     }),
+    // Generous global ceiling (the offline sync bursts); credential endpoints override it.
+    ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 600 }]),
     StorageModule,
     PrismaModule,
     AuthModule,
     UsersModule,
     SignaturesModule,
     CustomersModule,
+    EquipmentModule,
     WorkflowModule,
     TemplateModule,
     RevisionModule,
@@ -50,6 +58,13 @@ import { MetricsModule } from './metrics/metrics.module';
   providers: [
     AppService,
     FilesService,
+    // Runs after the guards (needs req.user): replays retried mutations instead of re-running them.
+    { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
+    // Throttle first, so unauthenticated floods are rejected before any auth work.
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
     {
       provide: APP_GUARD,
       useClass: DefaultDenyGuard,

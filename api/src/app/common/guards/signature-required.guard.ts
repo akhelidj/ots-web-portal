@@ -7,7 +7,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { UserRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { AuthenticatedRequest } from '../../auth/authenticated-request';
+import { AuthenticatedRequest } from '../authenticated-request';
 import { ALLOW_WITHOUT_SIGNATURE_KEY } from '../decorators/allow-without-signature.decorator';
 
 const READ_ONLY_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);

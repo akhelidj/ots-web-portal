@@ -19,6 +19,8 @@ model Tenant {
   SerialNumber      SerialNumber[]
   users             User[]
   approvalBatches   InspectionApprovalBatch[]
+  toolCategories    ToolCategory[]
+  tools             Tool[]
 }
 
 model RefreshToken {
@@ -242,6 +244,7 @@ model InspectionReport {
   // Serials are referenced by their serial text (stable across offline remaps).
   statistics            Json?
   attachments           Attachment[]
+  fieldImages           FieldImage[]
   auditLogs             AuditLog[]
   childReports          ChildReport[]
   customer              Customer?                       @relation(fields: [customerId], references: [id], onDelete: SetNull)
@@ -317,6 +320,21 @@ model Attachment {
   inspectionReportId String
   createdAt          DateTime         @default(now())
   inspectionReport   InspectionReport @relation(fields: [inspectionReportId], references: [id])
+}
+
+/// A picture typed into an `image` template field (header or per serial). The field's value
+/// is this row's id; the bytes live in the attachment storage under the same id. The export
+/// puts the picture in the token's cell.
+model FieldImage {
+  id                 String           @id @default(uuid())
+  tenantId           String
+  filename           String
+  contentType        String
+  inspectionReportId String
+  createdAt          DateTime         @default(now())
+  inspectionReport   InspectionReport @relation(fields: [inspectionReportId], references: [id])
+
+  @@index([inspectionReportId])
 }
 
 model InspectionReportTransitionLog {
@@ -492,4 +510,60 @@ enum InspectionApprovalBatchStatus {
   SUBMITTED
   APPROVED
   RETURNED
+}
+
+/// Replay guard for offline-sync retries: a mutating request carrying an
+/// `Idempotency-Key` header is executed once; a repeat gets the stored response.
+model IdempotencyKey {
+  id           String    @id @default(uuid())
+  tenantId     String
+  userId       String
+  key          String
+  method       String
+  path         String
+  /// IN_PROGRESS while the first request runs, DONE once its response is stored.
+  state        String
+  responseBody Json?
+  createdAt    DateTime  @default(now())
+  completedAt  DateTime?
+
+  @@unique([tenantId, userId, key])
+  @@index([createdAt])
+}
+
+/// Equipment inventory (ADR-0014): the tenant's list of measuring tools, grouped into flat
+/// categories. Reference data for the report header's `object-list` pickers — a report
+/// COPIES the picked `{ name, number }` into `headerData`, it never points back here.
+model ToolCategory {
+  id        String   @id @default(uuid())
+  tenantId  String
+  name      String
+  isActive  Boolean  @default(true)
+  version   Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  tools     Tool[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+}
+
+model Tool {
+  id         String        @id @default(uuid())
+  tenantId   String
+  categoryId String?
+  name       String
+  /// The tool's own identifier (serial / asset tag). '' when it has none.
+  number     String        @default("")
+  isActive   Boolean       @default(true)
+  version    Int           @default(1)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  tenant     Tenant        @relation(fields: [tenantId], references: [id])
+  category   ToolCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, name, number])
+  @@index([tenantId])
+  @@index([categoryId])
 }

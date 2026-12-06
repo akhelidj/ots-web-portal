@@ -16,7 +16,7 @@ import 'multer';
 import { UserRole } from '@prisma/client';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
-import { AuthenticatedRequest } from '../auth/authenticated-request';
+import { AuthenticatedRequest } from '../common/authenticated-request';
 import { MAX_SIGNATURE_BYTES, SignaturesService } from './signatures.service';
 
 /**
@@ -85,6 +85,11 @@ export class ReportSignaturesController {
     if (!file) {
       throw new BadRequestException('Signature file is required.');
     }
-    return this.signatures.signCustomerField(req.user, id, fieldKey, file.buffer);
+    return this.signatures.signCustomerField(
+      req.user,
+      id,
+      fieldKey,
+      file.buffer,
+    );
   }
 }

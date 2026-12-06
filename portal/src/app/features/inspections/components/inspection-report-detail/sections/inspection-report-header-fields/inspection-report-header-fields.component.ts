@@ -1,11 +1,20 @@
-import { Component, Input, computed, effect, input, output, signal } from '@angular/core';
-import { FormSchema } from '@portal/features/templates/schemas/drill-pipe-v1.schema';
+import { FieldImageComponent } from '../../../field-image/field-image.component';
+import {
+  Component,
+  Input,
+  computed,
+  effect,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { FormSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
 import {
   TemplateFormDefinition,
   definitionToFormSchema,
   SystemRoleValues,
-} from '@portal/features/templates/schemas/definition-to-form-schema';
-import { formatObjectListRow } from '@portal/features/templates/schemas/object-list-field';
+} from '@portal/core/schemas/definition-to-form-schema';
+import { formatObjectListRow } from '@portal/core/schemas/object-list-field';
 import { SystemFieldRowComponent } from './system-field-row.component';
 
 /**
@@ -28,7 +37,7 @@ import { SystemFieldRowComponent } from './system-field-row.component';
 @Component({
   selector: 'app-inspection-report-header-fields',
   standalone: true,
-  imports: [SystemFieldRowComponent],
+  imports: [SystemFieldRowComponent, FieldImageComponent],
   templateUrl: './inspection-report-header-fields.component.html',
 })
 export class InspectionReportHeaderFieldsComponent {
@@ -116,9 +125,15 @@ export class InspectionReportHeaderFieldsComponent {
    * an object-list (e.g. equipment/methods) joins its `name` (with `#number` when present),
    * a scalar renders as-is, and anything empty falls back to an em dash.
    */
+  /** The raw stored text of a field (an `image` field's picture id). */
+  public rawText(key: string): string {
+    const raw = (this._data() ?? {})[key];
+    return typeof raw === 'string' ? raw : '';
+  }
+
   public displayValue(key: string): string {
     const raw = (this._data() ?? {})[key];
-    if (raw === null || raw === undefined || raw === '') return '—';
+    if (raw === null || raw === undefined || raw === '') return '-';
     if (Array.isArray(raw)) {
       const parts = raw.map((item) =>
         item && typeof item === 'object'
@@ -126,7 +141,7 @@ export class InspectionReportHeaderFieldsComponent {
           : String(item),
       );
       const joined = parts.filter((p) => p.trim() !== '').join(', ');
-      return joined === '' ? '—' : joined;
+      return joined === '' ? '-' : joined;
     }
     if (typeof raw === 'boolean') return raw ? 'Yes' : 'No';
     return String(raw);

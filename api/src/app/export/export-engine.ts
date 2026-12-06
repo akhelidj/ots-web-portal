@@ -2,8 +2,15 @@ import * as ExcelJS from 'exceljs';
 import { Snapshot } from '../common/inspection-data.types';
 import { expandRegionAndSubstitute } from './mappings/xlsx-token-engine';
 import {
+  evaluateStatistic,
+  formatStatisticValue,
+  MANUAL_AGGREGATE,
+  StatisticDefinition,
+} from '../statistics/statistic-rules';
+import {
   deriveReportDate,
   deriveActors,
+  deriveSignatureDates,
 } from './mappings/computed-token-helpers';
 
 /**
@@ -44,6 +51,13 @@ export interface ExportEntry {
    * image, or clears it when the field is unsigned.
    */
   signature?: string;
+  /**
+   * Key of a `statistic` field: the cell receives that statistic's value computed over the
+   * snapshot's serials (`definition.statistics`, ADR-0015).
+   */
+  statistic?: string;
+  /** The value read by `field` is a picture id; the cell gets the picture's placeholder. */
+  image?: boolean;
 }
 
 export interface TransformSpec {
@@ -61,6 +75,8 @@ export interface ExportDefinition {
     global: ExportEntry[];
     regions: Record<string, ExportEntry[]>;
   };
+  /** Statistic rules, read by `statistic` export entries (ADR-0015). */
+  statistics?: StatisticDefinition[];
 }
 
 /**
@@ -69,7 +85,11 @@ export interface ExportDefinition {
  * export service then finds it in the finished workbook (row expansion may have moved the
  * cell), clears it and anchors the image there. See export/signature-embed.ts.
  */
-export const signatureMarker = (slot: string): string => `[[OTS_SIGNATURE:${slot}]]`;
+export const signatureMarker = (slot: string): string =>
+  `[[OTS_SIGNATURE:${slot}]]`;
+
+/** Slot of a picture typed into an `image` field, keyed by the picture's id. */
+export const imageSlot = (imageId: string): string => `image:${imageId}`;
 
 /** Engine-side computed resolvers (bespoke; share derivation with legacy). */
 const COMPUTED: Record<string, (snapshot: Snapshot) => unknown> = {
@@ -81,6 +101,8 @@ const COMPUTED: Record<string, (snapshot: Snapshot) => unknown> = {
   reportDate: (s) => deriveReportDate(s.header),
   inspectedBy: (s) => deriveActors(s).inspectedBy,
   approvedBy: (s) => deriveActors(s).approvedBy,
+  inspectorSignatureDate: (s) => deriveSignatureDates(s).inspector,
+  supervisorSignatureDate: (s) => deriveSignatureDates(s).supervisor,
 };
 
 /**
@@ -91,8 +113,29 @@ const COMPUTED: Record<string, (snapshot: Snapshot) => unknown> = {
  */
 export const COMPUTED_NAMES: readonly string[] = Object.keys(COMPUTED);
 
+/**
+ * A statistic's cell text, computed over the snapshot's serials — so a revision export
+ * freezes it with the rest of the snapshot. `'0'` is a real value (truthy as a string, so
+ * the export's `raw || whenEmpty` keeps it); a rule that is missing yields `''`.
+ */
+function statisticText(
+  def: ExportDefinition,
+  field: string,
+  snapshot: Snapshot,
+): string {
+  const rule = def.statistics?.find((s) => s.field === field);
+  if (!rule) return '';
+  // A manual statistic is typed into the report header, not computed.
+  if (rule.aggregate === MANUAL_AGGREGATE) {
+    const typed = (snapshot.header as Record<string, unknown>)[field];
+    return typed === null || typed === undefined ? '' : String(typed).trim();
+  }
+  const result = evaluateStatistic(rule, snapshot.serialNumbers);
+  return formatStatisticValue(rule, result.value);
+}
+
 /** Dotted-path read, null-safe on missing intermediates. */
-function walkPath(obj: unknown, path: string): unknown {
+export function walkPath(obj: unknown, path: string): unknown {
   return path
     .split('.')
     .reduce<unknown>(
@@ -130,24 +173,34 @@ function applyTransform(
       const arr = (raw as Array<{ name?: unknown; number?: unknown }>) || [];
       const itemFormat = t.itemFormat as string;
       const suffixFormat = t.suffixFormat as string;
-      // Mirrors `${e.name}${e.number ? ' #'+e.number : ''}` — String(undefined)
-      // renders the literal "undefined" for a name-less entry (KNOWN-ISSUES #13).
+      // A name-less entry renders its number alone and an empty one is skipped, so a
+      // malformed entry never leaks the literal "undefined" into the export.
       return arr
         .map((e) => {
-          let s = itemFormat.replace('{name}', String(e.name));
+          let s = e.name ? itemFormat.replace('{name}', String(e.name)) : '';
           if (e.number) s += suffixFormat.replace('{number}', String(e.number));
-          return s;
+          return s.trim();
         })
+        .filter((s) => s !== '')
+        .join(t.separator as string);
+    }
+    case 'objectListNumbers': {
+      // Equipment lists export the BATCH NUMBER only: no name, no symbol. A row with no
+      // number (a name-only entry such as an inspection method) falls back to its name, so
+      // such a list still exports; an empty row contributes nothing.
+      const arr = (raw as Array<{ name?: unknown; number?: unknown }>) || [];
+      return arr
+        .map((e) => String((e && (e.number || e.name)) ?? '').trim())
+        .filter((s) => s !== '')
         .join(t.separator as string);
     }
     case 'stringListJoin': {
       const arr = (raw as Array<string | { name?: unknown }>) || [];
-      // Mirrors `typeof m==='string' ? m : m.name || m` — a name-less object
-      // falls through to itself and joins as "[object Object]" (KNOWN-ISSUES #14).
+      // Strings pass through; objects contribute their name. An object with no name is
+      // skipped rather than joining as "[object Object]".
       return arr
-        .map((m) =>
-          typeof m === 'string' ? m : (m as { name?: unknown }).name || m,
-        )
+        .map((m) => (typeof m === 'string' ? m : String(m?.name ?? '')))
+        .filter((s) => s !== '')
         .join(t.separator as string);
     }
     default:
@@ -173,6 +226,8 @@ function resolveValue(
     raw = entry.const;
   } else if (entry.signature) {
     raw = signatureMarker(entry.signature);
+  } else if (entry.statistic) {
+    raw = statisticText(def, entry.statistic, snapshot);
   } else if (entry.computed) {
     raw = COMPUTED[entry.computed]?.(snapshot);
   } else if (entry.source === 'rowSerial') {
@@ -196,6 +251,10 @@ function resolveValue(
     raw = applyTransform(def, entry.transform, raw);
   }
 
+  if (entry.image) {
+    raw = raw ? signatureMarker(imageSlot(String(raw))) : '';
+  }
+
   const whenEmpty = entry.whenEmpty ?? '';
   const out = raw || whenEmpty;
   return String(out ?? '');
@@ -208,7 +267,13 @@ export function engineGlobalTokens(
 ): Record<string, string> {
   const out: Record<string, string> = {};
   for (const entry of def.export.global) {
-    out[entry.token] = resolveValue(def, entry, snapshot.header, snapshot, undefined);
+    out[entry.token] = resolveValue(
+      def,
+      entry,
+      snapshot.header,
+      snapshot,
+      undefined,
+    );
   }
   return out;
 }
@@ -229,7 +294,13 @@ export function engineFlatTokens(
 ): Record<string, string> {
   const out: Record<string, string> = {};
   for (const entry of def.export.global) {
-    out[entry.token] = resolveValue(def, entry, snapshot.header, snapshot, record);
+    out[entry.token] = resolveValue(
+      def,
+      entry,
+      snapshot.header,
+      snapshot,
+      record,
+    );
   }
   return out;
 }

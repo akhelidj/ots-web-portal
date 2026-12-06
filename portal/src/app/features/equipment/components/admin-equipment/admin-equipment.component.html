@@ -1,0 +1,348 @@
+<div class="space-y-6">
+  <div class="page-section p-5 sm:p-6">
+    <h2 class="text-2xl tracking-tight text-foreground">Equipment</h2>
+    <p class="mt-1 text-sm text-muted-foreground">
+      Tools inspectors pick from in reports. Reports keep their own copy.
+    </p>
+    @if (!connectivity.isOnline()) {
+      <p class="mt-3 text-sm text-warning" role="status">
+        Offline. The inventory is read-only.
+      </p>
+    }
+  </div>
+
+  <!-- ============================ CATEGORIES ============================ -->
+  <section class="page-section p-6" aria-labelledby="equip-cat-h">
+    <h3 id="equip-cat-h" class="section-legend">Categories</h3>
+
+    <form
+      (ngSubmit)="addCategory()"
+      class="mt-3 flex flex-wrap items-end gap-3"
+      aria-label="Add category"
+    >
+      <div>
+        <label for="equip-cat-name" class="form-label">New category</label>
+        <input
+          id="equip-cat-name"
+          name="categoryName"
+          type="text"
+          class="field-control mt-1"
+          maxlength="120"
+          placeholder="e.g. Gauges"
+          [(ngModel)]="categoryName"
+          data-testid="equip-cat-name"
+        />
+      </div>
+      <button
+        type="submit"
+        class="btn btn-primary"
+        [disabled]="busy() || !categoryName.trim() || !connectivity.isOnline()"
+        data-testid="equip-cat-add"
+      >
+        Add category
+      </button>
+    </form>
+
+    @if (categories().length === 0) {
+      <p class="mt-4 text-sm text-muted-foreground">
+        No categories yet. Tools can also be added without one.
+      </p>
+    } @else {
+      <ul class="mt-4 divide-y divide-border" data-testid="equip-cat-list">
+        @for (category of categories(); track category.id) {
+          <li class="flex flex-wrap items-center gap-3 py-2">
+            @if (editingCategoryId() === category.id) {
+              <input
+                type="text"
+                name="editCategoryName"
+                class="field-control max-w-xs"
+                maxlength="120"
+                aria-label="Category name"
+                [(ngModel)]="editName"
+                (keydown.enter)="saveCategory(category)"
+              />
+              <button
+                type="button"
+                class="btn btn-primary"
+                [disabled]="busy() || !editName.trim()"
+                (click)="saveCategory(category)"
+              >
+                Save
+              </button>
+              <button
+                type="button"
+                class="btn btn-secondary"
+                (click)="editingCategoryId.set(null)"
+              >
+                Cancel
+              </button>
+            } @else {
+              <span
+                class="font-medium"
+                [class.text-muted-foreground]="!category.isActive"
+              >
+                {{ category.name }}
+              </span>
+              <span class="text-xs text-muted-foreground">
+                {{ toolCount(category.id) }} tools
+                @if (!category.isActive) {
+                  · inactive
+                }
+              </span>
+              <span class="ml-auto flex gap-2">
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  [disabled]="busy() || !connectivity.isOnline()"
+                  (click)="startRenameCategory(category)"
+                >
+                  Rename
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  [disabled]="busy() || !connectivity.isOnline()"
+                  (click)="toggleCategory(category)"
+                >
+                  {{ category.isActive ? 'Deactivate' : 'Activate' }}
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-danger"
+                  [disabled]="busy() || !connectivity.isOnline()"
+                  (click)="askDeleteCategory(category)"
+                >
+                  Delete
+                </button>
+              </span>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <!-- ============================== TOOLS ============================== -->
+  <section class="page-section p-6" aria-labelledby="equip-tool-h">
+    <h3 id="equip-tool-h" class="section-legend">Tools</h3>
+
+    <form
+      (ngSubmit)="addTool()"
+      class="mt-3 grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-4"
+      aria-label="Add tool"
+    >
+      <div>
+        <label for="equip-tool-name" class="form-label">
+          Name <span class="text-error">*</span>
+        </label>
+        <input
+          id="equip-tool-name"
+          name="toolName"
+          type="text"
+          class="field-control mt-1"
+          maxlength="120"
+          placeholder="e.g. OD gauge"
+          [(ngModel)]="toolName"
+          data-testid="equip-tool-name"
+        />
+      </div>
+      <div>
+        <label for="equip-tool-number" class="form-label"
+          >Batch number / Serial number</label
+        >
+        <input
+          id="equip-tool-number"
+          name="toolNumber"
+          type="text"
+          class="field-control mt-1"
+          maxlength="80"
+          [(ngModel)]="toolNumber"
+          data-testid="equip-tool-number"
+        />
+      </div>
+      <div>
+        <label for="equip-tool-category" class="form-label">Category</label>
+        <select
+          id="equip-tool-category"
+          name="toolCategoryId"
+          class="field-control mt-1"
+          [(ngModel)]="toolCategoryId"
+          data-testid="equip-tool-category"
+        >
+          <option value="">Uncategorised</option>
+          @for (category of categories(); track category.id) {
+            <option [value]="category.id">{{ category.name }}</option>
+          }
+        </select>
+      </div>
+      <button
+        type="submit"
+        class="btn btn-primary"
+        [disabled]="busy() || !toolName.trim() || !connectivity.isOnline()"
+        data-testid="equip-tool-add"
+      >
+        Add tool
+      </button>
+    </form>
+
+    @if (tools().length === 0) {
+      <p class="mt-4 text-sm text-muted-foreground">No tools yet.</p>
+    } @else {
+      <div class="queue-table-wrap mt-4">
+        <table aria-label="Tools" class="table-base divide-y divide-border">
+          <thead class="table-head">
+            <tr>
+              <th scope="col" class="table-th">Name</th>
+              <th scope="col" class="table-th">Batch number / Serial number</th>
+              <th scope="col" class="table-th">Category</th>
+              <th scope="col" class="table-th">Status</th>
+              <th scope="col" class="table-th-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            @for (tool of tools(); track tool.id) {
+              <tr data-testid="equip-tool-row">
+                @if (editingToolId() === tool.id) {
+                  <td class="table-td">
+                    <input
+                      type="text"
+                      name="editToolName"
+                      class="field-control"
+                      maxlength="120"
+                      aria-label="Tool name"
+                      [(ngModel)]="editName"
+                    />
+                  </td>
+                  <td class="table-td">
+                    <input
+                      type="text"
+                      name="editToolNumber"
+                      class="field-control"
+                      maxlength="80"
+                      aria-label="Batch number / Serial number"
+                      [(ngModel)]="editNumber"
+                    />
+                  </td>
+                  <td class="table-td">
+                    <select
+                      name="editToolCategory"
+                      class="field-control"
+                      aria-label="Tool category"
+                      [(ngModel)]="editCategoryId"
+                    >
+                      <option value="">Uncategorised</option>
+                      @for (category of categories(); track category.id) {
+                        <option [value]="category.id">
+                          {{ category.name }}
+                        </option>
+                      }
+                    </select>
+                  </td>
+                  <td class="table-td"></td>
+                  <td class="table-td text-right">
+                    <button
+                      type="button"
+                      class="btn btn-primary"
+                      [disabled]="busy() || !editName.trim()"
+                      (click)="saveTool(tool)"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-secondary ml-2"
+                      (click)="editingToolId.set(null)"
+                    >
+                      Cancel
+                    </button>
+                  </td>
+                } @else {
+                  <td
+                    class="table-td font-medium"
+                    [class.text-muted-foreground]="!tool.isActive"
+                  >
+                    {{ tool.name }}
+                  </td>
+                  <td class="table-td">{{ tool.number || '-' }}</td>
+                  <td class="table-td">
+                    {{ categoryLabel(tool.categoryId) }}
+                  </td>
+                  <td class="table-td">
+                    {{ tool.isActive ? 'Active' : 'Inactive' }}
+                  </td>
+                  <td class="table-td text-right">
+                    <button
+                      type="button"
+                      class="btn btn-secondary"
+                      [disabled]="busy() || !connectivity.isOnline()"
+                      (click)="startEditTool(tool)"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-secondary ml-2"
+                      [disabled]="busy() || !connectivity.isOnline()"
+                      (click)="toggleTool(tool)"
+                    >
+                      {{ tool.isActive ? 'Deactivate' : 'Activate' }}
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-danger ml-2"
+                      [disabled]="busy() || !connectivity.isOnline()"
+                      (click)="askDeleteTool(tool)"
+                    >
+                      Delete
+                    </button>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  <!-- Inline delete confirmation -->
+  @if (pending(); as p) {
+    <div
+      class="page-section border border-error p-5"
+      role="alertdialog"
+      aria-labelledby="equip-del-h"
+      data-testid="equip-delete-confirm"
+    >
+      <h3 id="equip-del-h" class="section-legend">
+        Delete
+        {{ p.kind === 'category' ? p.category.name : p.tool.name }}?
+      </h3>
+      <p class="mt-1 text-sm text-muted-foreground">
+        @if (p.kind === 'category') {
+          Its tools are kept and become uncategorised.
+        } @else {
+          Reports that already used this tool keep their own copy.
+        }
+        This cannot be undone.
+      </p>
+      <div class="mt-3 flex gap-2">
+        <button
+          type="button"
+          class="btn btn-danger"
+          [disabled]="busy()"
+          (click)="confirmDelete()"
+          data-testid="equip-delete-yes"
+        >
+          Delete
+        </button>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          (click)="cancelDelete()"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  }
+</div>

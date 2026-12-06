@@ -7,7 +7,12 @@ function run(req: Partial<LoggedRequest>, statusCode = 200) {
     setHeader: jest.fn(),
   });
   const next = jest.fn();
-  const full = { headers: {}, method: 'GET', originalUrl: '/x', ...req } as LoggedRequest;
+  const full = {
+    headers: {},
+    method: 'GET',
+    originalUrl: '/x',
+    ...req,
+  } as LoggedRequest;
   requestLogger(full, res as never, next);
   return { res, next, req: full };
 }
@@ -30,7 +35,10 @@ describe('requestLogger', () => {
     };
     const { res, next, req: seen } = run(req, 200);
     expect(next).toHaveBeenCalled();
-    expect(res.setHeader).toHaveBeenCalledWith('X-Request-Id', expect.any(String));
+    expect(res.setHeader).toHaveBeenCalledWith(
+      'X-Request-Id',
+      expect.any(String),
+    );
     res.emit('finish');
     const line = JSON.parse(log.mock.calls[0][0]);
     expect(line).toMatchObject({

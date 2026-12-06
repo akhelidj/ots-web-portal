@@ -1,10 +1,10 @@
 # ADR-0013 — Report statistics are free-entry, not computed
 
-**Status:** Accepted (standing decision)
+**Status:** Superseded in part by [ADR-0015](0015-template-defined-statistics.md) — statistics are now defined in the template and computed from the serials. Free-entry statistics already on reports are kept as read-only history; the validation/normalisation below still applies to them.
 
 ## Context
 
-Reports used to show outcome statistics (KPI strip, list pass rate, per-outcome counts) **computed** from a template-authored *outcome mapping* that classified serial dispositions. Inspectors need to state figures that do not follow mechanically from dispositions (accepted/rejected counts after re-inspection, partial lots, custom categories), and the mapping added authoring and classifier machinery to every template.
+Reports used to show outcome statistics (KPI strip, list pass rate, per-outcome counts) **computed** from a template-authored _outcome mapping_ that classified serial dispositions. Inspectors need to state figures that do not follow mechanically from dispositions (accepted/rejected counts after re-inspection, partial lots, custom categories), and the mapping added authoring and classifier machinery to every template.
 
 ## Decision
 

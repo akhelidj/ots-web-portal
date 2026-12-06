@@ -3,6 +3,10 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { signal } from '@angular/core';
 import { environment } from '@app-env/environment';
+import type {
+  StatisticCondition,
+  StatisticDefinition,
+} from '@portal/core/statistics/statistic-rules';
 import { APP_ROLES } from '@portal/core/constants/app.constants';
 import {
   DataHydrationContext,
@@ -13,9 +17,7 @@ import {
  *  TemplateApprovalStatus (no shared DTO package — see ADR-0008). A SUPERVISOR upload is
  *  born PENDING_APPROVAL and only an APPROVED version can back a report. */
 export type TemplateApprovalStatus =
-  | 'PENDING_APPROVAL'
-  | 'APPROVED'
-  | 'REJECTED';
+  'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
 
 export interface AdminTemplateItem {
   id: string;
@@ -60,14 +62,18 @@ export interface ExtractedToken {
 
 /** Portal-side mirror of the API's ops field type. `date` is renderable (Phase D 2b).
  *  `signature` marks where a signer's picture is placed at export — a header field that is
- *  never a form input (it names its signer instead). */
+ *  never a form input (it names its signer instead). `object-list` is a repeated
+ *  name/number list (the tools; header-only), offered the equipment inventory in reports. */
 export type OpsFieldType =
   | 'text'
   | 'number'
   | 'boolean'
   | 'select'
   | 'date'
-  | 'signature';
+  | 'object-list'
+  | 'signature'
+  | 'statistic'
+  | 'image';
 
 /** Who provides a `signature` field's picture (mirrors the API's SignatureSigner). A CUSTOMER
  *  draws it per report once approved; a SUPERVISOR's account signature is applied at approval. */
@@ -91,6 +97,8 @@ export type FieldRole =
   | 'poNumber'
   | 'inspectorSignature'
   | 'supervisorSignature'
+  | 'inspectorSignatureDate'
+  | 'supervisorSignatureDate'
   | 'serialNumber';
 
 /** One ops-described field for `PUT /templates/:id/definition`. Mirrors OpsTokenField. */
@@ -111,14 +119,15 @@ export interface OpsTokenField {
 /** The child report types a rework rule may upsert. Mirrors the API's ChildReportType. */
 export type ChildReportTypeChoice = 'REWORK' | 'SCRAP' | 'HOLD';
 
-/** The ops-authorable slice of an `upsertChildReport` rule (slice A) — only the shape the
- *  server's ReworkRulesInterpreter consumes. Mirrors the API's OpsReworkRule. `op`/`action`/
- *  `membership` are fixed server-side and NOT authored here. */
+/** The ops-authorable slice of an `upsertChildReport` rule — only the shape the server's
+ *  ReworkRulesInterpreter consumes. Mirrors the API's OpsReworkRule. The trigger is the SAME
+ *  condition list a statistic uses (ADR-0017); `op`/`action`/`membership` are fixed
+ *  server-side and NOT authored here. */
 export interface OpsReworkRule {
-  /** The field key (token-derived) whose per-serial value triggers the rule. */
-  field: string;
-  /** The value that field must strictly equal for a serial to match. */
-  equals: string;
+  /** How the conditions combine. */
+  combinator: 'and' | 'or';
+  /** The serials that raise the follow-up report: field / test / value (or other field). */
+  conditions: StatisticCondition[];
   /** The child report type to upsert. */
   childType: ChildReportTypeChoice;
   /** Optional suffix appended to the parent reportNumber for the child. */
@@ -143,6 +152,8 @@ export interface DefineTemplateDto {
   /** Optional single rework trigger (slice A). Omitted → no rule. Mirrors the API's
    *  optional `reworkRule`. */
   reworkRule?: OpsReworkRule;
+  /** One rule per `statistic` header field (ADR-0015); omitted when there are none. */
+  statistics?: StatisticDefinition[];
 }
 
 /**
@@ -191,6 +202,8 @@ export interface StoredDefinition {
     regions?: Record<string, StoredExportEntry[]>;
   };
   rules?: unknown[];
+  /** The stored statistic rules (ADR-0015). */
+  statistics?: StatisticDefinition[];
   /** Stored disposition slice — the recap/authoring UI reads `source[0]` as the default
    *  disposition field. */
   disposition?: { source?: string[]; requiredForApproval?: boolean };
