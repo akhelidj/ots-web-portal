@@ -93,7 +93,6 @@ import { InspectionReportHeaderComponent } from './sections/inspection-report-he
 import { InspectionReportHeaderFieldsComponent } from './sections/inspection-report-header-fields/inspection-report-header-fields.component';
 import { InspectionReportHeaderEditComponent } from './sections/inspection-report-header-fields/inspection-report-header-edit.component';
 import { InspectionReportBannersComponent } from './sections/inspection-report-banners/inspection-report-banners.component';
-import { InspectionReportTransitionActionComponent } from './sections/inspection-report-transition-bar/inspection-report-transition-bar.component';
 import { ReportStatisticsComponent } from './sections/report-statistics/report-statistics.component';
 import { ReportAttachmentsComponent } from '../report-attachments/report-attachments.component';
 import { InspectionReportReworkStatusComponent } from './sections/inspection-report-rework-status/inspection-report-rework-status.component';
@@ -156,7 +155,6 @@ const PRE_INSPECTION_STATUSES: readonly string[] = [
     SerialInspectionReactiveFormComponent,
     InspectionReportHeaderComponent,
     InspectionReportBannersComponent,
-    InspectionReportTransitionActionComponent,
     ReportStatisticsComponent,
     ReportAttachmentsComponent,
     InspectionReportReworkStatusComponent,
@@ -412,9 +410,6 @@ export class InspectionReportDetailComponent
   });
 
   public isEditingMeta = signal<boolean>(false);
-  // Restored workflow modal — a signal (not the old plain field) so a reopen after an
-  // await re-renders under zoneless change detection.
-  public isWorkflowModalOpen = signal<boolean>(false);
 
   ngAfterViewInit(): void {
     this.setupShellScrollTracking();
@@ -1074,8 +1069,6 @@ export class InspectionReportDetailComponent
     );
   });
 
-  public isTransitionExpanded = true;
-
   public canPublishReport = computed(() => {
     const role = this.userRole().toUpperCase();
     const isSuperOrAdmin =
@@ -1562,13 +1555,15 @@ export class InspectionReportDetailComponent
     }
   }
 
-  public openReasonSelect(transition: {
-    toStatus: string;
-    requiresReason: boolean;
-  }): void {
-    this.selectedTransition = transition;
-    this.formReason = '';
+  /** Run a workflow step picked in the header (with its reason when one is required). */
+  public async onRunTransition(request: {
+    transition: { toStatus: string; requiresReason: boolean; label?: string };
+    reason: string;
+  }): Promise<void> {
+    this.selectedTransition = request.transition;
+    this.formReason = request.reason;
     this.formError = '';
+    await this.onTransition();
   }
 
   public async onTransition() {
@@ -1705,7 +1700,6 @@ export class InspectionReportDetailComponent
       : {};
 
     this.formError = '';
-    this.isTransitionExpanded = false; // Auto-collapse transition bar to save screen space
   }
 
   public closeInspectionForm(): void {
@@ -1717,7 +1711,6 @@ export class InspectionReportDetailComponent
     this.inspectingSn.set(null);
     this.inspectionFormData = {};
     this.inspectionSaveError.set('');
-    this.isTransitionExpanded = true; // Auto-expand when done
   }
 
   public goToNextSn(): void {

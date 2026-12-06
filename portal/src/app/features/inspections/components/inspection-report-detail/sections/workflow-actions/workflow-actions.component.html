@@ -1,0 +1,154 @@
+@if (pendingStatus()) {
+  <p
+    class="text-xs text-warning-dark rounded-lg border border-warning/20 bg-warning-light/20 px-3 py-2"
+    data-testid="workflow-pending"
+  >
+    Moving to <span class="font-bold">{{ pendingStatus() }}</span> — pending
+    sync…
+  </p>
+} @else if (primary() || publishIsPrimary() || hasMenu()) {
+  <div class="flex items-center gap-2 w-full sm:w-auto">
+    @if (primary(); as p) {
+      <button
+        type="button"
+        class="btn btn-primary flex-1 sm:flex-none justify-center min-h-[40px] px-4"
+        data-testid="workflow-primary"
+        [disabled]="!!primaryBlocked()"
+        [attr.title]="primaryBlocked() || null"
+        (click)="choose(p)"
+      >
+        {{ label(p) }}
+      </button>
+    } @else if (publishIsPrimary()) {
+      <button
+        type="button"
+        class="btn btn-primary flex-1 sm:flex-none justify-center min-h-[40px] px-4"
+        data-testid="workflow-publish"
+        [disabled]="isPublishing()"
+        (click)="doPublish()"
+      >
+        {{ isPublishing() ? 'Publishing…' : 'Publish to client' }}
+      </button>
+    }
+
+    @if (hasMenu()) {
+      <div class="relative">
+        <button
+          type="button"
+          class="btn btn-secondary min-h-[40px] px-3"
+          data-testid="workflow-more"
+          aria-haspopup="menu"
+          [attr.aria-expanded]="menuOpen()"
+          (click)="menuOpen.set(!menuOpen())"
+          (keydown.escape)="menuOpen.set(false)"
+        >
+          More
+          <svg
+            class="ml-1 h-4 w-4"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            aria-hidden="true"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M19 9l-7 7-7-7"
+            />
+          </svg>
+        </button>
+        @if (menuOpen()) {
+          <div
+            role="menu"
+            tabindex="-1"
+            class="absolute right-0 z-50 mt-2 w-60 rounded-lg border border-border bg-card p-1 shadow-lg"
+            (keydown.escape)="menuOpen.set(false)"
+          >
+            @for (t of others(); track t.toStatus) {
+              <button
+                type="button"
+                role="menuitem"
+                class="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                [attr.data-testid]="'workflow-item-' + t.toStatus"
+                [disabled]="!!blockedReason(t)"
+                [attr.title]="blockedReason(t) || null"
+                (click)="choose(t)"
+              >
+                {{ label(t) }}
+                @if (t.requiresReason) {
+                  <span class="block text-xs text-muted-foreground"
+                    >Asks for a reason</span
+                  >
+                }
+              </button>
+            }
+            @if (canPublish() && primary()) {
+              <button
+                type="button"
+                role="menuitem"
+                class="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-muted disabled:opacity-50"
+                data-testid="workflow-publish"
+                [disabled]="isPublishing()"
+                (click)="doPublish()"
+              >
+                {{ isPublishing() ? 'Publishing…' : 'Publish to client' }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+
+  @if (primaryBlocked(); as why) {
+    <p
+      class="mt-1 text-xs text-muted-foreground sm:text-right"
+      data-testid="workflow-blocked"
+    >
+      {{ why }}
+    </p>
+  }
+
+  @if (reasonFor(); as r) {
+    <div
+      role="dialog"
+      tabindex="-1"
+      aria-label="Reason required"
+      class="absolute right-0 top-full z-50 mt-2 w-full sm:w-80 rounded-lg border border-border bg-card p-4 shadow-lg"
+      data-testid="workflow-reason"
+      (keydown.escape)="closeReason()"
+    >
+      <label
+        for="workflow-reason-input"
+        class="mb-2 block text-sm font-semibold text-foreground"
+      >
+        {{ label(r) }} — reason
+      </label>
+      <textarea
+        id="workflow-reason-input"
+        class="field-control min-h-[80px] w-full p-2 text-sm"
+        placeholder="Why? (required)"
+        [(ngModel)]="reason"
+      ></textarea>
+      <div class="mt-3 flex justify-end gap-2">
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          (click)="closeReason()"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary btn-sm"
+          data-testid="workflow-reason-confirm"
+          [disabled]="!reason.trim()"
+          (click)="confirmReason()"
+        >
+          Confirm
+        </button>
+      </div>
+    </div>
+  }
+}
