@@ -29,5 +29,5 @@ The server applies the symmetric rule when a report transitions to `PENDING_APPR
 ### 5. Report statistics and comments
 
 - **Statistics** are defined in the template (`statistic` header field + rule) and computed from the serials ([ADR-0015](../adr/0015-template-defined-statistics.md)); they are not part of the form schema (the adapter drops `statistic` fields from every slice). Reports with older free-entry statistics (`InspectionReport.statistics`, [ADR-0013](../adr/0013-free-entry-report-statistics.md)) show them read-only.
-- The overall **inspector comment** is just another header-scope value (`headerData.inspectorComment`), saved through the normal report-update path and outbox flow.
+- There is no built-in comment box on the Summary tab: a comment is just a header field the template author chooses to define (e.g. `inspectorComment`), edited with the other Specs fields through the normal report-update path and outbox flow.
 - The serial tables show a badge only for serials flagged by the template's rework trigger rule.

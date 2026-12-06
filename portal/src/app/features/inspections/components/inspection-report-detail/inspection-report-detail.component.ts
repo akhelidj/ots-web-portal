@@ -411,14 +411,7 @@ export class InspectionReportDetailComponent
     );
   });
 
-  // The standalone global-comment editor's model. The rest of the header-scope
-  // `form*` scaffold (grade/nomWT/equipment/…) was retired in Phase D step 2 —
-  // header editing is now the generic definition-driven `header-edit` component
-  // writing a single `headerData` map (see `onSaveHeader`).
-  public formGlobalComment = '';
-
   public isEditingMeta = signal<boolean>(false);
-  public isEditingGlobalComment = signal<boolean>(false);
   // Restored workflow modal — a signal (not the old plain field) so a reopen after an
   // await re-renders under zoneless change detection.
   public isWorkflowModalOpen = signal<boolean>(false);
@@ -1525,22 +1518,6 @@ export class InspectionReportDetailComponent
           }
         }
       }
-
-      // Header-scope fields are no longer hydrated into a `form*` scaffold — the
-      // generic header-edit component seeds itself from `[data]` (the header view).
-      // Only the standalone global-comment editor keeps a model here, read from the
-      // generic `headerData` store (the sole header source after step 3) so a Specs
-      // edit of the comment shows through.
-      if (!this.isEditingGlobalComment()) {
-        const generic =
-          r.headerData && typeof r.headerData === 'object'
-            ? (r.headerData as Record<string, unknown>)
-            : {};
-        this.formGlobalComment =
-          typeof generic['inspectorComment'] === 'string'
-            ? (generic['inspectorComment'] as string)
-            : '';
-      }
     } else {
       this.validationResult = null;
       this.uiState = null;
@@ -1924,52 +1901,6 @@ export class InspectionReportDetailComponent
     } catch (error) {
       const e = error as Error;
       this.formError = e.message || 'Failed to save details.';
-    }
-  }
-
-  /** The effective inspector comment, read from the generic headerData store. */
-  private effectiveInspectorComment(): string {
-    const r = this.report();
-    const generic =
-      r?.headerData && typeof r.headerData === 'object'
-        ? (r.headerData as Record<string, unknown>)
-        : {};
-    return typeof generic['inspectorComment'] === 'string'
-      ? (generic['inspectorComment'] as string)
-      : '';
-  }
-
-  public startEditingGlobalComment(): void {
-    this.formGlobalComment = this.effectiveInspectorComment();
-    this.isEditingGlobalComment.set(true);
-  }
-
-  public cancelEditingGlobalComment(): void {
-    this.formGlobalComment = this.effectiveInspectorComment();
-    this.isEditingGlobalComment.set(false);
-  }
-
-  public async saveGlobalComment(): Promise<void> {
-    this.formError = '';
-    try {
-      // Write through the generic header store too (merged full map), so the
-      // comment lands on the SAME axis the Specs edit uses — no column-vs-headerData
-      // masking. Named columns are retired in step 3.
-      const r = this.report();
-      const merged: Record<string, unknown> = {
-        ...(r?.headerData && typeof r.headerData === 'object'
-          ? (r.headerData as Record<string, unknown>)
-          : {}),
-        inspectorComment: this.formGlobalComment,
-      };
-      await this.irService.saveReportUpdates(this.reportId, {
-        headerData: merged,
-      });
-      this.isEditingGlobalComment.set(false);
-      await this.refreshData();
-    } catch (error) {
-      const e = error as Error;
-      this.formError = e.message || 'Failed to save global comment.';
     }
   }
 
