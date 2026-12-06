@@ -166,6 +166,32 @@ export class ReportAttachmentsComponent implements OnDestroy {
     }
   }
 
+  /** Remove a (mistaken) attachment after a confirmation. */
+  public async remove(attachment: Attachment): Promise<void> {
+    if (!window.confirm(`Remove "${attachment.filename}" from this report?`)) {
+      return;
+    }
+    this.clearError();
+    try {
+      await this.reportsService.deleteAttachment(
+        this.reportId(),
+        attachment.id,
+      );
+      const url = this.thumbObjectUrls.get(attachment.id);
+      if (url) {
+        URL.revokeObjectURL(url);
+        this.thumbObjectUrls.delete(attachment.id);
+      }
+    } catch (err: unknown) {
+      this.errorMessage.set(
+        err instanceof AttachmentUploadOfflineError
+          ? `Couldn't remove "${attachment.filename}" — you're offline. Reconnect and try again.`
+          : `Couldn't remove "${attachment.filename}". Check your connection and try again.`,
+      );
+      this.retryAction.set(() => void this.remove(attachment));
+    }
+  }
+
   private async upload(file: File): Promise<void> {
     this.clearError();
     this.uploading.set(true);

@@ -11,6 +11,7 @@ All endpoints are tenant-scoped and require authentication (Bearer JWT). Role ch
 | `POST /inspection-reports`                                          | ADMIN, RECEIVER                                  |
 | `PATCH /inspection-reports/:id`                                     | ADMIN, RECEIVER, INSPECTOR, SUPERVISOR           |
 | `POST /inspection-reports/:id/attachments`                          | ADMIN, RECEIVER, INSPECTOR, SUPERVISOR           |
+| `DELETE /inspection-reports/:id/attachments/:attachmentId`          | ADMIN, RECEIVER, INSPECTOR, SUPERVISOR           |
 | `POST .../approval-batches`                                         | ADMIN, INSPECTOR                                 |
 | `POST .../approval-batches/:batchId/approve` / `return`             | ADMIN, SUPERVISOR                                |
 | `GET .../approval-batches`, `.../:batchId`, `.../approval-progress` | ADMIN, RECEIVER, SUPERVISOR, INSPECTOR           |
@@ -75,6 +76,8 @@ Errors: `409` on version mismatch, `400` when the report is `APPROVED` or `CLOSE
 ## 6. Attachments — `POST /inspection-reports/:id/attachments`
 
 Multipart upload (`file`). Rejected with `400` when the report is `APPROVED`/`CLOSED`. Bytes go through the pluggable attachment storage (local disk or S3, selected by config). Download via `GET /api/files/attachments/:id`.
+
+Remove a mistaken upload with `DELETE /inspection-reports/:id/attachments/:attachmentId` (same roles; `400` when the report is `APPROVED`/`CLOSED`, `404` when the attachment is not on this report). It deletes the row and the stored file and writes an audit entry. Online-only; customers have no access.
 
 ## 7. Approval batches
 
