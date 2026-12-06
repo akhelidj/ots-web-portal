@@ -1,5 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import {
+  Component,
+  EventEmitter,
+  Input,
+  Output,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { ReportStatistic } from '@portal/core/offline/models/types';
 
 /**
@@ -15,6 +21,7 @@ import { ReportStatistic } from '@portal/core/offline/models/types';
   standalone: true,
   imports: [CommonModule],
   templateUrl: './report-statistics.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   host: { class: 'block w-full' },
 })
 export class ReportStatisticsComponent {

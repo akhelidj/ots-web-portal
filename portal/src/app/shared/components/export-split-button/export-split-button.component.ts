@@ -9,6 +9,7 @@ import {
   input,
   output,
   signal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 
 export type ExportFormat = 'pdf' | 'xlsx';
@@ -28,6 +29,7 @@ export type ExportButtonVariant = 'customer' | 'header' | 'bar';
 @Component({
   selector: 'app-export-split-button',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './export-split-button.component.html',
 })
 export class ExportSplitButtonComponent {

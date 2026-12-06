@@ -68,6 +68,11 @@ export default [
           ignoreRestSiblings: true,
         },
       ],
+      // New in ESLint 10's recommended set. They flag 8 existing lines (an error rethrown without
+      // `cause`, and assignments never read). Off for now so the upgrade changes no behaviour;
+      // clean those lines up, then turn the rules back on.
+      'preserve-caught-error': 'off',
+      'no-useless-assignment': 'off',
     },
   },
 ];

@@ -4,7 +4,11 @@ import {
   inject,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  provideHttpClient,
+  withInterceptors,
+  withXhr,
+} from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
 import { appRoutes } from './app.routes';
@@ -22,7 +26,10 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(appRoutes),
-    provideHttpClient(withInterceptors([jwtInterceptor, apiErrorInterceptor])),
+    provideHttpClient(
+      withXhr(),
+      withInterceptors([jwtInterceptor, apiErrorInterceptor]),
+    ),
     provideDataHydrationSource(InspectionReportsService),
     provideDataHydrationSource(AdminUsersService),
     provideDataHydrationSource(AdminCustomersService),

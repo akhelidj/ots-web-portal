@@ -6,6 +6,7 @@ import {
   Injector,
   OnInit,
   signal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -204,6 +205,7 @@ export const STEP_GUIDE: Record<
   selector: 'app-template-define',
   standalone: true,
   imports: [CommonModule, FormsModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './template-define.component.html',
 })
 export class TemplateDefineComponent implements OnInit {

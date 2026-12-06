@@ -6,6 +6,7 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
@@ -41,6 +42,7 @@ import { ThemeService } from '@portal/core/theme/theme.service';
     SignatureDialogComponent,
     ThemeToggleComponent,
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './shell.component.html',
 })
 export class ShellComponent {

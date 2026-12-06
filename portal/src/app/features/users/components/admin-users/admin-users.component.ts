@@ -1,4 +1,11 @@
-import { Component, inject, OnInit, ViewChild, computed } from '@angular/core';
+import {
+  Component,
+  inject,
+  OnInit,
+  ViewChild,
+  computed,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, NgForm } from '@angular/forms';
 import { AdminUsersService } from '@portal/features/users/services/admin-users.service';
@@ -11,6 +18,7 @@ import { UserPreferencesService } from '@portal/core/services/user-preferences.s
   selector: 'app-admin-users',
   standalone: true,
   imports: [CommonModule, FormsModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './admin-users.component.html',
 })
 export class AdminUsersComponent implements OnInit {

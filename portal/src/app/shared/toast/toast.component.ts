@@ -4,6 +4,7 @@ import {
   effect,
   inject,
   viewChild,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ToastService } from '@portal/shared/toast/toast.service';
@@ -20,6 +21,7 @@ import { ToastService } from '@portal/shared/toast/toast.service';
   selector: 'app-toast',
   standalone: true,
   imports: [CommonModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './toast.component.html',
 })
 export class ToastComponent {

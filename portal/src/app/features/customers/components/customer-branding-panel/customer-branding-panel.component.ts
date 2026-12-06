@@ -8,6 +8,7 @@ import {
   input,
   output,
   signal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LocalCustomer } from '@portal/core/offline/models/types';
@@ -28,6 +29,7 @@ const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
   standalone: true,
   imports: [FormsModule],
   templateUrl: './customer-branding-panel.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [
     `
       /* Stock customer-theme surfaces; the palette's inline vars override them. */

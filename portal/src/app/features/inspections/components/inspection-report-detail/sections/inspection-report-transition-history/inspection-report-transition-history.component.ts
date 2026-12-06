@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { LocalTransitionLog } from '@portal/core/offline/models/types';
 
 @Component({
@@ -7,6 +7,7 @@ import { LocalTransitionLog } from '@portal/core/offline/models/types';
   standalone: true,
   imports: [CommonModule],
   templateUrl: './inspection-report-transition-history.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   host: {
     class: 'block w-full',
   },

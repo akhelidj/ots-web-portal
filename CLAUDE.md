@@ -4,9 +4,9 @@ Working reference for this monorepo: fast orientation that points into the autho
 
 ## Stack & Workspace
 
-- **Nx** (`22.5.1`) over **npm workspaces** — no pnpm/yarn/turbo. Two apps, **no libs**.
-- `api/` — **NestJS 11**, `portal/` — **Angular 21**. **Postgres 16** via **Prisma `5.22.0`** (both `prisma` and `@prisma/client`).
-- **Node pinned `20.19.3`** (`.nvmrc` — enforced).
+- **Nx** (`24.1.1`) over **npm workspaces** — no pnpm/yarn/turbo. Two apps, **no libs**.
+- `api/` — **NestJS 12**, `portal/` — **Angular 22**. **Postgres 16** via **Prisma `5.22.0`** (both `prisma` and `@prisma/client`).
+- **Node pinned `24.23.0`** (`.nvmrc` — enforced).
 - **No shared DTO package.** Front/back agree on an HTTP contract only; types are duplicated, not shared. Path aliases: `@portal/*` → `portal/src/app/*`, `@app-env/*` → `portal/src/environments/*`.
 - Frontend → backend over HTTP via `environment.apiUrl` (`http://localhost:3000` dev). JWT attached by an interceptor.
 - **Routing quirk:** no global API prefix — every controller sits at root **except** `FilesController` which is under `/api/files`. Watch this when wiring the frontend or a proxy.
@@ -50,11 +50,11 @@ Flow: optimistic local write (IndexedDB) → **outbox** enqueue → **SyncOrches
 - **Tests + CI exist.** Unit (`*.spec.ts`) and integration (`*.integration.spec.ts`) suites run via `npm run test` / `test:api` / `test:portal`; API integration tests need the test Postgres (`npm run test:db:up`, then `test:api:integration`, via `docker-compose.test.yml`). Coverage is partial — concentrated on the audited, high-risk paths (revision snapshots, export, workflow transitions, offline-sync).
 - **CI/CD.** See [`docs/operations/ci-cd.md`](docs/operations/ci-cd.md): a push to `master` runs CI (`ci.yml` via `workflow_call`) and then deploys. **Gates.** `.github/workflows/ci.yml` runs format check, lint, typecheck (app **and** specs), unit tests, builds, and the API integration suite on every push/PR. Locally, `simple-git-hooks` runs prettier on staged files (pre-commit), conventional-commit linting (commit-msg) and affected typecheck/lint/tests (pre-push). `npm run typecheck` / `npm run lint` / `npm run format:check` mirror CI. Unit tests (swc) do not typecheck — use `typecheck`.
 - **Still be conservative** around sync, audited workflows and migrations: coverage is partial and CI cannot catch behavioural regressions in untested paths.
-- **Toolchain notes.** TypeScript is `5.9.x` on purpose: Angular 21's builder peers `<6.0`. The tsconfigs are already TS 6-ready (no `baseUrl`, no `node10` resolution). Type-aware lint rules (`no-floating-promises`, `no-misused-promises`, `await-thenable`) and `no-console` are errors in both apps.
+- **Toolchain notes.** TypeScript is `6.0.x` on purpose: Angular 22 and typescript-eslint both peer `<6.1` (TS 7 is unsupported). Nest 12 is ESM-only, so the API tsconfigs use `module: node20` + `moduleResolution: nodenext` and API Jest runs with `NODE_OPTIONS=--experimental-vm-modules`. npm 11 blocks install scripts not listed in `allowScripts` (package.json). Angular 22 defaults to OnPush; components keep `ChangeDetectionStrategy.Eager` and the `prefer-on-push` lint rule is off. Type-aware lint rules (`no-floating-promises`, `no-misused-promises`, `await-thenable`) and `no-console` are errors in both apps.
 
 ## Conventions & Tooling
 
-- **Use Context7** for version-accurate NestJS 11 / Angular 21 / Prisma docs when changing framework internals.
+- **Use Context7** for version-accurate NestJS 12 / Angular 22 / Prisma docs when changing framework internals.
 - Match surrounding code style; read-then-write territory — verify given partial coverage.
 
 ## Documentation

@@ -1,6 +1,13 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -49,6 +56,7 @@ type SortKey = 'newest' | 'turnaround' | 'slowest';
   selector: 'app-admin-metrics',
   standalone: true,
   imports: [CommonModule, FormsModule, RouterModule, ReportTimelineComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './admin-metrics.component.html',
 })
 export class AdminMetricsComponent implements OnInit {

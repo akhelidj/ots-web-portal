@@ -264,7 +264,7 @@ function loadRealDefinition(): TemplateFormDefinition {
   const rel = 'api/src/app/template/definitions/drill-pipe-v1.definition.json';
   const candidates = [
     resolve(process.cwd(), rel),
-    resolve(__dirname, '../../../../../../', rel),
+    resolve(__dirname, '../../../../../', rel),
   ];
   for (const p of candidates) {
     if (existsSync(p)) return JSON.parse(readFileSync(p, 'utf8'));
