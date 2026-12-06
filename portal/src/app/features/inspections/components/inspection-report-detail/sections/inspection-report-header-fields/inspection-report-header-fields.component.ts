@@ -126,7 +126,7 @@ export class InspectionReportHeaderFieldsComponent {
    */
   public displayValue(key: string): string {
     const raw = (this._data() ?? {})[key];
-    if (raw === null || raw === undefined || raw === '') return '—';
+    if (raw === null || raw === undefined || raw === '') return '-';
     if (Array.isArray(raw)) {
       const parts = raw.map((item) =>
         item && typeof item === 'object'
@@ -134,7 +134,7 @@ export class InspectionReportHeaderFieldsComponent {
           : String(item),
       );
       const joined = parts.filter((p) => p.trim() !== '').join(', ');
-      return joined === '' ? '—' : joined;
+      return joined === '' ? '-' : joined;
     }
     if (typeof raw === 'boolean') return raw ? 'Yes' : 'No';
     return String(raw);

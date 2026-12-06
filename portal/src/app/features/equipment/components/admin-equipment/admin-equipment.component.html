@@ -2,13 +2,11 @@
   <div class="page-section p-5 sm:p-6">
     <h2 class="text-2xl tracking-tight text-foreground">Equipment</h2>
     <p class="mt-1 text-sm text-muted-foreground">
-      The tools your inspectors use. Pick them from the report header instead of
-      retyping them. Reports keep their own copy, so changes here never alter
-      existing reports.
+      Tools inspectors pick from in reports. Reports keep their own copy.
     </p>
     @if (!connectivity.isOnline()) {
       <p class="mt-3 text-sm text-warning" role="status">
-        You are offline — the inventory is read-only until you reconnect.
+        Offline. The inventory is read-only.
       </p>
     }
   </div>
@@ -265,7 +263,7 @@
                   >
                     {{ tool.name }}
                   </td>
-                  <td class="table-td">{{ tool.number || '—' }}</td>
+                  <td class="table-td">{{ tool.number || '-' }}</td>
                   <td class="table-td">
                     {{ categoryLabel(tool.categoryId) }}
                   </td>

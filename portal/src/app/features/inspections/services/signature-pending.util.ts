@@ -55,5 +55,5 @@ export function describeSignaturePending(pending: PendingSigner[]): string {
     (p) =>
       `${p.label} (${p.signer === 'CUSTOMER' ? 'customer' : 'supervisor'})`,
   );
-  return `Export blocked — waiting for signature: ${parts.join(', ')}.`;
+  return `Export blocked, waiting for signature: ${parts.join(', ')}.`;
 }

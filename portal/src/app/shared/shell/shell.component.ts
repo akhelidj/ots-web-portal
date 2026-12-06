@@ -106,10 +106,10 @@ export class ShellComponent {
     if (this.syncState() === 'sync-error') {
       return this.lastSyncError() || 'Local changes could not be synchronized';
     }
-    if (!this.isOnline()) return 'Offline — changes are saved on this device';
+    if (!this.isOnline()) return 'Offline. Changes are saved on this device';
     const last = this.lastSyncedAt();
     return last
-      ? `Last synced ${this.formatLastSynced(last)} — click to sync now`
+      ? `Last synced ${this.formatLastSynced(last)}. Click to sync now`
       : 'Click to sync now';
   });
 

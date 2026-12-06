@@ -30,7 +30,7 @@ export class ReportStatisticsComponent {
   protected saveManual(stat: ReportStatistic, raw: string): void {
     const field = stat.manualField;
     const value = raw.trim();
-    if (!field || value === (stat.value === '—' ? '' : stat.value)) return;
+    if (!field || value === (stat.value === '-' ? '' : stat.value)) return;
     this.manualSave.emit({ field, value });
   }
 

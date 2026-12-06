@@ -51,7 +51,7 @@ describe('ReportStatisticsComponent (read-only cards)', () => {
     const MANUAL: ReportStatistic = {
       id: 'stat:visual',
       label: 'Visual rejects',
-      value: '—',
+      value: '-',
       serials: [],
       manualField: 'visual',
     };

@@ -103,11 +103,11 @@ describe('TemplateDefineComponent — wizard step gating + derived scope', () =>
       'followup',
       'review',
     ]);
-    expect(el(f).textContent).toContain('Step 1 of 5 — Detect Tokens');
+    expect(el(f).textContent).toContain('Step 1 of 5: Detect Tokens');
     // Detect has no editable controls; Next is enabled straight away.
     expect(nextBtn(f)!.disabled).toBe(false);
     await clickNext(f);
-    expect(el(f).textContent).toContain('Step 2 of 5 — Metadata');
+    expect(el(f).textContent).toContain('Step 2 of 5: Metadata');
   });
 
   it('derived scope: a token checked on Header leaves the serial set; the rest are pre-checked serials', async () => {
@@ -138,7 +138,7 @@ describe('TemplateDefineComponent — wizard step gating + derived scope', () =>
     const f = await render();
     await clickNext(f); // → Header (claim nothing → all serial)
     await clickNext(f); // → Serial
-    expect(el(f).textContent).toContain('Step 3 of 5 — Serial');
+    expect(el(f).textContent).toContain('Step 3 of 5: Serial');
 
     // {{sn}} is the default serialNumber marker; the other serial fields are unlabelled.
     expect(nextBtn(f)!.disabled).toBe(true);

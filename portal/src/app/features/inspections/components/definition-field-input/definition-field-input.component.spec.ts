@@ -105,7 +105,7 @@ describe('DefinitionFieldInputComponent — object-list inventory picker', () =>
     const options = Array.from(el.querySelectorAll('option')).map((o) =>
       o.textContent?.trim(),
     );
-    expect(options).toContain('OD gauge — SN-1');
+    expect(options).toContain('OD gauge · SN-1');
     expect(options).toContain('ID gauge');
   });
 

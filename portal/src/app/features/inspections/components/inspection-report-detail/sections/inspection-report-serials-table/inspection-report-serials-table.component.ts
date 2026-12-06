@@ -653,7 +653,7 @@ export class InspectionReportSerialsTableComponent {
         this.applyCells([{ r: at.r, c: at.c, value: res.value }]);
       } else {
         this.gridMessage.set(
-          `“${this.editText()}” does not fit ${col.label} — left unchanged.`,
+          `“${this.editText()}” does not fit ${col.label}. Left unchanged.`,
         );
       }
     }

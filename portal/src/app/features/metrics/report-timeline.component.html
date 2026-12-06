@@ -9,13 +9,13 @@
         } @else if (h.elapsed !== null) {
           {{ formatDuration(h.elapsed) }} so far
         } @else {
-          —
+          -
         }
       </dd>
     </div>
     <div class="cx-fact">
       <dt>Current stage</dt>
-      <dd>{{ h.current ? stageLabel(h.current) : '—' }}</dd>
+      <dd>{{ h.current ? stageLabel(h.current) : '-' }}</dd>
     </div>
     <div class="cx-fact">
       <dt>Events</dt>

@@ -261,9 +261,7 @@
                   [class.cursor-pointer]="gridEditable"
                   [class.hover:bg-gray-100]="gridEditable"
                   [title]="
-                    gridEditable
-                      ? col.label + ' — click to select the column'
-                      : col.label
+                    gridEditable ? col.label + ': click to select' : col.label
                   "
                   (click)="gridEditable && onHeaderClick(colIndex(col))"
                 >

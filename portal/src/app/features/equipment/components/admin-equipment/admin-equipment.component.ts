@@ -53,7 +53,7 @@ export class AdminEquipmentComponent implements OnInit {
   );
 
   categoryLabel(categoryId: string | null): string {
-    return (categoryId && this.categoryNames().get(categoryId)) || '—';
+    return (categoryId && this.categoryNames().get(categoryId)) || '-';
   }
 
   toolCount(categoryId: string): number {

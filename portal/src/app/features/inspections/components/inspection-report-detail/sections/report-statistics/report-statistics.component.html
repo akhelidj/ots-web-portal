@@ -93,7 +93,7 @@
                     class="stat-value text-3xl text-neutral-900 w-full text-center bg-transparent border-b border-neutral-300 focus:outline-none focus:border-primary"
                     [attr.data-testid]="'manual-stat-' + stat.manualField"
                     [attr.aria-label]="stat.label"
-                    [value]="stat.value === '—' ? '' : stat.value"
+                    [value]="stat.value === '-' ? '' : stat.value"
                     (change)="saveManual(stat, $any($event.target).value)"
                     (keydown.enter)="$any($event.target).blur()"
                   />

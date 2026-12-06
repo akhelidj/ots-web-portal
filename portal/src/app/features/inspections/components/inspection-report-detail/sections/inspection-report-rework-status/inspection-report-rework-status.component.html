@@ -16,8 +16,7 @@
           }
         </h2>
         <p class="text-xs text-gray-500">
-          Serials matching the rework rule are collected automatically as you
-          inspect.
+          Serials matching the rework rule are added automatically.
         </p>
       </div>
       @if (reworkChild) {
@@ -56,7 +55,7 @@
             <tr class="hover:bg-primary/5 transition-colors">
               <td class="table-td-strong code-text">{{ sn.serial }}</td>
               <td class="table-td text-xs text-gray-600">
-                {{ sn.approvalStatus || '—' }}
+                {{ sn.approvalStatus || '-' }}
               </td>
             </tr>
           } @empty {
@@ -65,8 +64,7 @@
                 colspan="2"
                 class="px-6 py-6 text-center text-xs text-gray-500"
               >
-                No serials match the rework rule yet. Any that do will be added
-                here automatically as inspection continues.
+                No serials match the rework rule yet.
               </td>
             </tr>
           }

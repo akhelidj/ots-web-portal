@@ -6,10 +6,7 @@
     <p class="text-sm font-medium">
       This report’s template has no usable form definition yet.
     </p>
-    <p class="mt-1 text-sm">
-      An administrator must define this template before its inspection form can
-      be shown.
-    </p>
+    <p class="mt-1 text-sm">An admin must define this template first.</p>
   </div>
 } @else if (isReadOnly) {
   <!-- Read-only presentation: label + value in the definition-driven field order,
@@ -33,7 +30,7 @@
                 @if (displayValue(field); as v) {
                   {{ v }}
                 } @else {
-                  <span class="text-muted-foreground">—</span>
+                  <span class="text-muted-foreground">-</span>
                 }
               </dd>
             </div>
@@ -110,7 +107,7 @@
               Draft saved
             }
             @case ('error') {
-              Autosave failed — will retry
+              Autosave failed. Retrying.
             }
             @default {
               Changes save automatically

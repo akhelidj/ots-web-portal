@@ -7,15 +7,13 @@
         Inspection Templates
       </h1>
       <p class="mt-2 text-sm text-muted-foreground">
-        Manage template versions and change notes without affecting workflow
-        rules.
+        Template versions and change notes.
       </p>
       @if (!isAdmin()) {
         <!-- A supervisor uploads and defines freely, but the version waits on an admin
              before any report can be created against it. Say so up front. -->
         <p class="mt-1 text-sm text-warning-dark">
-          Versions you upload need admin approval before they can be used for
-          new reports.
+          Uploads need admin approval before use.
         </p>
       }
     </div>
