@@ -37,11 +37,11 @@ updates:
             'simple-git-hooks',
           ]
     ignore:
-      # Angular's builder pins TypeScript <6 until the next Angular release.
+      # Angular 22 and typescript-eslint peer TypeScript <6.1; TypeScript 7 is unsupported.
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
       # Major framework and workspace upgrades are done on purpose, never by a bot PR:
-      # Angular 22 needs TypeScript 6, and an Nx major needs a migration run.
+      # Angular majors and Nx majors need a migration run (nx migrate).
       - dependency-name: '@angular/*'
         update-types: ['version-update:semver-major']
       - dependency-name: '@angular-devkit/*'
