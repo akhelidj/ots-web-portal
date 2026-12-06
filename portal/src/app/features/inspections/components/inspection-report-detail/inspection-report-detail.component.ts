@@ -1,3 +1,7 @@
+import {
+  ReportSummaryStatusComponent,
+  SummaryBlocker,
+} from './sections/report-summary-status/report-summary-status.component';
 import { ReportLifecycleRailComponent } from '@portal/features/inspections/components/report-lifecycle-rail/report-lifecycle-rail.component';
 import {
   Component,
@@ -147,6 +151,7 @@ const PRE_INSPECTION_STATUSES: readonly string[] = [
   selector: 'app-inspection-report-detail',
   standalone: true,
   imports: [
+    ReportSummaryStatusComponent,
     ExportSplitButtonComponent,
     ReportLifecycleRailComponent,
     CommonModule,
@@ -384,6 +389,17 @@ export class InspectionReportDetailComponent
         (sn) => sn.approvalStatus === SERIAL_STATUSES.NOT_INSPECTED,
       ).length,
   );
+  private readonly validationTick = signal(0);
+  /** What stands in the way of moving the report forward, for the Summary tab. */
+  public summaryBlockers = computed<SummaryBlocker[]>(() => {
+    // `validationResult` is a plain field; the tick says it was just recomputed.
+    this.validationTick();
+    return (this.validationResult?.issues ?? []).map((i) => ({
+      message: i.message,
+      level: i.level,
+      tab: 'serials' as const,
+    }));
+  });
   public pendingApprovalCount = computed(
     () =>
       this.approvalBatches().filter(
@@ -1486,6 +1502,7 @@ export class InspectionReportDetailComponent
 
     if (r) {
       this.validationResult = vResult;
+      this.validationTick.update((n) => n + 1);
       this.uiState = newUiState;
       this.allowedTransitions = newUiState ? newUiState.transitionChoices : [];
       this.customerAddress = newCustomerAddress;
@@ -1513,6 +1530,7 @@ export class InspectionReportDetailComponent
       }
     } else {
       this.validationResult = null;
+      this.validationTick.update((n) => n + 1);
       this.uiState = null;
       this.allowedTransitions = [];
     }
