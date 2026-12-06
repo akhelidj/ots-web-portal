@@ -29,6 +29,7 @@ describe('ReportDeletionService', () => {
       attachment: {
         findMany: jest.fn().mockResolvedValue([{ id: 'a1' }, { id: 'a2' }]),
       },
+      fieldImage: { findMany: jest.fn().mockResolvedValue([]) },
       serialNumber: { count: jest.fn().mockResolvedValue(3) },
       childReport: { count: jest.fn().mockResolvedValue(1) },
       auditLog: { create: jest.fn().mockResolvedValue({}) },

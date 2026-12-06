@@ -86,6 +86,7 @@ const FIELD_TYPES: OpsFieldType[] = [
   'boolean',
   'select',
   'date',
+  'image',
 ];
 
 /** A HEADER field may also be a `signature` (a per-report signer's picture) or an
@@ -922,6 +923,7 @@ export class TemplateDefineComponent implements OnInit {
           r.role !== 'serialNumber' &&
           r.type !== 'signature' &&
           r.type !== 'object-list' &&
+          r.type !== 'image' &&
           r.type !== 'statistic',
       )
       .map((r) => ({

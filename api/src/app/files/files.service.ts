@@ -94,6 +94,37 @@ export class FilesService implements OnModuleInit {
     };
   }
 
+  /** Bytes of a picture typed into an `image` template field, with the same access rule as attachments. */
+  public async resolveFieldImageForDownload(user: AuthUser, imageId: string) {
+    const image = await this.prisma.fieldImage.findUnique({
+      where: { id: imageId },
+      include: {
+        inspectionReport: {
+          select: { id: true, tenantId: true, customerId: true },
+        },
+      },
+    });
+    const report = image?.inspectionReport;
+    if (!image || !report) throw new NotFoundException('Picture not found');
+    if (report.tenantId !== user.tenantId) {
+      throw new ForbiddenException('Picture access denied');
+    }
+    if (
+      user.role === UserRole.CUSTOMER &&
+      report.customerId !== user.customerId
+    ) {
+      throw new ForbiddenException('Picture access denied');
+    }
+    const buffer = await this.storage.get({
+      tenantId: report.tenantId,
+      customerId: report.customerId,
+      reportId: report.id,
+      attachmentId: image.id,
+    });
+    if (!buffer) throw new NotFoundException('Picture file missing on server');
+    return { contentType: image.contentType, buffer };
+  }
+
   public buildAttachmentUrl(attachmentId: string): string {
     return `/api/files/attachments/${attachmentId}`;
   }

@@ -12,6 +12,7 @@ describe('field type labels', () => {
     expect(fieldTypeLabel('boolean')).toBe('Yes / No');
     expect(fieldTypeLabel('signature')).toBe('Customer signature');
     expect(fieldTypeLabel('statistic')).toBe('Statistic');
+    expect(fieldTypeLabel('image')).toBe('Picture');
   });
 
   it('has a hint for every labelled type', () => {

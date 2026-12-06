@@ -172,6 +172,16 @@ export function buildDefinition(
       if (f.type === 'statistic') {
         return { token: f.token, statistic: strip(f.token) };
       }
+      // A picture field: the stored value is a picture id, which the export swaps for the
+      // image itself.
+      if (f.type === 'image') {
+        return {
+          token: f.token,
+          field: strip(f.token),
+          image: true,
+          ...(dto.region ? {} : { source: 'record' }),
+        };
+      }
       // Only the HEADER roles map to a computed token. `ROLE_TO_COMPUTED` is keyed by
       // HeaderFieldRole, so an item role (serialNumber) mistakenly on a header field
       // looks up `undefined` and falls through to a plain `field` — the validator then
@@ -197,6 +207,7 @@ export function buildDefinition(
           token: f.token,
           field: strip(f.token),
           source: 'record',
+          ...(f.type === 'image' ? { image: true } : {}),
         }))),
   ];
 
@@ -219,7 +230,11 @@ export function buildDefinition(
     ? {
         [REGION_ID]: [
           { token: dto.region.marker, source: 'rowSerial' },
-          ...itemFields.map((f) => ({ token: f.token, field: strip(f.token) })),
+          ...itemFields.map((f) => ({
+            token: f.token,
+            field: strip(f.token),
+            ...(f.type === 'image' ? { image: true } : {}),
+          })),
         ],
       }
     : {};

@@ -55,6 +55,7 @@ export async function deleteReportGraph(
   await tx.inspectionReportRevision.deleteMany({ where: inReports });
   await tx.inspectionReportTransitionLog.deleteMany({ where: inReports });
   await tx.attachment.deleteMany({ where: inReports });
+  await tx.fieldImage.deleteMany({ where: inReports });
   await tx.reportSignature.deleteMany({ where: inReports });
   await tx.auditLog.updateMany({
     where: inReports,

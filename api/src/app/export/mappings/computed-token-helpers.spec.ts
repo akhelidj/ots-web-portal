@@ -64,4 +64,17 @@ describe('deriveSignatureDates', () => {
       ),
     ).toEqual({ inspector: 'N/A', supervisor: 'N/A' });
   });
+  it('falls back to when the inspector signature was frozen (approved through batches)', () => {
+    const batchApproved = {
+      transitionLogs: [
+        { toStatus: 'IN_INSPECTION', timestamp: '2026-03-01T10:00:00Z' },
+        { toStatus: 'APPROVED', timestamp: '2026-03-04T10:00:00Z' },
+      ],
+      header: { inspectorSignedAt: '2026-03-02T10:00:00Z' },
+    } as unknown as Snapshot;
+    expect(deriveSignatureDates(batchApproved)).toEqual({
+      inspector: day('2026-03-02T10:00:00Z'),
+      supervisor: day('2026-03-04T10:00:00Z'),
+    });
+  });
 });

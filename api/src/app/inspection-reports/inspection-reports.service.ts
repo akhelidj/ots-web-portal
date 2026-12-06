@@ -978,6 +978,8 @@ export class InspectionReportsService {
         },
       });
 
+      // A batch still awaiting review blocks approval. A RETURNED batch is history: its returned
+      // serials were corrected and resubmitted in a later batch, and every serial must be APPROVED.
       const shouldAutoApproveParent = !batch.childReportId
         ? (await tx.serialNumber.count({
             where: {
@@ -988,7 +990,7 @@ export class InspectionReportsService {
           (await tx.inspectionApprovalBatch.count({
             where: {
               inspectionReportId: report.id,
-              status: { not: InspectionApprovalBatchStatus.APPROVED },
+              status: InspectionApprovalBatchStatus.SUBMITTED,
             },
           })) === 0
         : false;
@@ -1059,7 +1061,7 @@ export class InspectionReportsService {
           (await tx.inspectionApprovalBatch.count({
             where: {
               childReportId: batch.childReportId,
-              status: { not: InspectionApprovalBatchStatus.APPROVED },
+              status: InspectionApprovalBatchStatus.SUBMITTED,
             },
           })) === 0;
 
@@ -1269,6 +1271,28 @@ export class InspectionReportsService {
           notes: data.reason, // Overwrite notes with the latest return reason if applicable
         },
       });
+
+      // A returned child serial must be editable again, which needs the child back in inspection.
+      if (batch.childReportId && filteredTargetIds.length > 0) {
+        const currentChild = await tx.childReport.findUnique({
+          where: { id: batch.childReportId },
+          select: { status: true },
+        });
+        if (currentChild?.status === ChildReportStatus.PENDING_APPROVAL) {
+          await tx.childReport.update({
+            where: { id: batch.childReportId },
+            data: { status: ChildReportStatus.IN_INSPECTION },
+          });
+          await tx.childReportTransitionLog.create({
+            data: {
+              childReportId: batch.childReportId,
+              fromStatus: currentChild.status,
+              toStatus: ChildReportStatus.IN_INSPECTION,
+              userId,
+            },
+          });
+        }
+      }
 
       // Update report
       const updatedReport = await tx.inspectionReport.update({

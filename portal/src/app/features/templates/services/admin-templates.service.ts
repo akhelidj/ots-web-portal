@@ -72,7 +72,8 @@ export type OpsFieldType =
   | 'date'
   | 'object-list'
   | 'signature'
-  | 'statistic';
+  | 'statistic'
+  | 'image';
 
 /** Who provides a `signature` field's picture (mirrors the API's SignatureSigner). A CUSTOMER
  *  draws it per report once approved; a SUPERVISOR's account signature is applied at approval. */

@@ -4,7 +4,11 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule, Router } from '@angular/router';
 import { firstValueFrom, Subscription } from 'rxjs';
 import { signal, computed } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpErrorResponse,
+  HttpResponse,
+} from '@angular/common/http';
 import { ChildReportsService } from '@portal/features/inspections/services/child-reports.service';
 import { InspectionReportsService } from '@portal/features/inspections/services/inspection-reports.service';
 import { SessionService } from '@portal/core/auth/services/session.service';
@@ -15,6 +19,7 @@ import {
   LocalInspectionReport,
   LocalInspectionApprovalBatch,
   LocalSerialNumber,
+  LocalTransitionLog,
 } from '@portal/core/offline/models/types';
 import {
   getChildReportUiState,
@@ -41,6 +46,12 @@ import {
 import { InspectionReportBannersComponent } from '@portal/features/inspections/components/inspection-report-detail/sections/inspection-report-banners/inspection-report-banners.component';
 import { InspectionReportSerialsTableComponent } from '@portal/features/inspections/components/inspection-report-detail/sections/inspection-report-serials-table/inspection-report-serials-table.component';
 import { InspectionReportApprovalBatchesComponent } from '@portal/features/inspections/components/inspection-report-detail/sections/inspection-report-approval-batches/inspection-report-approval-batches.component';
+import { InspectionReportTransitionHistoryComponent } from '@portal/features/inspections/components/inspection-report-detail/sections/inspection-report-transition-history/inspection-report-transition-history.component';
+import { ExportFormat } from '@portal/shared/components/export-split-button/export-split-button.component';
+import {
+  describeSignaturePending,
+  readSignaturePending,
+} from '@portal/features/inspections/services/signature-pending.util';
 import { ConnectivityService } from '@portal/core/offline/services/connectivity.service';
 
 @Component({
@@ -55,6 +66,7 @@ import { ConnectivityService } from '@portal/core/offline/services/connectivity.
     InspectionReportBannersComponent,
     InspectionReportSerialsTableComponent,
     InspectionReportApprovalBatchesComponent,
+    InspectionReportTransitionHistoryComponent,
   ],
   templateUrl: './child-report-detail.component.html',
 })
@@ -398,6 +410,34 @@ export class ChildReportDetailComponent implements OnInit, OnDestroy {
   public isSavingInspection = signal(false);
   public inspectionSaveError = signal('');
 
+  /** Status history, newest first (online read; empty offline). */
+  public history = signal<(LocalTransitionLog & { userName?: string })[]>([]);
+  public isExporting = false;
+
+  /** Staff and customers export from here; the file is the parent's, which carries this child. */
+  public showExport = computed(() => {
+    const status = this.cr()?.status;
+    const role = this.userRole().toUpperCase();
+    return (
+      (status === CHILD_REPORT_STATUSES.APPROVED ||
+        status === CHILD_REPORT_STATUSES.CLOSED) &&
+      (role === APP_ROLES.ADMIN ||
+        role === APP_ROLES.SUPERVISOR ||
+        role === APP_ROLES.CUSTOMER)
+    );
+  });
+
+  /** Set when the last move was a return: the child went back from approval to inspection. */
+  public wasReturned = computed(() => {
+    if (this.cr()?.status !== CHILD_REPORT_STATUSES.IN_INSPECTION) return false;
+    const last = this.history()[0];
+    return (
+      !!last &&
+      last.fromStatus === 'PENDING_APPROVAL' &&
+      last.toStatus === 'IN_INSPECTION'
+    );
+  });
+
   public uiState = signal<ChildReportUiState | null>(null);
   public userRole = signal('');
   public allowedTransitions = signal<
@@ -507,6 +547,98 @@ export class ChildReportDetailComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Banners from the UI policy, plus the "returned" note when the last move was a return. */
+  public banners = computed(() => {
+    const base = this.uiState()?.banners ?? [];
+    return this.wasReturned()
+      ? [
+          ...base,
+          {
+            type: 'warning' as const,
+            message:
+              'Returned for correction. Fix the serials and submit again.',
+          },
+        ]
+      : base;
+  });
+
+  private async loadHistory(): Promise<void> {
+    try {
+      const rows = await firstValueFrom(
+        this.http.get<
+          (Omit<LocalTransitionLog, 'userId'> & { userId: string | null })[]
+        >(`${environment.apiUrl}/child-reports/${this.reportId}/transitions`),
+      );
+      this.history.set(
+        rows.map((r) => ({
+          ...r,
+          userId: r.userId ?? '',
+        })) as (LocalTransitionLog & {
+          userName?: string;
+        })[],
+      );
+    } catch {
+      // History is a nicety: keep what we had.
+    }
+  }
+
+  /** Downloads the parent's export, which includes this child once it is approved. */
+  public async exportReport(format: ExportFormat = 'pdf'): Promise<void> {
+    const parentId = this.cr()?.inspectionReportId;
+    if (!parentId) return;
+    if (!this.isOnline) {
+      this.formError.set('Export requires internet connection.');
+      return;
+    }
+    this.isExporting = true;
+    this.formError.set('');
+    try {
+      const res = await firstValueFrom(
+        this.http.get(
+          `${environment.apiUrl}/inspection-reports/${parentId}/export?format=${format}`,
+          { responseType: 'blob', observe: 'response' },
+        ),
+      );
+      const blob = (res as HttpResponse<Blob>).body;
+      if (!blob) throw new Error('No blob data received');
+      const disposition = res.headers.get('Content-Disposition') ?? '';
+      const match = /filename="?([^";]+)"?/.exec(disposition);
+      const ext = blob.type.includes('zip')
+        ? '.zip'
+        : blob.type.includes('pdf')
+          ? '.pdf'
+          : '.xlsx';
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = match?.[1] ?? `${this.childNumber()}${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      const e = err as HttpErrorResponse;
+      if (e.status === 409) {
+        const pending = await readSignaturePending(e);
+        this.formError.set(
+          pending
+            ? describeSignaturePending(pending)
+            : 'Failed to export report.',
+        );
+      } else if (e.status === 503) {
+        this.formError.set(
+          'PDF export is temporarily unavailable. Try the Excel export.',
+        );
+      } else if (e.status === 403) {
+        this.formError.set('Not allowed.');
+      } else {
+        this.formError.set('Failed to export report.');
+      }
+    } finally {
+      this.isExporting = false;
+    }
+  }
+
   private async refreshData() {
     if (this.isRefreshing) return;
     this.isRefreshing = true;
@@ -515,6 +647,7 @@ export class ChildReportDetailComponent implements OnInit, OnDestroy {
       // and solves the private/incognito window case where local DB is empty.
       if (this.isOnline) {
         await this.crService.pullSingleFromServer(this.reportId);
+        await this.loadHistory();
       }
 
       const cr = (await this.crService['crRepo'].getById(

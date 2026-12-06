@@ -8,6 +8,7 @@ import {
   FormGroup,
   ReactiveFormsModule,
 } from '@angular/forms';
+import { FieldImageComponent } from '../field-image/field-image.component';
 import { FieldSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
 import {
   toObjectListRow,
@@ -46,7 +47,7 @@ import {
 @Component({
   selector: 'app-definition-field-input',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, FieldImageComponent],
   templateUrl: './definition-field-input.component.html',
 })
 export class DefinitionFieldInputComponent implements OnInit {
@@ -63,6 +64,8 @@ export class DefinitionFieldInputComponent implements OnInit {
    * the item form's specs address inputs by `id`.
    */
   @Input() testidPrefix = '';
+  /** The report the field belongs to; an `image` field uploads its picture there. */
+  @Input() reportId = '';
 
   private fb = inject(FormBuilder);
   private equipment = inject(EquipmentService);
@@ -89,6 +92,12 @@ export class DefinitionFieldInputComponent implements OnInit {
   /** The backing FormArray (object-list fields). */
   get rows(): FormArray {
     return this.control as FormArray;
+  }
+
+  /** Store the picked (or cleared) picture's id as the field's value. */
+  setImage(id: string): void {
+    this.scalarControl.setValue(id);
+    this.scalarControl.markAsDirty();
   }
 
   /** One array row as a FormGroup (for `[formGroup]` binding in the template). */

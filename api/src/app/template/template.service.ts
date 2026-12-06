@@ -396,6 +396,7 @@ export class TemplateService {
             id: true,
             customerId: true,
             attachments: { select: { id: true } },
+            fieldImages: { select: { id: true } },
           },
         });
         const reportIds = reports.map((r) => r.id);
@@ -426,7 +427,7 @@ export class TemplateService {
         reportsDeleted = reportIds.length;
         if (reportIds.length > 0) {
           for (const r of reports) {
-            for (const a of r.attachments) {
+            for (const a of [...r.attachments, ...r.fieldImages]) {
               attachmentRefs.push({
                 tenantId,
                 customerId: r.customerId,

@@ -56,6 +56,8 @@ export interface ExportEntry {
    * snapshot's serials (`definition.statistics`, ADR-0015).
    */
   statistic?: string;
+  /** The value read by `field` is a picture id; the cell gets the picture's placeholder. */
+  image?: boolean;
 }
 
 export interface TransformSpec {
@@ -85,6 +87,9 @@ export interface ExportDefinition {
  */
 export const signatureMarker = (slot: string): string =>
   `[[OTS_SIGNATURE:${slot}]]`;
+
+/** Slot of a picture typed into an `image` field, keyed by the picture's id. */
+export const imageSlot = (imageId: string): string => `image:${imageId}`;
 
 /** Engine-side computed resolvers (bespoke; share derivation with legacy). */
 const COMPUTED: Record<string, (snapshot: Snapshot) => unknown> = {
@@ -130,7 +135,7 @@ function statisticText(
 }
 
 /** Dotted-path read, null-safe on missing intermediates. */
-function walkPath(obj: unknown, path: string): unknown {
+export function walkPath(obj: unknown, path: string): unknown {
   return path
     .split('.')
     .reduce<unknown>(
@@ -244,6 +249,10 @@ function resolveValue(
 
   if (entry.transform) {
     raw = applyTransform(def, entry.transform, raw);
+  }
+
+  if (entry.image) {
+    raw = raw ? signatureMarker(imageSlot(String(raw))) : '';
   }
 
   const whenEmpty = entry.whenEmpty ?? '';

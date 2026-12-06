@@ -89,8 +89,16 @@ export function deriveSignatureDates(snapshot: Snapshot): {
     }
     return Number.isFinite(best) ? new Date(best).toLocaleDateString() : 'N/A';
   };
+  let inspector = latest(['PENDING_APPROVAL']);
+  // Approved through batches: no PENDING_APPROVAL transition, so use the moment the
+  // inspector's signature was frozen.
+  const signedAt = snapshot.header?.inspectorSignedAt;
+  if (inspector === 'N/A' && signedAt) {
+    const t = new Date(signedAt);
+    if (!Number.isNaN(t.getTime())) inspector = t.toLocaleDateString();
+  }
   return {
-    inspector: latest(['PENDING_APPROVAL']),
+    inspector,
     supervisor: latest(['APPROVED', 'CLOSED']),
   };
 }

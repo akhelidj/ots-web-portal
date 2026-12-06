@@ -86,6 +86,7 @@ export async function resetInspectionDomain(prisma: PrismaService) {
   await prisma.inspectionApprovalBatchSerialNumber.deleteMany();
   await prisma.inspectionApprovalBatch.deleteMany();
   await prisma.childReportSerialNumber.deleteMany();
+  await prisma.fieldImage.deleteMany();
   await prisma.attachment.deleteMany();
   await prisma.childReportRevision.deleteMany();
   await prisma.childReportTransitionLog.deleteMany();

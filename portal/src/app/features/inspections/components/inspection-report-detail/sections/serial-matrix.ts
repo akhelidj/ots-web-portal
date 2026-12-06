@@ -131,8 +131,11 @@ export function getSerialCellText(
       );
     case 'bool':
       return getBooleanLabelByKey(sn, col.fieldKey);
-    default:
-      return getFieldTextByKey(sn, col.fieldKey);
+    default: {
+      const text = getFieldTextByKey(sn, col.fieldKey);
+      // A picture's value is its id; the table only says one is there.
+      return col.inputType === 'image' && text !== '-' ? 'Picture' : text;
+    }
   }
 }
 

@@ -132,6 +132,8 @@ export interface Snapshot {
     inspectedByName?: string;
     approvedByName?: string;
     customerName?: string;
+    /** When the inspector's signature was frozen (for a report approved through batches, which never log PENDING_APPROVAL). */
+    inspectorSignedAt?: string;
   };
   template: {
     key: string;
