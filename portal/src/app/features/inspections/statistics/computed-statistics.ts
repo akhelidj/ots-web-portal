@@ -51,7 +51,7 @@ export function computeStatistics(
           label,
           value:
             typed === null || typed === undefined || String(typed).trim() === ''
-              ? '—'
+              ? '-'
               : String(typed).trim(),
           serials: [],
           manualField: rule.field,
@@ -63,7 +63,7 @@ export function computeStatistics(
       {
         id: `${COMPUTED_STATISTIC_PREFIX}${rule.field}`,
         label,
-        value: formatStatisticValue(rule, result.value) || '—',
+        value: formatStatisticValue(rule, result.value) || '-',
         serials: result.matches,
       },
     ];

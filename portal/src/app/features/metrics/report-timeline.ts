@@ -89,10 +89,10 @@ export function stageLabel(status: string): string {
   return STAGE_LABELS[status] ?? status.replace(/_/g, ' ');
 }
 
-/** "2 d 4 h" / "6 h 02 m" / "14 m" / "< 1 m" / "—". */
+/** "2 d 4 h" / "6 h 02 m" / "14 m" / "< 1 m" / "-". */
 export function formatDuration(ms: number | null | undefined): string {
   if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0)
-    return '—';
+    return '-';
   const minutes = Math.floor(ms / 60_000);
   if (minutes < 1) return '< 1 m';
   if (minutes < 60) return `${minutes} m`;

@@ -1028,7 +1028,7 @@ export class TemplateDefineComponent implements OnInit {
   /** The follow-up trigger in words ("where EMI is FAIL OR Wall is less than 8"). */
   public followUpSummary(): string {
     return describeDraft(this.reworkDraft, this.statFields()).replace(
-      /^.*? — /,
+      /^.*?: /,
       '',
     );
   }

@@ -159,7 +159,7 @@
                   {{
                     customerKeyDates().received
                       ? (customerKeyDates().received | date: 'd MMM y')
-                      : '—'
+                      : '-'
                   }}
                 </dd>
               </div>
@@ -335,7 +335,7 @@
                   </div>
                   <div class="cx-fact">
                     <dt>Parent report</dt>
-                    <dd>{{ reportData.reportNumber || '—' }}</dd>
+                    <dd>{{ reportData.reportNumber || '-' }}</dd>
                   </div>
                   <div class="cx-fact">
                     <dt>Last updated</dt>
@@ -343,7 +343,7 @@
                       {{
                         child.updatedAt
                           ? (child.updatedAt | date: 'd MMM y')
-                          : '—'
+                          : '-'
                       }}
                     </dd>
                   </div>

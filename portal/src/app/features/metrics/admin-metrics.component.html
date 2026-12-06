@@ -216,7 +216,7 @@
                     >
                   </td>
                   <td class="px-4 py-3 text-foreground">
-                    {{ r.customerName || '—' }}
+                    {{ r.customerName || '-' }}
                   </td>
                   <td class="px-4 py-3">
                     <span class="data-chip">{{
@@ -231,7 +231,7 @@
                         >{{ formatDuration(r.timeline.elapsed) }} so far</span
                       >
                     } @else {
-                      —
+                      -
                     }
                   </td>
                   <td class="px-4 py-3 text-xs">
@@ -241,7 +241,7 @@
                         formatDuration(s.duration)
                       }}</span>
                     } @else {
-                      —
+                      -
                     }
                   </td>
                   <td class="px-4 py-3 text-right">{{ r.serialCount }}</td>

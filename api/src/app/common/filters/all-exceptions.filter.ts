@@ -20,7 +20,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const requestId: string | undefined = req?.id;
     if (status < 500) {
       console.warn(
-        `[${status}] ${req?.method} ${req?.url}${requestId ? ` [${requestId}]` : ''} — ${
+        `[${status}] ${req?.method} ${req?.url}${requestId ? ` [${requestId}]` : ''}: ${
           exception instanceof Error ? exception.message : 'error'
         }`,
       );

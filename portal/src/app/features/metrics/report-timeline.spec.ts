@@ -14,7 +14,7 @@ describe('report timeline', () => {
     expect(t.rows.map((r) => [r.status, formatDuration(r.took)])).toEqual([
       ['APPROVED', '6 h 00 m'],
       ['IN_INSPECTION', '2 h 00 m'],
-      ['RECEIVED', '—'],
+      ['RECEIVED', '-'],
     ]);
     expect(t.stages.map((s) => [s.status, s.share])).toEqual([
       ['RECEIVED', 0.25],
@@ -37,7 +37,7 @@ describe('report timeline', () => {
   it('formats durations and computes medians', () => {
     expect(formatDuration(26 * 3_600_000)).toBe('1 d 2 h');
     expect(formatDuration(30_000)).toBe('< 1 m');
-    expect(formatDuration(null)).toBe('—');
+    expect(formatDuration(null)).toBe('-');
     expect(median([])).toBeNull();
     expect(median([5, 1, 3])).toBe(3);
     expect(median([4, 1, 3, 2])).toBe(2.5);

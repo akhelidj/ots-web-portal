@@ -88,7 +88,7 @@ describe('computeStatistics (ADR-0015)', () => {
         value: '2',
         serials: ['A2', 'A3'],
       },
-      { id: 'stat:avgOd', label: 'Average OD', value: '—', serials: [] },
+      { id: 'stat:avgOd', label: 'Average OD', value: '-', serials: [] },
     ]);
   });
 
@@ -144,7 +144,7 @@ describe('computeStatistics (ADR-0015)', () => {
 
     it('shows a dash until something is typed', () => {
       expect(computeStatistics(MANUAL, serials)[0]).toMatchObject({
-        value: '—',
+        value: '-',
         manualField: 'visual',
       });
     });

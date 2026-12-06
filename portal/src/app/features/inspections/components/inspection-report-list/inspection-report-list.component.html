@@ -119,12 +119,12 @@
                 <dl class="cx-report__meta">
                   <div>
                     <dt>PO number</dt>
-                    <dd>{{ r.poNumber || '—' }}</dd>
+                    <dd>{{ r.poNumber || '-' }}</dd>
                   </div>
                   <div>
                     <dt>Updated</dt>
                     <dd>
-                      {{ r.updatedAt ? (r.updatedAt | date: 'd MMM y') : '—' }}
+                      {{ r.updatedAt ? (r.updatedAt | date: 'd MMM y') : '-' }}
                     </dd>
                   </div>
                   @if (getChildReports(r.id); as children) {

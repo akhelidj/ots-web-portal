@@ -1030,7 +1030,7 @@
     <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
       <div>
         <dt class="font-semibold text-gray-500">Display Name</dt>
-        <dd class="text-neutral-900">{{ displayName.trim() || '—' }}</dd>
+        <dd class="text-neutral-900">{{ displayName.trim() || '-' }}</dd>
       </div>
       <div>
         <dt class="font-semibold text-gray-500">Export</dt>
@@ -1041,7 +1041,7 @@
       <div>
         <dt class="font-semibold text-gray-500">Serial Number Token</dt>
         <dd class="text-neutral-900 code-text">
-          {{ serialMarkerRow()?.token || '—' }}
+          {{ serialMarkerRow()?.token || '-' }}
         </dd>
       </div>
       <div>
