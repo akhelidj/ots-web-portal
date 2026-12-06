@@ -17,6 +17,8 @@ export interface GateDefinition {
     key: string;
     scope: 'header' | 'item';
     required: boolean;
+    /** The serial's own token is not inspection data, so it is never gated. */
+    role?: string;
   }[];
   disposition?: {
     requiredForApproval?: boolean;
@@ -104,7 +106,10 @@ export function engineGate(
   if (serials.length === 0) return { status: 'empty' };
 
   const requiredItemKeys = definition.fields
-    .filter((f) => f.scope === 'item' && f.required === true)
+    .filter(
+      (f) =>
+        f.scope === 'item' && f.required === true && f.role !== 'serialNumber',
+    )
     .map((f) => f.key);
 
   const dispRequired = definition.disposition?.requiredForApproval === true;

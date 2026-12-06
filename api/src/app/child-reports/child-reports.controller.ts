@@ -8,11 +8,17 @@ import {
   Query,
   Request,
   BadRequestException,
+  UseGuards,
 } from '@nestjs/common';
 import { ChildReportsService } from './child-reports.service';
 import { ChildReportStatus, SerialDisposition, UserRole } from '@prisma/client';
 import { InspectionData } from '../common/inspection-data.types';
 import { AuthenticatedRequest } from '../common/authenticated-request';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
+
+/** Everyone who works a child report; a CUSTOMER and a RECEIVER only read (GET). */
+const CHILD_WRITERS = [UserRole.ADMIN, UserRole.SUPERVISOR, UserRole.INSPECTOR];
 
 /** A CUSTOMER only ever sees their own customer's reports; staff are unscoped. */
 function customerScope(req: AuthenticatedRequest): string | undefined {
@@ -21,10 +27,12 @@ function customerScope(req: AuthenticatedRequest): string | undefined {
     : undefined;
 }
 
+@UseGuards(RolesGuard)
 @Controller()
 export class ChildReportsController {
   constructor(private readonly childReportsService: ChildReportsService) {}
 
+  @Roles(...CHILD_WRITERS)
   @Post('inspection-reports/:id/child-reports/sync-rework')
   async syncReworkChildReport(
     @Request() req: AuthenticatedRequest,
@@ -68,6 +76,7 @@ export class ChildReportsController {
     );
   }
 
+  @Roles(...CHILD_WRITERS)
   @Patch('child-reports/:id')
   async updateChildReport(
     @Request() req: AuthenticatedRequest,
@@ -86,6 +95,7 @@ export class ChildReportsController {
     );
   }
 
+  @Roles(...CHILD_WRITERS)
   @Patch('child-reports/:id/serial-numbers/:snId')
   async updateChildReportSerialNumber(
     @Request() req: AuthenticatedRequest,

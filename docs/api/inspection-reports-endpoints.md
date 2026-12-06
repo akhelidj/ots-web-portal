@@ -92,4 +92,4 @@ Serials are reviewed in batches; see [Dispositions](dispositions.md) and [transi
 - **Return** — `POST .../:batchId/return` `{ batchVersion, reportVersion, serialNumberIds[], reason }`. `reason` is required.
 - **Read** — `GET .../approval-batches`, `GET .../approval-batches/:batchId`, `GET .../approval-progress`.
 
-Both batch and report versions are checked (`409` on mismatch).
+Both batch and report versions are checked (`409` on mismatch). A batch that was partly returned stays `RETURNED` as history; only a batch still awaiting review (`SUBMITTED`) holds back the automatic approval, so a report or child approves once every serial is approved.

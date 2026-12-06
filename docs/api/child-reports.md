@@ -4,6 +4,8 @@ A child report is the follow-up report for serials flagged by the template's **r
 
 ## Endpoints
 
+Reads (`GET`) are open to every role, a CUSTOMER only for their own customer's reports. Writes (`sync-rework`, both `PATCH` routes, transitions) are limited to ADMIN, SUPERVISOR and INSPECTOR.
+
 ### `POST /inspection-reports/:id/child-reports/sync-rework`
 
 Reconciles the parent's REWORK child report with the serials that currently match the template's rework rule: creates it (`DRAFT`, number = parent number + suffix), adds newly matching serials blank, removes serials that no longer match, preserves data on those that still do, and deletes a still-`DRAFT` child that has no serials left. Tenant-scoped.
@@ -30,4 +32,4 @@ One child report (customer-scoped the same way; `404` otherwise).
 
 ### Approval
 
-Child serials are submitted and reviewed through the parent's approval-batch endpoints with `childReportId` (see [Inspection Reports](inspection-reports-endpoints.md#7-approval-batches)). A child report moves to `PENDING_APPROVAL` automatically once all its serials are submitted, and to `APPROVED` once all are approved.
+Child serials are submitted and reviewed through the parent's approval-batch endpoints with `childReportId` (see [Inspection Reports](inspection-reports-endpoints.md#7-approval-batches)). A child report moves to `PENDING_APPROVAL` automatically once all its serials are submitted, and to `APPROVED` once all are approved. Returning a serial moves a `PENDING_APPROVAL` child back to `IN_INSPECTION` so it can be corrected.

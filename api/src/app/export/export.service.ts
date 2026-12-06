@@ -284,6 +284,19 @@ export class ExportService {
     snapshot.header = snapshot.header || ({} as Snapshot['header']);
     snapshot.header.inspectedByName = inspectedByName;
     snapshot.header.approvedByName = approvedByName;
+    const inspectorSignature = await this.prisma.reportSignature.findFirst({
+      where: {
+        tenantId: user.tenantId,
+        inspectionReportId: reportId,
+        slot: INSPECTOR_SIGNATURE_SLOT,
+      },
+      orderBy: { signedAt: 'desc' },
+      select: { signedAt: true },
+    });
+    if (inspectorSignature) {
+      snapshot.header.inspectorSignedAt =
+        inspectorSignature.signedAt.toISOString();
+    }
 
     // Inject Customer Data
     if (!snapshot.header.customerName) {
@@ -390,6 +403,9 @@ export class ExportService {
         reportId,
         snapshot,
         definition,
+        isChildApproved && childReport
+          ? childReport.serialNumbers.map((c) => c.inspectionData)
+          : [],
       ),
     );
 
@@ -879,6 +895,8 @@ export class ExportService {
     reportId: string,
     snapshot: Snapshot,
     definition: ExportDefinition,
+    /** Inspection data of the child report's serials, exported alongside the parent. */
+    childSerialData: unknown[] = [],
   ): Promise<Record<string, SignatureImage>> {
     const entries: ExportEntry[] = [
       ...definition.export.global,
@@ -892,6 +910,10 @@ export class ExportService {
       if (typeof fromHeader === 'string' && fromHeader) ids.add(fromHeader);
       for (const sn of snapshot.serialNumbers ?? []) {
         const v = walkPath(sn.inspectionData, e.field as string);
+        if (typeof v === 'string' && v) ids.add(v);
+      }
+      for (const data of childSerialData) {
+        const v = walkPath(data, e.field as string);
         if (typeof v === 'string' && v) ids.add(v);
       }
     }
