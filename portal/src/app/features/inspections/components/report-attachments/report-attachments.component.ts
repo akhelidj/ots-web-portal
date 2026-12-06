@@ -160,7 +160,7 @@ export class ReportAttachmentsComponent implements OnDestroy {
       URL.revokeObjectURL(url);
     } catch {
       this.errorMessage.set(
-        `Couldn't download "${attachment.filename}". Check your connection and try again.`,
+        `Couldn't download "${attachment.filename}". Try again.`,
       );
       this.retryAction.set(() => void this.download(attachment));
     }
@@ -185,8 +185,8 @@ export class ReportAttachmentsComponent implements OnDestroy {
     } catch (err: unknown) {
       this.errorMessage.set(
         err instanceof AttachmentUploadOfflineError
-          ? `Couldn't remove "${attachment.filename}" — you're offline. Reconnect and try again.`
-          : `Couldn't remove "${attachment.filename}". Check your connection and try again.`,
+          ? `Couldn't remove "${attachment.filename}": you're offline.`
+          : `Couldn't remove "${attachment.filename}". Try again.`,
       );
       this.retryAction.set(() => void this.remove(attachment));
     }
@@ -217,9 +217,9 @@ export class ReportAttachmentsComponent implements OnDestroy {
 
   private describeUploadError(err: unknown, filename: string): string {
     if (err instanceof AttachmentUploadOfflineError) {
-      return `Couldn't upload "${filename}" — you're offline. Reconnect and try again.`;
+      return `Couldn't upload "${filename}": you're offline.`;
     }
-    return `Couldn't upload "${filename}". Check your connection and try again.`;
+    return `Couldn't upload "${filename}". Try again.`;
   }
 
   private async loadThumb(id: string): Promise<void> {

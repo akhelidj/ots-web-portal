@@ -51,7 +51,7 @@ export const AGGREGATE_OPTIONS: { value: StatisticAggregate; label: string }[] =
     { value: 'max', label: 'Largest value of a number field' },
     {
       value: 'manual',
-      label: 'Entered manually (no conditions) — typed on the report',
+      label: 'Entered manually, typed on the report',
     },
   ];
 
@@ -212,7 +212,7 @@ export function describeDraft(
   const what = NUMERIC_AGGREGATE_VALUES.includes(d.aggregate)
     ? `${agg} (${label(d.of)})`
     : agg;
-  if (d.conditions.length === 0) return `${what} — every serial`;
+  if (d.conditions.length === 0) return `${what}: every serial`;
   const parts = d.conditions.map((c) => {
     const rhs = isUnary(c.op)
       ? ''
@@ -223,5 +223,5 @@ export function describeDraft(
           : ` “${c.value}”`;
     return `${label(c.field)} ${OP_LABELS[c.op]}${rhs}`;
   });
-  return `${what} — where ${parts.join(d.combinator === 'or' ? ' OR ' : ' AND ')}`;
+  return `${what}: where ${parts.join(d.combinator === 'or' ? ' OR ' : ' AND ')}`;
 }

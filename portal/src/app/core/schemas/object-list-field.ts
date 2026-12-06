@@ -58,5 +58,5 @@ export function formatObjectListRow(raw: unknown): string {
   >;
   const name = rec['name'] ?? '';
   const number = rec['number'];
-  return number ? `${String(name)} — ${String(number)}` : String(name);
+  return number ? `${String(name)} · ${String(number)}` : String(name);
 }

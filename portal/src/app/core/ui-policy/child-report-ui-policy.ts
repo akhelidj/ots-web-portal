@@ -74,14 +74,14 @@ export function getChildReportUiState(
   if (ctx.reportStatus === CHILD_REPORT_STATUSES.PENDING_APPROVAL) {
     state.banners.push({
       type: 'info',
-      message: 'Pending Approval — Inspector edits locked.',
+      message: 'Pending Approval. Inspector edits locked.',
     });
   }
   if (ctx.reportStatus === CHILD_REPORT_STATUSES.APPROVED) {
     state.banners.push({
       type: 'info',
       message:
-        'Locked — Approved.' +
+        'Locked: Approved.' +
         (ctx.role === APP_ROLES.ADMIN || ctx.role === APP_ROLES.SUPERVISOR
           ? ' Admin edits create a Revision.'
           : ''),
@@ -91,7 +91,7 @@ export function getChildReportUiState(
   if (ctx.reportStatus === CHILD_REPORT_STATUSES.DRAFT) {
     state.banners.push({
       type: 'info',
-      message: 'Draft — start the inspection before inspecting serials.',
+      message: 'Draft. Start the inspection before inspecting serials.',
     });
   }
 

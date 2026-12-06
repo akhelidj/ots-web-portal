@@ -3,8 +3,8 @@
     class="text-xs text-warning-dark rounded-lg border border-warning/20 bg-warning-light/20 px-3 py-2"
     data-testid="workflow-pending"
   >
-    Moving to <span class="font-bold">{{ pendingStatus() }}</span> — pending
-    sync…
+    Moving to <span class="font-bold">{{ pendingStatus() }}</span> , pending
+    sync.
   </p>
 } @else if (primary() || publishIsPrimary() || hasMenu()) {
   <div class="flex items-center gap-2 w-full sm:w-auto">
@@ -123,7 +123,7 @@
         for="workflow-reason-input"
         class="mb-2 block text-sm font-semibold text-foreground"
       >
-        {{ label(r) }} — reason
+        {{ label(r) }}: reason
       </label>
       <textarea
         id="workflow-reason-input"

@@ -10,11 +10,7 @@
       <div class="cx-wrap animate-in fade-in duration-700">
         <!-- The company already reads in the header; no oversized name here. -->
         <h1 class="cx-eyebrow"><b>Inspection reports</b></h1>
-        <p class="cx-lede">
-          Every inspection report for your organization, from the moment
-          tubulars arrive to the signed result. Select a report to follow it
-          step by step.
-        </p>
+        <p class="cx-lede">Follow each report from arrival to signed result.</p>
 
         <!-- Summary + status filter: three large numerals that are also the filter controls. -->
         <div
@@ -175,8 +171,7 @@
                     No reports match your search.
                   </p>
                   <p class="mx-auto mt-3 max-w-md text-sm text-primary/70">
-                    Try a different status, PO, or serial number — or clear the
-                    filters to see all your reports.
+                    Try other filters, or clear them.
                   </p>
                 } @else {
                   <p class="text-2xl tracking-tight text-foreground">
@@ -205,23 +200,13 @@
             Inspection Reports
           </h1>
           @if (isCustomer) {
-            <p class="mt-2 section-caption">
-              Review completed and in-progress reports for your organization.
-            </p>
+            <p class="mt-2 section-caption">Your reports.</p>
           } @else if (isReceiver) {
-            <p class="mt-2 section-caption">
-              Prepare intake jobs, confirm metadata, and route work into
-              inspection.
-            </p>
+            <p class="mt-2 section-caption">Intake and setup.</p>
           } @else if (isAdmin) {
-            <p class="mt-2 section-caption">
-              Oversee queue health, manage report throughput, and monitor sync
-              integrity.
-            </p>
+            <p class="mt-2 section-caption">All reports.</p>
           } @else {
-            <p class="mt-2 section-caption">
-              Work the inspection queue by priority, status, and readiness.
-            </p>
+            <p class="mt-2 section-caption">Your inspection queue.</p>
           }
         </div>
         <div>

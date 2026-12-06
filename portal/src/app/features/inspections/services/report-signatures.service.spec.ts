@@ -117,7 +117,7 @@ describe('signature-pending util', () => {
 
   it('describes who must sign', () => {
     expect(describeSignaturePending(pendingBody.pending as never)).toBe(
-      'Export blocked — waiting for signature: Customer approval (customer), QA (supervisor).',
+      'Export blocked, waiting for signature: Customer approval (customer), QA (supervisor).',
     );
     expect(describeSignaturePending([])).toMatch(/still missing/);
   });

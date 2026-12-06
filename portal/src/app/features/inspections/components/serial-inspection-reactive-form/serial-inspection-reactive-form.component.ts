@@ -422,7 +422,7 @@ export class SerialInspectionReactiveFormComponent
           const r = (row ?? {}) as Record<string, unknown>;
           return [r['name'], r['number']]
             .filter((v) => v !== null && v !== undefined && v !== '')
-            .join(' — ');
+            .join(' · ');
         })
         .filter((s) => s.length > 0)
         .join(', ');

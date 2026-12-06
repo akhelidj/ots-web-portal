@@ -225,7 +225,7 @@ export class TemplateDefineComponent implements OnInit {
   /** "Text — Any words or letters", for the type dropdowns. */
   public typeOptionLabel(type: string): string {
     const hint = FIELD_TYPE_HINTS[type];
-    return hint ? `${fieldTypeLabel(type)} — ${hint}` : fieldTypeLabel(type);
+    return hint ? `${fieldTypeLabel(type)}: ${hint}` : fieldTypeLabel(type);
   }
 
   /** What a field is, in plain words, for the Review chips: its system role's name, else

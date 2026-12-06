@@ -14,9 +14,9 @@
             [attr.data-testid]="testid(field.key + '-item-' + i)"
           >
             {{ row.value.name }}
-            <span class="text-neutral-500 tabular-nums"
-              >— {{ row.value.number }}</span
-            >
+            <span class="text-neutral-500 tabular-nums">{{
+              row.value.number
+            }}</span>
           </span>
         } @else {
           <input
@@ -59,7 +59,7 @@
           <optgroup [label]="group.label">
             @for (tool of group.tools; track tool.id) {
               <option [value]="tool.id">
-                {{ tool.name }}{{ tool.number ? ' — ' + tool.number : '' }}
+                {{ tool.name }}{{ tool.number ? ' · ' + tool.number : '' }}
               </option>
             }
           </optgroup>

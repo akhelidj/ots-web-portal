@@ -376,7 +376,7 @@ describe('statistic drafts', () => {
       conditions: [{ field: 'box', op: 'eq', value: 'REPAIR' }],
     });
     expect(describeDraft(d, FIELDS)).toBe(
-      'Count of matching serials (joints) — where Box is “REPAIR”',
+      'Count of matching serials (joints): where Box is “REPAIR”',
     );
     d.aggregate = 'countFields';
     expect(describeDraft(d, FIELDS)).toContain('Count of matching fields');

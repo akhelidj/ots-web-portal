@@ -11,14 +11,12 @@
     </h1>
     @if (readOnly()) {
       <p class="mt-2 text-sm text-neutral-500">
-        This template's form is already defined and is read-only — here is how
-        it was saved. To change the form, upload a new template version.
+        Already defined and read-only. To change it, upload a new template
+        version.
       </p>
     } @else {
       <p class="mt-2 text-sm text-neutral-500">
-        Set up this report form in a few quick steps. Move through them with
-        Next — what you enter is kept as you go, and you can step back to change
-        anything before saving.
+        Set up this report form in a few steps. Your entries are kept as you go.
       </p>
       @if (rejectionReason() !== null) {
         <p
@@ -28,7 +26,7 @@
           An admin rejected this version{{
             rejectionReason() ? ': ' + rejectionReason() : '.'
           }}
-          Adjust the form and save — it goes back to the admin for review.
+          Adjust the form and save to send it back for review.
         </p>
       }
       @if (prefilledFromVersion() !== null) {
@@ -36,9 +34,8 @@
           class="mt-3 border-l-4 border-primary bg-primary/5 p-3 text-sm text-neutral-700"
           data-testid="prefilled-banner"
         >
-          Pre-filled from version {{ prefilledFromVersion() }} for every token
-          the two workbooks share. Review each step — tokens that are new in
-          this version still need describing.
+          Pre-filled from version {{ prefilledFromVersion() }} for matching
+          tokens. New tokens still need describing.
         </p>
       }
     }
@@ -81,7 +78,7 @@
       <p
         class="text-xs font-semibold uppercase tracking-wider text-neutral-500"
       >
-        Step {{ currentStep() + 1 }} of {{ steps().length }} —
+        Step {{ currentStep() + 1 }} of {{ steps().length }}:
         {{ activeStep().label }}
       </p>
       <ol class="mt-4 flex items-start" aria-label="Progress">
@@ -189,8 +186,7 @@
             </span>
           </div>
           <p class="mt-1 text-sm text-neutral-500">
-            These are the fields we found in the uploaded workbook. There's
-            nothing to do here — just check they look right, then continue.
+            Fields found in the uploaded workbook. Check them and continue.
           </p>
           <div
             class="mt-4 grid grid-cols-[1fr_9rem] gap-x-6 border-b border-neutral-200 pb-2 font-condensed text-xs font-semibold uppercase tracking-[0.08em] text-neutral-500"
@@ -232,9 +228,8 @@
             </span>
           </div>
           <p class="text-sm text-neutral-500">
-            Tick the fields that describe the whole report and give each a clear
-            name. Anything you leave unticked is recorded for each serial in the
-            next step. Every report also needs each of the
+            Tick the fields that describe the whole report. Unticked fields are
+            recorded per serial. Assign each of the
             <span class="font-semibold">system roles</span> below assigned ({{
               roleChecklist().length - missingHeaderRoles().length
             }}
@@ -275,8 +270,7 @@
               role="status"
               class="rounded-r-md border-l-4 border-warning bg-warning-light/20 p-3 text-sm text-warning-dark"
             >
-              Assign every system role before this form can be saved. Still
-              unassigned:
+              Unassigned system roles:
               <span class="font-semibold" data-testid="missing-roles">{{
                 missingHeaderRoleLabels()
               }}</span
@@ -349,7 +343,7 @@
                       [attr.aria-label]="'Role for ' + row.token"
                       [attr.data-testid]="'header-role-' + row.token"
                     >
-                      <option [value]="''">— (none)</option>
+                      <option [value]="''">None</option>
                       @for (
                         opt of availableHeaderRoleOptions(row);
                         track opt.value
@@ -397,8 +391,8 @@
                           'header-statistic-hint-' + row.token
                         "
                       >
-                        Computed from the serials — you define how in the
-                        Statistics step.
+                        Computed from the serials. Define it in the Statistics
+                        step.
                       </p>
                     } @else if (isCustomerSignature(row)) {
                       <p
@@ -407,7 +401,7 @@
                           'header-required-forced-' + row.token
                         "
                       >
-                        Must be filled in — the customer must sign before export
+                        Required: the customer signs before export.
                       </p>
                     } @else {
                       <label class="flex items-center gap-2 sm:pt-6">
@@ -465,9 +459,8 @@
             </span>
           </div>
           <p class="text-sm text-neutral-500">
-            These fields are recorded for every serial you inspect. Everything
-            not used as a report detail is already ticked — untick anything that
-            doesn't belong. Mark one field as the
+            Recorded for every serial. Untick what does not belong. Mark one
+            field as the
             <span class="font-semibold">Serial Number</span> so each serial can
             be told apart.
           </p>
@@ -564,8 +557,8 @@
             role="alert"
             class="page-section border-l-4 border-error bg-error-light/20 p-4 text-sm text-error-dark"
           >
-            Every token is claimed by the Metadata step. Uncheck at least one
-            there — a template needs at least one serial field.
+            Every token is claimed by Metadata. Uncheck at least one: a template
+            needs a serial field.
           </div>
         } @else {
           <div class="space-y-3">
@@ -629,7 +622,7 @@
                       [attr.aria-label]="'Role for ' + row.token"
                       [attr.data-testid]="'serial-role-' + row.token"
                     >
-                      <option [value]="''">— (none)</option>
+                      <option [value]="''">None</option>
                       <option value="serialNumber">Serial Number</option>
                     </select>
                   </label>
@@ -726,9 +719,8 @@
           <div class="page-section p-5 sm:p-6">
             <h2 class="text-lg text-neutral-900">Statistics</h2>
             <p class="mt-1 text-sm text-neutral-600">
-              Each statistic is worked out from the report's serials — nobody
-              types it. Choose which serials it counts, and how to summarise
-              them. The matching serials are found automatically.
+              Computed from the report's serials, never typed. Choose which
+              serials it counts and how.
             </p>
           </div>
 
@@ -803,9 +795,7 @@
                   class="text-xs text-neutral-500"
                   [attr.data-testid]="'stat-manual-hint-' + row.token"
                 >
-                  Nothing is calculated. Whoever may edit the report types this
-                  value on its statistics card. Use it for figures no rule can
-                  express.
+                  Typed on the report. For figures no rule can express.
                 </p>
               } @else {
                 <ng-container
@@ -819,8 +809,8 @@
                         : 'Count serials where',
                     empty:
                       draft.aggregate === 'countFields'
-                        ? 'Add at least one condition — the statistic counts the fields they are on.'
-                        : 'No conditions — every serial is counted.',
+                        ? 'Add at least one condition. The statistic counts the fields they are on.'
+                        : 'No conditions: every serial is counted.',
                   }"
                 ></ng-container>
               }
@@ -854,9 +844,8 @@
               >
             </label>
             <p class="text-sm text-neutral-500">
-              When an inspector records a particular answer on a serial, the
-              system creates a follow-up report (for example a rework report)
-              for that serial. Leave this off if you don't need it.
+              Creates a follow-up report (for example rework) for a serial when
+              a given answer is recorded.
             </p>
           </div>
 
@@ -879,7 +868,7 @@
                   key: 'rework',
                   lead: 'Create a follow-up report for serials where',
                   empty:
-                    'Add at least one condition — a follow-up report is only raised for serials that match.',
+                    'Add at least one condition. A follow-up is raised only for matching serials.',
                 }"
               ></ng-container>
 
@@ -950,8 +939,7 @@
               data-testid="display-name"
             />
             <p class="mt-1 text-xs text-neutral-500">
-              Optional — a friendly name for this template. Defaults to the
-              template key.
+              Optional. Defaults to the template key.
             </p>
           </div>
         </div>
@@ -970,8 +958,7 @@
             >
           </label>
           <p class="text-sm text-neutral-500">
-            When a report has several serials, export one file per serial, each
-            named with the serial number as a suffix (e.g.
+            One file per serial, named with the serial number as suffix (e.g.
             <span class="code-text">…_SN123</span>).
           </p>
         </div>

@@ -4,8 +4,7 @@
       <div>
         <h2 class="text-2xl tracking-tight text-foreground">Metrics</h2>
         <p class="mt-1 text-sm text-muted-foreground">
-          How long reports take, end to end and stage by stage. Derived from
-          every report's workflow history.
+          Time per report and per stage.
         </p>
       </div>
       <button
@@ -123,8 +122,7 @@
     <div class="page-section p-5 sm:p-6">
       <h3 class="text-lg text-foreground">Average time in each stage</h3>
       <p class="mt-1 text-sm text-muted-foreground">
-        Across the reports above that passed through the stage. Turnaround runs
-        from pipe received to approval or completion.
+        Turnaround runs from received to approval or completion.
       </p>
       @if (stageAverages().length > 0) {
         <ul
