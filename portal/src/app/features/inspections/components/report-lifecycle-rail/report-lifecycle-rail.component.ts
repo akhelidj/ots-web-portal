@@ -9,6 +9,7 @@ import {
   input,
   output,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import {
@@ -109,6 +110,7 @@ const STEP_MS = 420;
   standalone: true,
   imports: [DatePipe],
   templateUrl: './report-lifecycle-rail.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './report-lifecycle-rail.component.scss',
 })
 export class ReportLifecycleRailComponent implements AfterViewInit, OnDestroy {

@@ -3,7 +3,7 @@ import {
   ExportFormat,
 } from '@portal/shared/components/export-split-button/export-split-button.component';
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { APP_ROLES } from '@portal/core/constants/app.constants';
 import {
@@ -29,6 +29,7 @@ export interface HeaderReportView {
     WorkflowActionsComponent,
   ],
   templateUrl: './inspection-report-header.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   host: {
     class: 'block w-full',
   },

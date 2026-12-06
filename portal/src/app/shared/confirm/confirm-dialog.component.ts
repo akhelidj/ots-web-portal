@@ -5,6 +5,7 @@ import {
   inject,
   signal,
   viewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ConfirmService } from './confirm.service';
@@ -14,6 +15,7 @@ import { ConfirmService } from './confirm.service';
   selector: 'app-confirm-dialog',
   standalone: true,
   imports: [FormsModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './confirm-dialog.component.html',
 })
 export class ConfirmDialogComponent {

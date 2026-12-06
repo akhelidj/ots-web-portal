@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 
 type InspectionBanner = {
   type: 'info' | 'warning' | 'error' | 'success';
@@ -11,6 +11,7 @@ type InspectionBanner = {
   standalone: true,
   imports: [CommonModule],
   templateUrl: './inspection-report-banners.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   host: {
     class: 'block w-full',
   },

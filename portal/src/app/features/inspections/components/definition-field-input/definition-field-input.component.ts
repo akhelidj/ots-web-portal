@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, inject } from '@angular/core';
+import { Component, Input, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   AbstractControl,
@@ -48,6 +48,7 @@ import {
   selector: 'app-definition-field-input',
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, FieldImageComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './definition-field-input.component.html',
 })
 export class DefinitionFieldInputComponent implements OnInit {

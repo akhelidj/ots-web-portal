@@ -10,6 +10,7 @@ import {
   OnDestroy,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Subscription } from 'rxjs';
@@ -50,6 +51,7 @@ const AUTOSAVE_DEBOUNCE_MS = 700;
   selector: 'app-serial-inspection-reactive-form',
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, DefinitionFieldInputComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './serial-inspection-reactive-form.component.html',
 })
 export class SerialInspectionReactiveFormComponent

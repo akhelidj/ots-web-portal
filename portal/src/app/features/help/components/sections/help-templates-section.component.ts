@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { AppRole } from '@portal/core/constants/app.constants';
 
 /**
@@ -10,6 +10,7 @@ import { AppRole } from '@portal/core/constants/app.constants';
 @Component({
   selector: 'app-help-templates-section',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <section
       class="rounded-2xl border border-neutral-200 bg-white p-6 sm:p-8 shadow-sm"

@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SignatureDialogComponent } from '@portal/shared/components/signature-dialog/signature-dialog.component';
 import {
@@ -26,6 +26,7 @@ interface SigningTarget {
   selector: 'app-customer-signature-pending',
   standalone: true,
   imports: [RouterLink, SignatureDialogComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './customer-signature-pending.component.html',
 })
 export class CustomerSignaturePendingComponent implements OnInit {

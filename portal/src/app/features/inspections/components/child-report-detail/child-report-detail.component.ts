@@ -1,4 +1,4 @@
-import { Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule, Router } from '@angular/router';
@@ -68,6 +68,7 @@ import { ConnectivityService } from '@portal/core/offline/services/connectivity.
     InspectionReportApprovalBatchesComponent,
     InspectionReportTransitionHistoryComponent,
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './child-report-detail.component.html',
 })
 export class ChildReportDetailComponent implements OnInit, OnDestroy {

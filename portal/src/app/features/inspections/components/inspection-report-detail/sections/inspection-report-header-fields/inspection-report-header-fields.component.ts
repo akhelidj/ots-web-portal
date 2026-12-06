@@ -7,6 +7,7 @@ import {
   input,
   output,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { FormSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
 import {
@@ -38,6 +39,7 @@ import { SystemFieldRowComponent } from './system-field-row.component';
   selector: 'app-inspection-report-header-fields',
   standalone: true,
   imports: [SystemFieldRowComponent, FieldImageComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './inspection-report-header-fields.component.html',
 })
 export class InspectionReportHeaderFieldsComponent {

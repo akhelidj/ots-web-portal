@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { ThemeService } from '@portal/core/theme/theme.service';
 
 /**
@@ -55,6 +55,7 @@ import { ThemeService } from '@portal/core/theme/theme.service';
       </button>
     }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: [
     `
       .theme-switch {

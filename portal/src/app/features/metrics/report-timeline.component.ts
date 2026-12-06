@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, ChangeDetectionStrategy } from '@angular/core';
 import {
   TimelineEvent,
   buildTimeline,
@@ -16,6 +16,7 @@ import {
   selector: 'app-report-timeline',
   standalone: true,
   imports: [CommonModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './report-timeline.component.html',
 })
 export class ReportTimelineComponent {

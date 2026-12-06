@@ -10,6 +10,7 @@ import {
   Injector,
   signal,
   computed,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
@@ -51,6 +52,7 @@ import { BadgeSeverity } from '@portal/shared/components/status-badge/status-bad
     RouterModule,
     FormsModule,
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './inspection-report-list.component.html',
 })
 export class InspectionReportListComponent implements OnInit, OnDestroy {

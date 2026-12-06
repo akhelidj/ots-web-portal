@@ -10,6 +10,7 @@ import {
   Input,
   Output,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
@@ -72,6 +73,7 @@ function colInfo(col: SerialTableColumn): GridColumnInfo {
   standalone: true,
   imports: [CommonModule, FormsModule],
   templateUrl: './inspection-report-serials-table.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   host: {
     class: 'block w-full min-w-0',
     '(document:mouseup)': 'onDocumentMouseUp()',

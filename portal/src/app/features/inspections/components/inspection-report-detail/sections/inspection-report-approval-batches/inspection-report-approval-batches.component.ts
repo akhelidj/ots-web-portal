@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import {
   APP_ROLES,
@@ -21,6 +21,7 @@ type ApprovalBatchView = {
   standalone: true,
   imports: [CommonModule, RouterModule],
   templateUrl: './inspection-report-approval-batches.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   host: {
     class: 'block w-full',
   },

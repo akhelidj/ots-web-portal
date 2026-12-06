@@ -17,6 +17,7 @@ import {
   ViewChild,
   ElementRef,
   HostListener,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { CommonModule, formatDate } from '@angular/common';
@@ -172,6 +173,7 @@ const PRE_INSPECTION_STATUSES: readonly string[] = [
     InspectionReportHeaderEditComponent,
     ReportSignaturesPanelComponent,
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './inspection-report-detail.component.html',
 })
 export class InspectionReportDetailComponent

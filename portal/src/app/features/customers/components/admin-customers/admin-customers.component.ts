@@ -5,6 +5,7 @@ import {
   inject,
   signal,
   computed,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -20,6 +21,7 @@ import { CustomerBrandingPanelComponent } from '@portal/features/customers/compo
   selector: 'app-admin-customers',
   standalone: true,
   imports: [CommonModule, FormsModule, CustomerBrandingPanelComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './admin-customers.component.html',
 })
 export class AdminCustomersComponent implements OnInit, OnDestroy {

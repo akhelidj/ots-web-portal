@@ -8,6 +8,7 @@ import {
   Output,
   SimpleChanges,
   inject,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { LocalSerialNumber } from '@portal/core/offline/models/types';
 import { SectionSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
@@ -34,6 +35,7 @@ import {
   standalone: true,
   imports: [CommonModule, StatusBadgeComponent],
   templateUrl: './customer-serials-table.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   host: {
     class: 'block w-full min-w-0',
   },

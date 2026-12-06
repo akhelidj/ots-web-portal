@@ -9,6 +9,7 @@ import {
   output,
   signal,
   viewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import SignaturePad from 'signature_pad';
 import { SignatureService } from '@portal/core/auth/services/signature.service';
@@ -27,6 +28,7 @@ const INK = '#0f172a';
 @Component({
   selector: 'app-signature-dialog',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './signature-dialog.component.html',
 })
 export class SignatureDialogComponent implements AfterViewInit, OnDestroy {
