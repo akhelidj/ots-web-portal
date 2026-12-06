@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input } from '@angular/core';
+import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import {
   LocalChildReport,
@@ -18,6 +18,7 @@ import {
   standalone: true,
   imports: [CommonModule, RouterModule],
   templateUrl: './inspection-report-rework-status.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   host: {
     class: 'block w-full',
   },

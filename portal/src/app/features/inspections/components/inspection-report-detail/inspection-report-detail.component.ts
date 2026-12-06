@@ -17,6 +17,7 @@ import {
   ViewChild,
   ElementRef,
   HostListener,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { CommonModule, formatDate } from '@angular/common';
@@ -172,6 +173,7 @@ const PRE_INSPECTION_STATUSES: readonly string[] = [
     InspectionReportHeaderEditComponent,
     ReportSignaturesPanelComponent,
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './inspection-report-detail.component.html',
 })
 export class InspectionReportDetailComponent
@@ -195,10 +197,6 @@ export class InspectionReportDetailComponent
   private cdr = inject(ChangeDetectorRef);
   private injector = inject(Injector);
   public prefs = inject(UserPreferencesService);
-
-  // Focusable validation error-summary target (moved focus after a failed transition).
-  @ViewChild('validationSummary')
-  validationSummaryRef?: ElementRef<HTMLElement>;
 
   public reportId = '';
   public report = signal<LocalInspectionReport | null>(null);
@@ -1600,15 +1598,9 @@ export class InspectionReportDetailComponent
     } catch (error) {
       const e = error as Error;
       this.formError = e.message || 'Failed to transition report.';
-      // Skill: Focusable Error Summary — move focus to the validation summary so
-      // keyboard/screen-reader users land on why the transition was rejected.
-      this.focusValidationSummary();
+      // The Summary tab lists what blocks the report: show it so the reason is in view.
+      this.activeTab.set('summary');
     }
-  }
-
-  /** Move focus to the role="alert" validation summary if it is currently rendered. */
-  private focusValidationSummary(): void {
-    setTimeout(() => this.validationSummaryRef?.nativeElement?.focus(), 0);
   }
 
   public onEditSn(sn: LocalSerialNumber): void {

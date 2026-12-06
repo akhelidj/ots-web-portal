@@ -5,11 +5,11 @@ Angular **portal** and a NestJS **API** over Postgres, managed with Nx.
 
 ## Stack
 
-- **Portal** — Angular 21 (`portal/`)
-- **API** — NestJS 11 (`api/`)
+- **Portal** — Angular 22 (`portal/`)
+- **API** — NestJS 12 (`api/`)
 - **Database** — Postgres 16 via Prisma (`api/prisma/`)
 - **Tooling** — Nx over npm workspaces
-- **Node** — 20.19.3 (pinned in `.nvmrc`)
+- **Node** — 24.23.0 (pinned in `.nvmrc`)
 
 ## Quick start
 

@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   signal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { sameContent } from '@portal/core/utils/same-content';
@@ -56,6 +57,7 @@ import { SystemFieldRowComponent } from './system-field-row.component';
     DefinitionFieldInputComponent,
     SystemFieldRowComponent,
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './inspection-report-header-edit.component.html',
 })
 export class InspectionReportHeaderEditComponent {

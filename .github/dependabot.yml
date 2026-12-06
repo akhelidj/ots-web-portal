@@ -2,6 +2,8 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: /
+    # Feature work flows through develop; master only receives release PRs.
+    target-branch: develop
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
@@ -35,10 +37,27 @@ updates:
             'simple-git-hooks',
           ]
     ignore:
-      # Angular's builder pins TypeScript <6 until the next Angular release.
+      # Angular 22 and typescript-eslint peer TypeScript <6.1; TypeScript 7 is unsupported.
       - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      # Major framework and workspace upgrades are done on purpose, never by a bot PR:
+      # Angular majors and Nx majors need a migration run (nx migrate).
+      - dependency-name: '@angular/*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@angular-devkit/*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'angular-eslint'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@angular-eslint/*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'jest-preset-angular'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'nx'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@nx/*'
         update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
+    target-branch: develop
     schedule:
       interval: monthly

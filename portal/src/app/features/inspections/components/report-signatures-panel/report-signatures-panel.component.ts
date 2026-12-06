@@ -6,6 +6,7 @@ import {
   input,
   output,
   signal,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { SignatureDialogComponent } from '@portal/shared/components/signature-dialog/signature-dialog.component';
@@ -29,6 +30,7 @@ import { ToastService } from '@portal/shared/toast/toast.service';
   selector: 'app-report-signatures-panel',
   standalone: true,
   imports: [DatePipe, SignatureDialogComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './report-signatures-panel.component.html',
 })
 export class ReportSignaturesPanelComponent {

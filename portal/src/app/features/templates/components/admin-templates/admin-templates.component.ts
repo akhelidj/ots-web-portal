@@ -1,4 +1,9 @@
-import { Component, inject, computed } from '@angular/core';
+import {
+  Component,
+  inject,
+  computed,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -18,6 +23,7 @@ import { ConfirmService } from '@portal/shared/confirm/confirm.service';
   selector: 'app-admin-templates',
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './admin-templates.component.html',
 })
 export class AdminTemplatesComponent {

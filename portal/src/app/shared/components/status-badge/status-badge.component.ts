@@ -1,4 +1,9 @@
-import { Component, input, computed } from '@angular/core';
+import {
+  Component,
+  input,
+  computed,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { NgClass } from '@angular/common';
 
 export type BadgeSeverity =
@@ -9,6 +14,7 @@ export type BadgeSeverity =
   standalone: true,
   imports: [NgClass],
   templateUrl: './status-badge.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './status-badge.component.scss',
 })
 export class StatusBadgeComponent {

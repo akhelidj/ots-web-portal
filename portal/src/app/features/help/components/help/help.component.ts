@@ -1,4 +1,9 @@
-import { Component, computed, inject } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { SessionService } from '@portal/core/auth/services/session.service';
@@ -10,6 +15,7 @@ import { APP_ROLES, AppRole } from '@portal/core/constants/app.constants';
   selector: 'app-help',
   standalone: true,
   imports: [CommonModule, RouterModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './help.component.html',
 })
 export class HelpComponent {
