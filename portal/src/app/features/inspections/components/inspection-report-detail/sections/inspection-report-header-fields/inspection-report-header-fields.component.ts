@@ -1,3 +1,4 @@
+import { FieldImageComponent } from '../../../field-image/field-image.component';
 import {
   Component,
   Input,
@@ -36,7 +37,7 @@ import { SystemFieldRowComponent } from './system-field-row.component';
 @Component({
   selector: 'app-inspection-report-header-fields',
   standalone: true,
-  imports: [SystemFieldRowComponent],
+  imports: [SystemFieldRowComponent, FieldImageComponent],
   templateUrl: './inspection-report-header-fields.component.html',
 })
 export class InspectionReportHeaderFieldsComponent {
@@ -124,6 +125,12 @@ export class InspectionReportHeaderFieldsComponent {
    * an object-list (e.g. equipment/methods) joins its `name` (with `#number` when present),
    * a scalar renders as-is, and anything empty falls back to an em dash.
    */
+  /** The raw stored text of a field (an `image` field's picture id). */
+  public rawText(key: string): string {
+    const raw = (this._data() ?? {})[key];
+    return typeof raw === 'string' ? raw : '';
+  }
+
   public displayValue(key: string): string {
     const raw = (this._data() ?? {})[key];
     if (raw === null || raw === undefined || raw === '') return '-';

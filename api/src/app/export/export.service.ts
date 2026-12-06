@@ -18,7 +18,13 @@ import {
 } from '../storage/attachment-storage.types';
 import * as ExcelJS from 'exceljs';
 import JSZip from 'jszip';
-import { engineMap, ExportDefinition } from './export-engine';
+import {
+  engineMap,
+  ExportDefinition,
+  ExportEntry,
+  imageSlot,
+  walkPath,
+} from './export-engine';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   Prisma,
@@ -376,6 +382,15 @@ export class ExportService {
         enforceRequired:
           isParentApproved && revisionNumber === report.revisionNumber,
       },
+    );
+    Object.assign(
+      signatureImages,
+      await this.loadFieldPictures(
+        user.tenantId,
+        reportId,
+        snapshot,
+        definition,
+      ),
     );
 
     const allFiles: { buffer: Buffer; filename: string }[] = [];
@@ -852,6 +867,60 @@ export class ExportService {
       await this.loadFieldSignatures(tenantId, reportId, definition, opts),
     );
     return images;
+  }
+
+  /**
+   * The pictures typed into the template's `image` fields: the ids the report holds in those
+   * fields (header and serials), read from the snapshot being exported. An id the report does
+   * not own, or whose file is gone, is simply left out and its cell stays blank.
+   */
+  private async loadFieldPictures(
+    tenantId: string,
+    reportId: string,
+    snapshot: Snapshot,
+    definition: ExportDefinition,
+  ): Promise<Record<string, SignatureImage>> {
+    const entries: ExportEntry[] = [
+      ...definition.export.global,
+      ...Object.values(definition.export.regions).flat(),
+    ].filter((e) => e.image && e.field);
+    if (entries.length === 0) return {};
+
+    const ids = new Set<string>();
+    for (const e of entries) {
+      const fromHeader = walkPath(snapshot.header, e.field as string);
+      if (typeof fromHeader === 'string' && fromHeader) ids.add(fromHeader);
+      for (const sn of snapshot.serialNumbers ?? []) {
+        const v = walkPath(sn.inspectionData, e.field as string);
+        if (typeof v === 'string' && v) ids.add(v);
+      }
+    }
+    if (ids.size === 0) return {};
+
+    const report = await this.prisma.inspectionReport.findFirst({
+      where: { id: reportId, tenantId },
+      select: { id: true, customerId: true },
+    });
+    if (!report) return {};
+    const rows = await this.prisma.fieldImage.findMany({
+      where: { id: { in: [...ids] }, inspectionReportId: reportId, tenantId },
+    });
+    const out: Record<string, SignatureImage> = {};
+    for (const row of rows) {
+      const bytes = await this.storage.get({
+        tenantId,
+        customerId: report.customerId,
+        reportId,
+        attachmentId: row.id,
+      });
+      if (!bytes) continue;
+      out[imageSlot(row.id)] = {
+        bytes,
+        photo: true,
+        format: row.contentType === 'image/jpeg' ? 'jpeg' : 'png',
+      };
+    }
+    return out;
   }
 
   /** Freeze the report's approver's current account signature into `slot`; null if none. */

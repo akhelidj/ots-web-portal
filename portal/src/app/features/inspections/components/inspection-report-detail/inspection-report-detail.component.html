@@ -1098,6 +1098,7 @@
                     [definition]="reportDefinition"
                     [data]="reportHeaderView()"
                     [systemValues]="systemRoleValues"
+                    [reportId]="reportData.id"
                     (save)="onSaveHeader($event)"
                     (cancelEdit)="isEditingMeta.set(false)"
                   />
@@ -1208,6 +1209,7 @@
     <app-serial-inspection-reactive-form
       [initialData]="inspectionFormData"
       [schemaKey]="r.templateKey"
+      [reportId]="r.id"
       [definition]="reportDefinition"
       [isSaving]="isSavingInspection()"
       [saveError]="inspectionSaveError()"

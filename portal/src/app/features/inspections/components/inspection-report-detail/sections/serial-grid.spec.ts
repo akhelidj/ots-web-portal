@@ -3,6 +3,7 @@ import {
   fillDirectionPlan,
   fillPlan,
   formatCellValue,
+  isGridEditableColumn,
   formatClipboard,
   getJsonValue,
   normalizeRect,
@@ -70,6 +71,13 @@ describe('serial grid helpers (ADR-0016)', () => {
         coerceCellText(' a b ', { fieldKey: 't', inputType: 'text' }),
       ).toEqual({ ok: true, value: ' a b ' });
     });
+  });
+
+  it('shows a picture column as Picture and does not edit it in the grid', () => {
+    const col = { fieldKey: 'p', inputType: 'image' };
+    expect(formatCellValue('img-1', col)).toBe('Picture');
+    expect(formatCellValue('', col)).toBe('');
+    expect(isGridEditableColumn(col)).toBe(false);
   });
 
   it('formats cell values for display and the clipboard', () => {

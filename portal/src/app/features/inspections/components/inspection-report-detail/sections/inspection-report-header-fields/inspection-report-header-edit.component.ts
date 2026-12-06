@@ -72,6 +72,8 @@ export class InspectionReportHeaderEditComponent {
    * emits nothing on save — it renders the read-only System row from these values instead.
    */
   @Input() systemValues: SystemRoleValues = {};
+  /** The report being edited (an `image` field uploads its picture there). */
+  @Input() reportId = '';
 
   /** Emits the definition-keyed header map (fieldKey → value) on save. */
   @Output() save = new EventEmitter<Record<string, unknown>>();

@@ -61,6 +61,8 @@ const RENDERABLE_TYPES = new Set([
   'signature',
   // Not a form input either — computed from the serials by a rule (ADR-0015).
   'statistic',
+  // A picture the user attaches; the export puts it in the token's cell.
+  'image',
 ]);
 
 /**
@@ -152,7 +154,7 @@ export function validateDefinition(
       return {
         ok: false,
         check: 'types-renderable',
-        reason: `Field "${f.key}" has unsupported type "${f.type}". Allowed: text, number, boolean, select, date, object-list, signature, statistic.`,
+        reason: `Field "${f.key}" has unsupported type "${f.type}". Allowed: text, number, boolean, select, date, object-list, signature, statistic, image.`,
       };
     }
     // 3 — required is a boolean.

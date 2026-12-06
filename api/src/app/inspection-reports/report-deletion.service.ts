@@ -90,12 +90,15 @@ export class ReportDeletionService {
         }
 
         const inReport = { inspectionReportId: reportId };
-        const [attachments, serials, children] = await Promise.all([
-          tx.attachment.findMany({ where: inReport, select: { id: true } }),
-          tx.serialNumber.count({ where: inReport }),
-          tx.childReport.count({ where: inReport }),
-        ]);
-        for (const a of attachments) {
+        const [attachments, fieldImages, serials, children] = await Promise.all(
+          [
+            tx.attachment.findMany({ where: inReport, select: { id: true } }),
+            tx.fieldImage.findMany({ where: inReport, select: { id: true } }),
+            tx.serialNumber.count({ where: inReport }),
+            tx.childReport.count({ where: inReport }),
+          ],
+        );
+        for (const a of [...attachments, ...fieldImages]) {
           attachmentRefs.push({
             tenantId,
             customerId: report.customerId,

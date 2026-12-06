@@ -68,6 +68,8 @@ export class SerialInspectionReactiveFormComponent
   @Input() saveError = '';
   /** The record (serial) being edited — autosave writes go to THIS id, never "the current one". */
   @Input() recordId: string | null = null;
+  /** The report the serial belongs to (an `image` field uploads its picture there). */
+  @Input() reportId = '';
   /**
    * Autosave sink. When set (and the form is editable) the form saves its draft after a
    * short pause in typing, on switching record, and on destroy. The host owns persistence

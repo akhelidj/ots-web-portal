@@ -18,8 +18,12 @@ const PX_PER_CHAR = 7;
 const DEFAULT_ROW_PX = 20;
 
 export interface SignatureImage {
-  /** PNG bytes. */
+  /** PNG bytes (JPEG too, when `format` says so). */
   bytes: Buffer;
+  /** A picture typed into an `image` field: fills its cell instead of the signature caps. */
+  photo?: boolean;
+  /** Defaults to PNG. */
+  format?: 'png' | 'jpeg';
 }
 
 /**
@@ -61,12 +65,14 @@ export function embedSignatures(
           if (imageId === undefined) {
             imageId = workbook.addImage({
               buffer: image.bytes as unknown as ExcelJS.Buffer,
-              extension: 'png',
+              extension: image.format ?? 'png',
             });
             imageIds.set(slot, imageId);
           }
           const box = cellBox(ws, cell);
-          const size = fit(image.bytes, box);
+          const size = image.photo
+            ? fitPhoto(image.bytes, box)
+            : fit(image.bytes, box);
           ws.addImage(imageId, {
             tl: { col: Number(cell.col) - 1, row: Number(cell.row) - 1 },
             ext: size,
@@ -119,6 +125,45 @@ function fit(
   const ratio = w > 0 && h > 0 ? w / h : 3;
   const maxW = Math.max(40, Math.min(box.width - 4, MAX_WIDTH_PX));
   const maxH = Math.max(20, Math.min(box.height - 2, MAX_HEIGHT_PX));
+  const width = Math.min(maxW, maxH * ratio);
+  return { width: Math.round(width), height: Math.round(width / ratio) };
+}
+
+/** Width and height of a PNG or JPEG, or null when the header cannot be read. */
+export function imageSize(bytes: Buffer): { w: number; h: number } | null {
+  if (bytes.length >= 24 && bytes.readUInt32BE(0) === 0x89504e47) {
+    return { w: bytes.readUInt32BE(16), h: bytes.readUInt32BE(20) };
+  }
+  if (bytes.length > 4 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 < bytes.length) {
+      if (bytes[i] !== 0xff) return null;
+      const marker = bytes[i + 1] as number;
+      // SOF0..SOF15 except DHT (C4), JPG (C8) and DAC (CC) carry the frame size.
+      if (
+        marker >= 0xc0 &&
+        marker <= 0xcf &&
+        marker !== 0xc4 &&
+        marker !== 0xc8 &&
+        marker !== 0xcc
+      ) {
+        return { h: bytes.readUInt16BE(i + 5), w: bytes.readUInt16BE(i + 7) };
+      }
+      i += 2 + bytes.readUInt16BE(i + 2);
+    }
+  }
+  return null;
+}
+
+/** Scale a picture to fill the cell room, keeping its proportions. */
+function fitPhoto(
+  bytes: Buffer,
+  box: { width: number; height: number },
+): { width: number; height: number } {
+  const dims = imageSize(bytes);
+  const ratio = dims && dims.w > 0 && dims.h > 0 ? dims.w / dims.h : 4 / 3;
+  const maxW = Math.max(40, box.width - 4);
+  const maxH = Math.max(40, box.height - 2);
   const width = Math.min(maxW, maxH * ratio);
   return { width: Math.round(width), height: Math.round(width / ratio) };
 }
