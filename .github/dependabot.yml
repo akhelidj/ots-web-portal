@@ -6,7 +6,7 @@ updates:
     target-branch: develop
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
     groups:
       angular:
         patterns:
@@ -51,6 +51,11 @@ updates:
       - dependency-name: '@angular-eslint/*'
         update-types: ['version-update:semver-major']
       - dependency-name: 'jest-preset-angular'
+        update-types: ['version-update:semver-major']
+      # Prisma 7 is a large migration; do it on purpose, not through a bot PR.
+      - dependency-name: 'prisma'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@prisma/*'
         update-types: ['version-update:semver-major']
       - dependency-name: 'nx'
         update-types: ['version-update:semver-major']
