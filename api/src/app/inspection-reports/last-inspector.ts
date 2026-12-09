@@ -3,8 +3,9 @@ import type { PrismaClient } from '@prisma/client';
 /**
  * Actions that count as "working on the report's inspection", as recorded in the audit
  * log: inspecting/renaming/adding/removing serials, editing the report itself (header
- * fields, statistics, comment) and adding an attachment. Status transitions are NOT
- * actions — they are workflow moves, so a reopen alone never changes the inspector.
+ * fields, statistics, comment), adding an attachment and submitting serials for approval
+ * (the submitter signs for the work, even when it was done before a reopen). Status
+ * transitions are NOT actions — they are workflow moves, so a reopen alone never changes the inspector.
  */
 const INSPECTION_ACTIONS = [
   {
@@ -13,6 +14,7 @@ const INSPECTION_ACTIONS = [
   },
   { entity: 'InspectionReport', action: 'UPDATE' },
   { entity: 'Attachment', action: 'CREATE' },
+  { entity: 'InspectionApprovalBatch', action: 'BATCH_SUBMIT' },
 ];
 
 /** Upper bound on audit rows scanned; the newest in-phase action is nearly always first. */

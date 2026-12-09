@@ -744,6 +744,18 @@ export class InspectionReportsService {
         },
       });
 
+      // Audit first: a batch submission counts as inspection work, so the freeze below
+      // resolves the inspector with the submitter included.
+      await recordAudit(tx, {
+        action: 'BATCH_SUBMIT',
+        entity: 'InspectionApprovalBatch',
+        entityId: batch.id,
+        reason: `Submitted ${data.serialNumberIds.length} S/N for approval`,
+        tenantId,
+        userId,
+        inspectionReportId: report.id,
+      });
+
       // Freeze the submitter's CURRENT account signature as the inspector signature, exactly
       // as the direct PENDING_APPROVAL transition does. A batch-approved report goes
       // IN_INSPECTION → APPROVED without ever passing PENDING_APPROVAL, so without this the
@@ -817,17 +829,6 @@ export class InspectionReportsService {
       const updatedReport = await tx.inspectionReport.update({
         where: { id: report.id },
         data: { version: report.version + 1 },
-      });
-
-      // 6. Audit log
-      await recordAudit(tx, {
-        action: 'BATCH_SUBMIT',
-        entity: 'InspectionApprovalBatch',
-        entityId: batch.id,
-        reason: `Submitted ${data.serialNumberIds.length} S/N for approval`,
-        tenantId,
-        userId,
-        inspectionReportId: report.id,
       });
 
       return { batch, updatedReport };
