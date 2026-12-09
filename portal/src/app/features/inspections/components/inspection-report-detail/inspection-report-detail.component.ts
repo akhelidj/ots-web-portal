@@ -3,6 +3,10 @@ import {
   SummaryBlocker,
 } from './sections/report-summary-status/report-summary-status.component';
 import { standsApproved } from './report-approval';
+import {
+  buildSummaryStatistics,
+  StatisticsDefinitionView,
+} from './summary-statistics';
 import { ReportLifecycleRailComponent } from '@portal/features/inspections/components/report-lifecycle-rail/report-lifecycle-rail.component';
 import {
   Component,
@@ -399,6 +403,29 @@ export class InspectionReportDetailComponent
       tab: 'serials' as const,
     }));
   });
+  /** Pipes sitting in submitted batches that no one has decided yet. */
+  public pendingApprovalPipes = computed(() =>
+    this.approvalBatches()
+      .filter((b) => b.batch.status === BATCH_STATUSES.SUBMITTED)
+      .reduce(
+        (n, b) =>
+          n +
+          b.serials.filter((s) => (s.batchStatus ?? 'PENDING') === 'PENDING')
+            .length,
+        0,
+      ),
+  );
+  /** The cards for the statistics the template defines (ops Summary only). */
+  public summaryStatistics = computed(() =>
+    buildSummaryStatistics(
+      this.reportDefinition as StatisticsDefinitionView | null,
+      this.serials().map((sn) => ({
+        serial: sn.value,
+        disposition: this.getDisposition(sn),
+        inspectionData: sn.inspectionJson,
+      })),
+    ),
+  );
   public pendingApprovalCount = computed(
     () =>
       this.approvalBatches().filter(

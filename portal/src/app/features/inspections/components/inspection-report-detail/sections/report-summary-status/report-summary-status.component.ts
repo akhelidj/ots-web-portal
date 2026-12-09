@@ -6,6 +6,7 @@ import {
   input,
   output,
 } from '@angular/core';
+import { SummaryStatistic } from '../../summary-statistics';
 import { LIFECYCLE_STAGES } from '../../../report-lifecycle-rail/report-lifecycle-rail.component';
 
 /** One thing in the way of moving the report forward (a validation issue, trimmed). */
@@ -35,8 +36,11 @@ export class ReportSummaryStatusComponent {
   public readonly status = input.required<string>();
   public readonly blockers = input<SummaryBlocker[]>([]);
   public readonly serialCount = input(0);
-  public readonly dispositionCounts = input<Record<string, number>>({});
+  /** Pending approval batches, and the pipes inside them. */
   public readonly pendingApprovals = input(0);
+  public readonly pendingPipes = input(0);
+  /** One card per statistic the template defines (none when it defines none). */
+  public readonly statistics = input<SummaryStatistic[]>([]);
   public readonly inspectedBy = input('');
   public readonly approvedBy = input('');
   /** 'Closed by' for a report closed without approval. */
@@ -63,13 +67,5 @@ export class ReportSummaryStatusComponent {
   /** True when the status is outside the standard flow (e.g. On Hold). */
   protected readonly offTrack = computed(
     () => !LIFECYCLE_STAGES.some((s) => s.status === this.status()),
-  );
-
-  protected readonly decided = computed(() =>
-    Object.values(this.dispositionCounts()).reduce((a, b) => a + b, 0),
-  );
-
-  protected readonly dispositions = computed(() =>
-    Object.entries(this.dispositionCounts()).filter(([, n]) => n > 0),
   );
 }

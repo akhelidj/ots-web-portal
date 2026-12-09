@@ -899,10 +899,9 @@
                     [status]="reportData.status"
                     [blockers]="summaryBlockers()"
                     [serialCount]="filteredSerials().length"
-                    [dispositionCounts]="
-                      validationResult?.dispositionCounts ?? {}
-                    "
+                    [statistics]="summaryStatistics()"
                     [pendingApprovals]="pendingApprovalCount()"
+                    [pendingPipes]="pendingApprovalPipes()"
                     [showApprovals]="canAccessBatchApprovals()"
                     [inspectedBy]="inspectedByName"
                     [approvedBy]="approvedByName"

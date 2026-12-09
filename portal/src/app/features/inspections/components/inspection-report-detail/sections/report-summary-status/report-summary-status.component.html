@@ -90,25 +90,30 @@
         {{ serialCount() }}
       </dd>
     </div>
-    <div class="rounded-lg border border-neutral-200 p-3">
-      <dt class="detail-label">With a result</dt>
-      <dd class="text-xl font-semibold text-neutral-900">
-        {{ decided()
-        }}<span class="text-sm text-neutral-400"> / {{ serialCount() }}</span>
-      </dd>
-      @if (dispositions().length) {
-        <dd class="mt-1 text-xs text-neutral-500">
-          @for (d of dispositions(); track d[0]; let last = $last) {
-            {{ d[1] }} {{ d[0] | lowercase }}{{ last ? '' : ' · ' }}
-          }
-        </dd>
-      }
-    </div>
+    @for (stat of statistics(); track stat.key) {
+      <div
+        class="rounded-lg border border-neutral-200 p-3"
+        data-testid="summary-statistic"
+      >
+        <dt class="detail-label">{{ stat.label }}</dt>
+        <dd class="text-xl font-semibold text-neutral-900">{{ stat.value }}</dd>
+        @if (stat.hint) {
+          <dd class="mt-1 text-xs text-neutral-500">{{ stat.hint }}</dd>
+        }
+      </div>
+    }
     @if (showApprovals()) {
       <div class="rounded-lg border border-neutral-200 p-3">
         <dt class="detail-label">Awaiting approval</dt>
         <dd class="text-xl font-semibold text-neutral-900">
-          {{ pendingApprovals() }}
+          {{ pendingPipes() }}
+          <span class="text-sm font-normal text-neutral-500">{{
+            pendingPipes() === 1 ? 'pipe' : 'pipes'
+          }}</span>
+        </dd>
+        <dd class="mt-1 text-xs text-neutral-500">
+          in {{ pendingApprovals() }}
+          {{ pendingApprovals() === 1 ? 'batch' : 'batches' }}
         </dd>
         @if (pendingApprovals() > 0) {
           <dd class="mt-1">
