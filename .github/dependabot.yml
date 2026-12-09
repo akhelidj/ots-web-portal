@@ -5,37 +5,13 @@ updates:
     # Feature work flows through develop; master only receives release PRs.
     target-branch: develop
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 3
+      interval: monthly
+    open-pull-requests-limit: 1
+    # One PR a month with every minor and patch bump together, instead of many.
     groups:
-      angular:
-        patterns:
-          [
-            '@angular/*',
-            '@angular-devkit/*',
-            'angular-eslint',
-            '@angular-eslint/*',
-            'jest-preset-angular',
-          ]
-      nx:
-        patterns: ['nx', '@nx/*']
-      nestjs:
-        patterns: ['@nestjs/*']
-      prisma:
-        patterns: ['prisma', '@prisma/*']
-      lint-and-format:
-        patterns:
-          [
-            'eslint',
-            'eslint-*',
-            '@eslint/*',
-            'typescript-eslint',
-            '@typescript-eslint/*',
-            'prettier',
-            '@commitlint/*',
-            'lint-staged',
-            'simple-git-hooks',
-          ]
+      all:
+        patterns: ['*']
+        update-types: ['minor', 'patch']
     ignore:
       # Angular 22 and typescript-eslint peer TypeScript <6.1; TypeScript 7 is unsupported.
       - dependency-name: typescript
