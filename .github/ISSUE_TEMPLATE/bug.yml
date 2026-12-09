@@ -1,0 +1,35 @@
+name: Bug
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open report ...
+        2. Click ...
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Report number and template
+      description: For example HALL-261208-101939, drill pipe v3.
+  - type: dropdown
+    id: file
+    attributes:
+      label: File type, if an export is involved
+      options: [Not an export, Excel, PDF]
+  - type: textarea
+    id: shots
+    attributes:
+      label: Screenshots or the exported file
+      description: Drag files here.

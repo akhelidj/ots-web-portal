@@ -1,0 +1,20 @@
+name: Request
+description: A change or a new feature
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you need
+      description: The change, in your own words.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: What you are trying to do in the field.
+  - type: textarea
+    id: done
+    attributes:
+      label: How we know it is done
