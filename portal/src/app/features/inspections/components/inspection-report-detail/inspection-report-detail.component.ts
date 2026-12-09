@@ -2,6 +2,11 @@ import {
   ReportSummaryStatusComponent,
   SummaryBlocker,
 } from './sections/report-summary-status/report-summary-status.component';
+import { standsApproved } from './report-approval';
+import {
+  buildSummaryStatistics,
+  StatisticsDefinitionView,
+} from './summary-statistics';
 import { ReportLifecycleRailComponent } from '@portal/features/inspections/components/report-lifecycle-rail/report-lifecycle-rail.component';
 import {
   Component,
@@ -398,6 +403,29 @@ export class InspectionReportDetailComponent
       tab: 'serials' as const,
     }));
   });
+  /** Pipes sitting in submitted batches that no one has decided yet. */
+  public pendingApprovalPipes = computed(() =>
+    this.approvalBatches()
+      .filter((b) => b.batch.status === BATCH_STATUSES.SUBMITTED)
+      .reduce(
+        (n, b) =>
+          n +
+          b.serials.filter((s) => (s.batchStatus ?? 'PENDING') === 'PENDING')
+            .length,
+        0,
+      ),
+  );
+  /** The cards for the statistics the template defines (ops Summary only). */
+  public summaryStatistics = computed(() =>
+    buildSummaryStatistics(
+      this.reportDefinition as StatisticsDefinitionView | null,
+      this.serials().map((sn) => ({
+        serial: sn.value,
+        disposition: this.getDisposition(sn),
+        inspectionData: sn.inspectionJson,
+      })),
+    ),
+  );
   public pendingApprovalCount = computed(
     () =>
       this.approvalBatches().filter(
@@ -550,6 +578,7 @@ export class InspectionReportDetailComponent
 
   public inspectedByName = 'N/A';
   public approvedByName = 'N/A';
+  public approverLabel = 'Approved by';
   public customerAddress = 'N/A';
   public customerName = 'N/A';
 
@@ -1278,6 +1307,7 @@ export class InspectionReportDetailComponent
     let newCustomerName = 'N/A';
     let newInspectedByName = 'N/A';
     let newApprovedByName = 'N/A';
+    let newApproverLabel = 'Approved by';
 
     if (r) {
       vResult = this.validationService.validate(r, snList);
@@ -1366,18 +1396,25 @@ export class InspectionReportDetailComponent
           }
         }
 
-        // Approved By: Last user who transitioned to APPROVED
-        const approveLog = [...sortedAsc]
-          .reverse()
-          .find(
-            (l) =>
-              l.toStatus === REPORT_STATUSES.APPROVED ||
-              l.toStatus === REPORT_STATUSES.CLOSED,
-          );
+        // Approved By: last user who transitioned to APPROVED (or closed it). Only while
+        // the report still stands approved or closed: a report reopened back into
+        // inspection has no approver until it is approved again.
+        const stillApproved = standsApproved(r.status);
+        const newestFirst = stillApproved ? [...sortedAsc].reverse() : [];
+        const approvedLog = newestFirst.find(
+          (l) => l.toStatus === REPORT_STATUSES.APPROVED,
+        );
+        // Closed without ever being approved (an early close): name who closed it, and
+        // label it as such rather than as an approval.
+        const closedLog = approvedLog
+          ? undefined
+          : newestFirst.find((l) => l.toStatus === REPORT_STATUSES.CLOSED);
+        const approveLog = approvedLog ?? closedLog;
         if (approveLog && approveLog.userId) {
           const u = await this.userRepo.getById(approveLog.userId);
           newApprovedByName = u?.name || u?.email || 'N/A';
-        } else {
+          newApproverLabel = closedLog ? 'Closed by' : 'Approved by';
+        } else if (stillApproved) {
           const latestApprovedBatch = enrichedBatches
             .filter((b) => b.batch.status === BATCH_STATUSES.APPROVED)
             .sort(
@@ -1411,10 +1448,10 @@ export class InspectionReportDetailComponent
     const inspectorSignedOn = latestTransitionDate([
       REPORT_STATUSES.PENDING_APPROVAL,
     ]);
-    const supervisorSignedOn = latestTransitionDate([
-      REPORT_STATUSES.APPROVED,
-      REPORT_STATUSES.CLOSED,
-    ]);
+    // A report reopened into inspection is no longer signed off by a supervisor.
+    const supervisorSignedOn = standsApproved(r?.status)
+      ? latestTransitionDate([REPORT_STATUSES.APPROVED, REPORT_STATUSES.CLOSED])
+      : '';
     const dateValue = r?.updatedAt
       ? formatDate(r.updatedAt, 'mediumDate', 'en-US')
       : '';
@@ -1507,6 +1544,7 @@ export class InspectionReportDetailComponent
       this.customerName = newCustomerName;
       this.inspectedByName = newInspectedByName;
       this.approvedByName = newApprovedByName;
+      this.approverLabel = newApproverLabel;
       this.systemRoleValues = newSystemRoleValues;
 
       // Set default tab if not set
