@@ -74,7 +74,9 @@ export function embedSignatures(
             ? fitPhoto(image.bytes, box)
             : fit(image.bytes, box);
           ws.addImage(imageId, {
-            tl: { col: Number(cell.col) - 1, row: Number(cell.row) - 1 },
+            tl: image.photo
+              ? centredAnchor(ws, cell, box, size)
+              : { col: Number(cell.col) - 1, row: Number(cell.row) - 1 },
             ext: size,
             editAs: 'oneCell',
           });
@@ -155,6 +157,47 @@ export function imageSize(bytes: Buffer): { w: number; h: number } | null {
   return null;
 }
 
+/**
+ * Share of the box a photo may fill. The room is only an estimate (column and row pixels
+ * differ a little between Excel and the PDF converter), so a photo sized to the full box can
+ * spill over the row below; a small margin keeps it inside whatever renders it.
+ */
+const PHOTO_FILL = 0.94;
+
+/** Anchor that centres a picture of `size` inside the box starting at `cell`. */
+function centredAnchor(
+  ws: ExcelJS.Worksheet,
+  cell: ExcelJS.Cell,
+  box: { width: number; height: number },
+  size: { width: number; height: number },
+): ExcelJS.Anchor {
+  let dx = Math.max(0, (box.width - size.width) / 2);
+  let col = Number(cell.col);
+  for (;;) {
+    const w = (ws.getColumn(col).width ?? 8.43) * PX_PER_CHAR;
+    if (dx < w) break;
+    dx -= w;
+    col += 1;
+  }
+  let dy = Math.max(0, (box.height - size.height) / 2);
+  let row = Number(cell.row);
+  for (;;) {
+    const pts = ws.getRow(row).height;
+    const h = pts ? (pts * 4) / 3 : DEFAULT_ROW_PX;
+    if (dy < h) break;
+    dy -= h;
+    row += 1;
+  }
+  const EMU_PER_PX = 9525;
+  // ExcelJS reads the native offsets (EMU) when present; its typings only list col/row.
+  return {
+    nativeCol: col - 1,
+    nativeColOff: Math.round(dx * EMU_PER_PX),
+    nativeRow: row - 1,
+    nativeRowOff: Math.round(dy * EMU_PER_PX),
+  } as unknown as ExcelJS.Anchor;
+}
+
 /** Scale a picture to fill the cell room, keeping its proportions. */
 function fitPhoto(
   bytes: Buffer,
@@ -162,8 +205,8 @@ function fitPhoto(
 ): { width: number; height: number } {
   const dims = imageSize(bytes);
   const ratio = dims && dims.w > 0 && dims.h > 0 ? dims.w / dims.h : 4 / 3;
-  const maxW = Math.max(40, box.width - 4);
-  const maxH = Math.max(40, box.height - 2);
+  const maxW = Math.max(40, box.width * PHOTO_FILL - 4);
+  const maxH = Math.max(40, box.height * PHOTO_FILL - 2);
   const width = Math.min(maxW, maxH * ratio);
   return { width: Math.round(width), height: Math.round(width / ratio) };
 }

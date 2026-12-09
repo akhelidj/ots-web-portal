@@ -174,7 +174,7 @@ describe('image fields', () => {
       .map((i) => [i.range.tl.nativeCol, i.range.tl.nativeRow])
       .sort();
     expect(at).toEqual([
-      [0, 0], // header cover, A1
+      [1, 0], // header cover, centred inside its merged box starting at A1
       [1, 5], // serial A, B6
       [1, 6], // serial B, B7
     ]);
