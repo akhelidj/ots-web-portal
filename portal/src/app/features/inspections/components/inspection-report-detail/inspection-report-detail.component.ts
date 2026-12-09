@@ -2,6 +2,7 @@ import {
   ReportSummaryStatusComponent,
   SummaryBlocker,
 } from './sections/report-summary-status/report-summary-status.component';
+import { standsApproved } from './report-approval';
 import { ReportLifecycleRailComponent } from '@portal/features/inspections/components/report-lifecycle-rail/report-lifecycle-rail.component';
 import {
   Component,
@@ -1366,8 +1367,11 @@ export class InspectionReportDetailComponent
           }
         }
 
-        // Approved By: Last user who transitioned to APPROVED
-        const approveLog = [...sortedAsc]
+        // Approved By: last user who transitioned to APPROVED (or closed it). Only while
+        // the report still stands approved or closed: a report reopened back into
+        // inspection has no approver until it is approved again.
+        const stillApproved = standsApproved(r.status);
+        const approveLog = (stillApproved ? [...sortedAsc] : [])
           .reverse()
           .find(
             (l) =>
@@ -1377,7 +1381,7 @@ export class InspectionReportDetailComponent
         if (approveLog && approveLog.userId) {
           const u = await this.userRepo.getById(approveLog.userId);
           newApprovedByName = u?.name || u?.email || 'N/A';
-        } else {
+        } else if (stillApproved) {
           const latestApprovedBatch = enrichedBatches
             .filter((b) => b.batch.status === BATCH_STATUSES.APPROVED)
             .sort(
@@ -1411,10 +1415,10 @@ export class InspectionReportDetailComponent
     const inspectorSignedOn = latestTransitionDate([
       REPORT_STATUSES.PENDING_APPROVAL,
     ]);
-    const supervisorSignedOn = latestTransitionDate([
-      REPORT_STATUSES.APPROVED,
-      REPORT_STATUSES.CLOSED,
-    ]);
+    // A report reopened into inspection is no longer signed off by a supervisor.
+    const supervisorSignedOn = standsApproved(r?.status)
+      ? latestTransitionDate([REPORT_STATUSES.APPROVED, REPORT_STATUSES.CLOSED])
+      : '';
     const dateValue = r?.updatedAt
       ? formatDate(r.updatedAt, 'mediumDate', 'en-US')
       : '';
