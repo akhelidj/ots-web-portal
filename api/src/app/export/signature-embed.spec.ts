@@ -83,6 +83,40 @@ describe('embedSignatures', () => {
     expect(ext.width / ext.height).toBeCloseTo(3, 1);
   });
 
+  it('keeps a photo inside its box with a margin and centres it', async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Report');
+    // Box: 4 columns of 20 chars (560px) by 10 rows of 30pt (400px).
+    for (let c = 1; c <= 4; c++) ws.getColumn(c).width = 20;
+    for (let r = 1; r <= 10; r++) ws.getRow(r).height = 30;
+    ws.getCell('A1').value = signatureMarker('field:photo');
+    ws.mergeCells('A1:D10');
+
+    embedSignatures(wb, {
+      'field:photo': { bytes: makePng(900, 500), photo: true },
+    });
+
+    const range = ws.getImages()[0]!.range as unknown as {
+      ext: { width: number; height: number };
+      tl: {
+        nativeCol: number;
+        nativeColOff: number;
+        nativeRow: number;
+        nativeRowOff: number;
+      };
+    };
+    const { width, height } = range.ext;
+    expect(width / height).toBeCloseTo(900 / 500, 1);
+    // Never the whole box: a renderer's row heights differ a little from ours.
+    expect(width).toBeLessThan(560);
+    expect(height).toBeLessThan(400);
+    // Centred: the same slack on both sides.
+    const left = range.tl.nativeCol * 140 + range.tl.nativeColOff / 9525;
+    const top = range.tl.nativeRow * 40 + range.tl.nativeRowOff / 9525;
+    expect(left).toBeCloseTo((560 - width) / 2, 0);
+    expect(top).toBeCloseTo((400 - height) / 2, 0);
+  });
+
   it('clears the marker without adding a picture when no image is available', async () => {
     const wb = workbookWithMarker();
 
