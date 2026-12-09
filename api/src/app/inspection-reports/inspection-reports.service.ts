@@ -29,6 +29,7 @@ import {
   INSPECTOR_SIGNATURE_SLOT,
 } from '../signatures/freeze-signature';
 import { resolveInspector, resolveInspectorUserId } from './last-inspector';
+import { ensureInspectorSignature } from './inspector-signature';
 /**
  * A human-readable label for a templateKey, derived PURELY from the scalar key —
  * `DRILL_PIPE_REPORT` → `Drill Pipe Report`. The nicer displayName lives inside
@@ -1040,6 +1041,10 @@ export class InspectionReportsService {
         // The parent just became APPROVED: apply the approver's account signature to any
         // SUPERVISOR signature field, exactly as the direct APPROVED transition does. A
         // required one with no signature to apply rolls the whole approval back.
+        await ensureInspectorSignature(tx, {
+          tenantId,
+          reportId: report.id,
+        });
         const approvalSigning = await approvalSigningFor(tx, report);
         await assertApproverCanSign(tx, approvalSigning, userId);
         await applySupervisorSignatures(tx, {
