@@ -357,6 +357,8 @@ export class TemplateService {
         // The CURRENT definition (null until defined) so the admin list can label a row's
         // action View-vs-Define off the same shape the Define page reads. Excludes fileBlob.
         definitionJson: true,
+        // Whether the Define wizard holds saved work in progress (never the draft itself).
+        draftSavedAt: true,
       },
     });
     return templates;
