@@ -182,10 +182,10 @@ failed` means the line or the IP is wrong).
 ## Dependency updates
 
 Dependabot opens its pull requests against `develop`, never `master`, so they go through the same
-release path as everything else. Minor and patch updates are grouped (Angular, Nx, NestJS, Prisma,
-lint and format). **Major** updates of Angular and Nx are ignored on purpose: Angular 22 needs
-TypeScript 6 while the repo is held on 5.9, and an Nx major needs a migration run. Do those by
-hand, in a branch of their own.
+release path as everything else. It runs monthly and puts every minor and patch update into one
+pull request. **Major** updates of Angular, Nx and Prisma are ignored on purpose: each needs a
+migration run, so do those by hand in a branch of their own. TypeScript majors are ignored too,
+because Angular and typescript-eslint peer TypeScript below 6.1.
 
 ## Known limits
 
