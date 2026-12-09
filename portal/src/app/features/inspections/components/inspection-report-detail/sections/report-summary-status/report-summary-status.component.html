@@ -129,7 +129,7 @@
         Inspected by {{ inspectedBy() || 'N/A' }}
       </dd>
       <dd class="text-sm text-neutral-900">
-        Approved by {{ approvedBy() || 'N/A' }}
+        {{ approverLabel() }} {{ approvedBy() || 'N/A' }}
       </dd>
     </div>
   </dl>

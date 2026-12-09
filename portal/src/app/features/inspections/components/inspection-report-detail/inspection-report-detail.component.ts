@@ -551,6 +551,7 @@ export class InspectionReportDetailComponent
 
   public inspectedByName = 'N/A';
   public approvedByName = 'N/A';
+  public approverLabel = 'Approved by';
   public customerAddress = 'N/A';
   public customerName = 'N/A';
 
@@ -1279,6 +1280,7 @@ export class InspectionReportDetailComponent
     let newCustomerName = 'N/A';
     let newInspectedByName = 'N/A';
     let newApprovedByName = 'N/A';
+    let newApproverLabel = 'Approved by';
 
     if (r) {
       vResult = this.validationService.validate(r, snList);
@@ -1371,16 +1373,20 @@ export class InspectionReportDetailComponent
         // the report still stands approved or closed: a report reopened back into
         // inspection has no approver until it is approved again.
         const stillApproved = standsApproved(r.status);
-        const approveLog = (stillApproved ? [...sortedAsc] : [])
-          .reverse()
-          .find(
-            (l) =>
-              l.toStatus === REPORT_STATUSES.APPROVED ||
-              l.toStatus === REPORT_STATUSES.CLOSED,
-          );
+        const newestFirst = stillApproved ? [...sortedAsc].reverse() : [];
+        const approvedLog = newestFirst.find(
+          (l) => l.toStatus === REPORT_STATUSES.APPROVED,
+        );
+        // Closed without ever being approved (an early close): name who closed it, and
+        // label it as such rather than as an approval.
+        const closedLog = approvedLog
+          ? undefined
+          : newestFirst.find((l) => l.toStatus === REPORT_STATUSES.CLOSED);
+        const approveLog = approvedLog ?? closedLog;
         if (approveLog && approveLog.userId) {
           const u = await this.userRepo.getById(approveLog.userId);
           newApprovedByName = u?.name || u?.email || 'N/A';
+          newApproverLabel = closedLog ? 'Closed by' : 'Approved by';
         } else if (stillApproved) {
           const latestApprovedBatch = enrichedBatches
             .filter((b) => b.batch.status === BATCH_STATUSES.APPROVED)
@@ -1511,6 +1517,7 @@ export class InspectionReportDetailComponent
       this.customerName = newCustomerName;
       this.inspectedByName = newInspectedByName;
       this.approvedByName = newApprovedByName;
+      this.approverLabel = newApproverLabel;
       this.systemRoleValues = newSystemRoleValues;
 
       // Set default tab if not set

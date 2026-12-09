@@ -39,6 +39,8 @@ export class ReportSummaryStatusComponent {
   public readonly pendingApprovals = input(0);
   public readonly inspectedBy = input('');
   public readonly approvedBy = input('');
+  /** 'Closed by' for a report closed without approval. */
+  public readonly approverLabel = input('Approved by');
   public readonly showApprovals = input(false);
 
   public readonly openTab = output<SummaryTab>();

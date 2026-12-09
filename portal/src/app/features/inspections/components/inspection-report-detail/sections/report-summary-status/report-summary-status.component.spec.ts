@@ -80,6 +80,16 @@ describe('ReportSummaryStatusComponent', () => {
     expect(el().querySelector('[data-testid="summary-blockers"]')).toBeNull();
   });
 
+  it('labels the person who closed a never-approved report as Closed by', async () => {
+    await render({
+      status: 'CLOSED',
+      approvedBy: 'Arezki',
+      approverLabel: 'Closed by',
+    });
+    expect(el().textContent).toContain('Closed by Arezki');
+    expect(el().textContent).not.toContain('Approved by');
+  });
+
   it('shows progress counts, and the approvals tile only when asked', async () => {
     await render({
       status: 'IN_INSPECTION',
