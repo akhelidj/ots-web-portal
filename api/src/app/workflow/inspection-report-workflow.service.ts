@@ -23,6 +23,7 @@ import {
 } from './workflow.policy';
 import { RevisionService } from '../revision/revision.service';
 import { resolveInspectorUserId } from '../inspection-reports/last-inspector';
+import { ensureInspectorSignature } from '../inspection-reports/inspector-signature';
 import { engineGate, enforce, GateDefinition } from '../common/approval-gate';
 import {
   freezeSignatureForReport,
@@ -529,6 +530,16 @@ export class InspectionReportWorkflowService {
             },
           });
         }
+      }
+
+      // Approval: the inspector's frozen signature must belong to the CURRENT inspector (a
+      // report approved out of CLOSED was never submitted this round; later work by someone
+      // else leaves the submit-time pointer stale).
+      if (toStatus === InspectionReportStatus.APPROVED) {
+        await ensureInspectorSignature(tx, {
+          tenantId: user.tenantId,
+          reportId,
+        });
       }
 
       // Approval: apply the approver's account signature to the `supervisorSignature` role

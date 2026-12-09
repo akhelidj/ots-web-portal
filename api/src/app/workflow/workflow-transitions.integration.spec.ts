@@ -266,6 +266,18 @@ describe('InspectionReport workflow state transitions (foundation baseline) [int
         'revision-worker',
       );
 
+      // Submitting serials for approval is work too: the submitter becomes the inspector,
+      // even when the serials were inspected by someone else before the reopen.
+      await act(
+        'batch-submitter',
+        '15:30',
+        'InspectionApprovalBatch',
+        'BATCH_SUBMIT',
+      );
+      expect(await findLastInspectorUserId(prisma, tenant.id, report.id)).toBe(
+        'batch-submitter',
+      );
+
       // A revision exported "as of" its own time sees the inspector as it stood then.
       expect(
         await findLastInspectorUserId(

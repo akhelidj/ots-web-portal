@@ -42,6 +42,7 @@ import { embedSignatures, SignatureImage } from './signature-embed';
 import { PdfConverterService } from './pdf-converter.service';
 import { prepareWorkbookForPdf } from './pdf-page-setup';
 import { resolveInspector } from '../inspection-reports/last-inspector';
+import { pickApprovalLog } from './mappings/computed-token-helpers';
 import {
   freezeSignatureForReport,
   INSPECTOR_SIGNATURE_SLOT,
@@ -218,7 +219,12 @@ export class ExportService {
       await this.prisma.inspectionReportTransitionLog.findMany({
         where: { inspectionReportId: reportId },
         orderBy: { timestamp: 'asc' },
-        select: { userId: true, toStatus: true, timestamp: true },
+        select: {
+          userId: true,
+          fromStatus: true,
+          toStatus: true,
+          timestamp: true,
+        },
       });
 
     const latestApprovedBatch =
@@ -262,9 +268,7 @@ export class ExportService {
       );
     }
 
-    const latestApproveLog = [...liveTransitionLogs]
-      .reverse()
-      .find((log) => log.toStatus === 'APPROVED' || log.toStatus === 'CLOSED');
+    const latestApproveLog = pickApprovalLog(liveTransitionLogs);
 
     const inspectedByName = inspector.name || 'N/A';
 
@@ -1087,6 +1091,10 @@ export class ExportService {
             },
             orderBy: { signedAt: 'desc' },
           });
+    // A role tagged with a revision (the approver) belongs to THAT revision only: a report
+    // reopened and not yet re-approved has no approver signature, and must not print the
+    // previous round's.
+    if (revisionNumber !== undefined && !tagged) return null;
     const pointer =
       tagged ??
       snapshot.signatures?.[slot] ??

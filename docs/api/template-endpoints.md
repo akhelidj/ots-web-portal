@@ -13,6 +13,7 @@ SUPERVISOR**; the three endpoints that retire or release a version (`approve`, `
 | `GET /templates` (list)                   | ✅                             | ✅         |
 | `GET /templates/:id/tokens`               | ✅                             | ✅         |
 | `GET                                      | PUT /templates/:id/definition` | ✅         | ✅  |
+| `PUT / DELETE /templates/:id/draft`       | ✅                             | ✅         |
 | `GET /templates/:id/definition/revisions` | ✅                             | ✅         |
 | `POST …/revisions/:n/restore`             | ✅                             | ✅         |
 | `PATCH /templates/:id/approve`            | ✅                             | ❌         |
@@ -43,6 +44,21 @@ an unvalidated file. The handover is deferred to `approve`, which performs it wh
 clears. An ADMIN upload retires the prior version immediately, as before.
 
 See [ADR-0011](../adr/0011-template-upload-supervisor-admin-validation.md).
+
+## Wizard draft
+
+The Define wizard can save work in progress without validating it.
+
+- `PUT /templates/:id/draft` body `{ "draft": { ... } }` stores an opaque JSON object (max
+  400k chars) in `draftJson` with `draftSavedAt`/`draftSavedById`. Returns `{ savedAt }`.
+  A template that already has a definition answers `409 DEFINITION_ALREADY_SET`.
+- `DELETE /templates/:id/draft` discards it. Idempotent, returns `{ discarded: true }`.
+- `GET /templates/:id/definition` returns `draft: { data, savedAt, savedById } | null`.
+  `GET /templates` returns only `draftSavedAt`, never the body.
+- A successful `PUT /templates/:id/definition` clears the draft in the same transaction.
+
+A draft is never part of the usability gate: the version stays unusable until a definition
+is saved (and approved).
 
 ---
 
