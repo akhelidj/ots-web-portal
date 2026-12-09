@@ -24,6 +24,42 @@ export function deriveReportDate(h: Snapshot['header']): string {
 }
 
 /**
+ * The transition that names who signed the report off, for the CURRENT round: the latest
+ * APPROVED after the most recent reopen (APPROVED/CLOSED back into IN_INSPECTION), else the
+ * latest CLOSED of that round (a report closed without approval is signed off by whoever
+ * closed it). Preferring APPROVED keeps the printed name equal to the person whose
+ * signature was frozen: a report approved by one supervisor and then closed by another
+ * still names the approver, not the closer.
+ */
+export function pickApprovalLog<
+  L extends {
+    fromStatus?: string | null;
+    toStatus?: string | null;
+    timestamp?: Date | string | null;
+  },
+>(logs: readonly L[]): L | undefined {
+  const asc = [...logs].sort(
+    (a, b) =>
+      new Date(a.timestamp ?? 0).getTime() -
+      new Date(b.timestamp ?? 0).getTime(),
+  );
+  let roundStart = -1;
+  asc.forEach((l, i) => {
+    if (
+      l.toStatus === 'IN_INSPECTION' &&
+      (l.fromStatus === 'APPROVED' || l.fromStatus === 'CLOSED')
+    ) {
+      roundStart = i;
+    }
+  });
+  const round = asc.slice(roundStart + 1).reverse();
+  return (
+    round.find((l) => l.toStatus === 'APPROVED') ??
+    round.find((l) => l.toStatus === 'CLOSED')
+  );
+}
+
+/**
  * `{{inspectedBy}}` / `{{approvedBy}}` — seeded from the injected header names,
  * then (approved-by) overridden from the transition log: latest APPROVED/CLOSED
  * actor, resolved against snapshot.users. Inspected-by is taken from the injected
@@ -55,9 +91,7 @@ export function deriveActors(snapshot: Snapshot): {
       const u = (snapshot.users || []).find((u) => u.id === inspectLog.userId);
       if (u) inspectedByName = u.name || u.email;
     }
-    const approveLog = [...asc]
-      .reverse()
-      .find((l) => l.toStatus === 'APPROVED' || l.toStatus === 'CLOSED');
+    const approveLog = pickApprovalLog(asc);
     if (approveLog?.userId) {
       const u = (snapshot.users || []).find((u) => u.id === approveLog.userId);
       if (u) approvedByName = u.name || u.email;
@@ -97,8 +131,13 @@ export function deriveSignatureDates(snapshot: Snapshot): {
     const t = new Date(signedAt);
     if (!Number.isNaN(t.getTime())) inspector = t.toLocaleDateString();
   }
+  const approval = pickApprovalLog(logs);
+  const approvedAt = approval?.timestamp ? new Date(approval.timestamp) : null;
   return {
     inspector,
-    supervisor: latest(['APPROVED', 'CLOSED']),
+    supervisor:
+      approvedAt && !Number.isNaN(approvedAt.getTime())
+        ? approvedAt.toLocaleDateString()
+        : 'N/A',
   };
 }
