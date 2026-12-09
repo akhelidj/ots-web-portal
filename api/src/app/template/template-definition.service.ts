@@ -4,6 +4,7 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
 import { Prisma, TemplateApprovalStatus } from '@prisma/client';
 import * as crypto from 'crypto';
@@ -20,6 +21,9 @@ import {
   DefineTemplateDto,
   CandidateDefinition,
 } from './definition-authoring.types';
+
+/** Upper bound on a stored wizard draft (a large template is well under 100 KB). */
+const MAX_DRAFT_CHARS = 400_000;
 
 /**
  * Phase D — write path for `PUT /templates/:id/definition`, now with durable edit
@@ -125,6 +129,9 @@ export class TemplateDefinitionService {
         approvalStatus: true,
         rejectionReason: true,
         definitionJson: true,
+        draftJson: true,
+        draftSavedAt: true,
+        draftSavedById: true,
       },
     });
     if (!template) {
@@ -157,6 +164,14 @@ export class TemplateDefinitionService {
       approvalStatus: template.approvalStatus,
       rejectionReason: template.rejectionReason,
       definitionJson: template.definitionJson,
+      draft:
+        template.definitionJson == null && template.draftJson != null
+          ? {
+              data: template.draftJson,
+              savedAt: template.draftSavedAt,
+              savedById: template.draftSavedById,
+            }
+          : null,
       previousDefinition: previous
         ? {
             templateVersion: previous.templateVersion,
@@ -164,6 +179,59 @@ export class TemplateDefinitionService {
           }
         : null,
     };
+  }
+
+  /**
+   * Keep the Define wizard's work in progress so the author can leave and resume. The draft
+   * is opaque here (the portal owns its shape) and deliberately NOT validated: it never
+   * feeds consumption, which still needs a definition that passed the gate. Refused once the
+   * template is defined (that definition is authoritative and read-only).
+   */
+  async saveDraft(
+    tenantId: string,
+    templateId: string,
+    draft: unknown,
+    userId: string,
+  ) {
+    if (draft === null || typeof draft !== 'object' || Array.isArray(draft)) {
+      throw new BadRequestException('draft must be an object');
+    }
+    if (JSON.stringify(draft).length > MAX_DRAFT_CHARS) {
+      throw new BadRequestException('draft is too large');
+    }
+    const template = await this.loadTemplate(tenantId, templateId);
+    const saved = await this.prisma.template.updateMany({
+      where: {
+        id: template.id,
+        tenantId,
+        definitionJson: { equals: Prisma.DbNull },
+      },
+      data: {
+        draftJson: draft as Prisma.InputJsonValue,
+        draftSavedAt: new Date(),
+        draftSavedById: userId,
+      },
+    });
+    if (saved.count === 0) {
+      throw new ConflictException({
+        code: 'DEFINITION_ALREADY_SET',
+        message: 'This template is already defined, so it cannot hold a draft.',
+      });
+    }
+    return { savedAt: new Date().toISOString() };
+  }
+
+  /** Throw the work in progress away (idempotent). */
+  async discardDraft(tenantId: string, templateId: string) {
+    const template = await this.loadTemplate(tenantId, templateId);
+    await this.prisma.template.updateMany({
+      where: { id: template.id, tenantId },
+      data: {
+        draftJson: Prisma.DbNull,
+        draftSavedAt: null,
+        draftSavedById: null,
+      },
+    });
   }
 
   /**
@@ -291,6 +359,10 @@ export class TemplateDefinitionService {
         where: { id: template.id },
         data: {
           definitionJson: candidate as unknown as Prisma.InputJsonValue,
+          // The finished definition supersedes any work in progress.
+          draftJson: Prisma.DbNull,
+          draftSavedAt: null,
+          draftSavedById: null,
           // Rejection is not a dead end: re-defining a rejected version resubmits it for
           // admin review (the rejection reason is cleared; the old verdict is in the audit log).
           ...(template.approvalStatus === TemplateApprovalStatus.REJECTED

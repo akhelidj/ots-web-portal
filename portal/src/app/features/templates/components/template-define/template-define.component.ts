@@ -25,6 +25,7 @@ import {
 } from '@portal/features/templates/services/admin-templates.service';
 import {} from '@portal/core/schemas/definition-to-form-schema';
 import { ToastService } from '@portal/shared/toast/toast.service';
+import { ConfirmService } from '@portal/shared/confirm/confirm.service';
 import {
   childReportTypeLabel,
   fieldTypeLabel,
@@ -149,6 +150,21 @@ export interface DescribeRow {
   signer: SignatureSigner | '';
 }
 
+/** The wizard's saved work in progress (see `snapshotDraft`). */
+export interface WizardDraft {
+  v: 1;
+  step: number;
+  rows: DescribeRow[];
+  displayName: string;
+  singleSerial: boolean;
+  reworkEnabled: boolean;
+  reworkDraft: StatisticDraft;
+  reworkChildType: ChildReportTypeChoice;
+  reworkSuffix: string;
+  statDrafts: [string, StatisticDraft][];
+  markerTouched: boolean;
+}
+
 export type WizardStepKey =
   'detect' | 'header' | 'serial' | 'statistics' | 'followup' | 'review';
 
@@ -213,6 +229,7 @@ export class TemplateDefineComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private toast = inject(ToastService);
+  private confirmService = inject(ConfirmService);
   private injector = inject(Injector);
   private readonly host = inject(ElementRef<HTMLElement>);
 
@@ -284,6 +301,9 @@ export class TemplateDefineComponent implements OnInit {
   public readonly success = signal(false);
   /** Set when the version was rejected by an admin: the reason shown above the wizard. */
   public readonly rejectionReason = signal<string | null>(null);
+  /** When the saved draft was written (null: none). The wizard resumes from it on open. */
+  public readonly draftSavedAt = signal<string | null>(null);
+  public readonly isSavingDraft = signal(false);
   /** Set when the wizard was pre-filled from an earlier version (its version number). */
   public readonly prefilledFromVersion = signal<number | null>(null);
 
@@ -433,6 +453,11 @@ export class TemplateDefineComponent implements OnInit {
         }
         this.rows.set(rows);
         this.ensureSerialMarkerDefault();
+        // Saved work in progress wins over the pre-fill: it is what the author left.
+        this.draftSavedAt.set(null);
+        if (detail.draft && this.applyDraft(detail.draft.data)) {
+          this.draftSavedAt.set(detail.draft.savedAt);
+        }
         this.readOnly.set(false);
       }
     } catch (e: unknown) {
@@ -1284,6 +1309,124 @@ export class TemplateDefineComponent implements OnInit {
       this.scrollWizardToTop();
     } finally {
       this.isSubmitting.set(false);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Draft: leave the wizard and resume later, without validating anything.
+  // ---------------------------------------------------------------------------
+
+  /** Everything the author has entered, as plain JSON. The API stores it opaquely. */
+  public snapshotDraft(): WizardDraft {
+    return {
+      v: 1,
+      step: this.currentStep(),
+      rows: this.rows().map((r) => ({ ...r })),
+      displayName: this.displayName,
+      singleSerial: this.singleSerial,
+      reworkEnabled: this.reworkEnabled,
+      reworkDraft: JSON.parse(JSON.stringify(this.reworkDraft)),
+      reworkChildType: this.reworkChildType,
+      reworkSuffix: this.reworkSuffix,
+      statDrafts: [...this.statDrafts.entries()].map(([k, d]) => [
+        k,
+        JSON.parse(JSON.stringify(d)),
+      ]),
+      markerTouched: this.markerTouched,
+    };
+  }
+
+  /**
+   * Restore a saved snapshot onto the freshly-extracted rows. Rows are matched by token, so
+   * a snapshot can never add a field the workbook lacks, and tokens it does not know keep
+   * their defaults. A snapshot that is not ours (wrong version, wrong shape) is ignored.
+   */
+  private applyDraft(data: unknown): boolean {
+    const d = data as Partial<WizardDraft> | null;
+    if (!d || d.v !== 1 || !Array.isArray(d.rows)) return false;
+    const saved = new Map(
+      d.rows
+        .filter((r): r is DescribeRow => !!r && typeof r.token === 'string')
+        .map((r) => [r.token, r]),
+    );
+    this.rows.set(
+      this.rows().map((row) => {
+        const s = saved.get(row.token);
+        return s ? { ...row, ...s, cell: row.cell, row: row.row } : row;
+      }),
+    );
+    this.displayName = typeof d.displayName === 'string' ? d.displayName : '';
+    this.singleSerial = d.singleSerial === true;
+    this.reworkEnabled = d.reworkEnabled === true;
+    this.reworkDraft = d.reworkDraft ?? emptyDraft();
+    this.reworkChildType = CHILD_REPORT_TYPES.includes(
+      d.reworkChildType as ChildReportTypeChoice,
+    )
+      ? (d.reworkChildType as ChildReportTypeChoice)
+      : 'REWORK';
+    this.reworkSuffix =
+      typeof d.reworkSuffix === 'string' ? d.reworkSuffix : '';
+    this.statDrafts.clear();
+    for (const entry of d.statDrafts ?? []) {
+      if (Array.isArray(entry) && typeof entry[0] === 'string') {
+        this.statDrafts.set(entry[0], entry[1]);
+      }
+    }
+    this.markerTouched = d.markerTouched === true;
+    const last = this.steps().length - 1;
+    this.currentStep.set(
+      Math.min(Math.max(Number(d.step) || 0, 0), Math.max(last, 0)),
+    );
+    return true;
+  }
+
+  /** Save the work in progress and stay here. No validation: that is what Save Definition
+   *  is for, and the template stays unusable until it passes. */
+  public async saveDraft(): Promise<void> {
+    if (this.readOnly() || this.isSavingDraft()) return;
+    this.isSavingDraft.set(true);
+    try {
+      const savedAt = await this.templatesService.saveDraft(
+        this.templateId,
+        this.snapshotDraft(),
+      );
+      this.draftSavedAt.set(savedAt);
+      this.toast.showSuccess(
+        'Draft saved. Come back any time to finish it.',
+        'Draft',
+      );
+    } catch (e: unknown) {
+      this.submitError.set(this.errorMessage(e, 'Could not save the draft.'));
+      this.scrollWizardToTop();
+    } finally {
+      this.isSavingDraft.set(false);
+    }
+  }
+
+  /** Throw the saved draft away and start the form again from the workbook. */
+  public async discardDraft(): Promise<void> {
+    const ok = await this.confirmService.confirm({
+      title: 'Discard this draft?',
+      message:
+        'Your saved work on this form is deleted and the wizard starts over.',
+      confirmLabel: 'Discard',
+    });
+    if (!ok) return;
+    try {
+      await this.templatesService.discardDraft(this.templateId);
+      this.currentStep.set(0);
+      this.statDrafts.clear();
+      this.displayName = '';
+      this.singleSerial = false;
+      this.reworkEnabled = false;
+      this.reworkDraft = emptyDraft();
+      this.reworkSuffix = '';
+      await this.load();
+    } catch (e: unknown) {
+      this.submitError.set(
+        this.errorMessage(e, 'Could not discard the draft.'),
+      );
+      this.scrollWizardToTop();
     }
   }
 

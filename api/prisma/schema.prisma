@@ -181,6 +181,14 @@ model Template {
   // rejection is actionable. Retry is a NEW version upload, never an in-place edit.
   rejectionReason String?
 
+  // Work in progress of the Define wizard, saved without validation so an author can leave
+  // and resume. Opaque to the API (the portal owns its shape) and NEVER read by any
+  // consumption path: usability still requires a definitionJson that passed the gate. Cleared
+  // in the same transaction that writes the definition.
+  draftJson      Json?
+  draftSavedAt   DateTime?
+  draftSavedById String?
+
   definitionRevisions TemplateDefinitionRevision[]
 
   @@unique([tenantId, templateKey, templateVersion])

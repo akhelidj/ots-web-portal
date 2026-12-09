@@ -38,6 +38,8 @@ export interface AdminTemplateItem {
    *  list so the row action can read DEFINED-vs-undefined via `isTemplateDefined` — the SAME
    *  predicate the Define page's read-only recap keys off, so the two can never disagree. */
   definitionJson: StoredDefinition | null;
+  /** When the Define wizard last saved work in progress (null: no draft). */
+  draftSavedAt?: string | null;
 }
 
 /** One extracted `{{token}}` from `GET /templates/:id/tokens`. Mirrors the API's
@@ -231,6 +233,9 @@ export interface TemplateDefinitionDetail {
   approvalStatus: TemplateApprovalStatus;
   rejectionReason: string | null;
   definitionJson: StoredDefinition | null;
+  /** Work in progress saved from the wizard (null when none, or once defined). `data` is
+   *  the wizard's own snapshot; the API stores it without looking inside. */
+  draft?: { data: unknown; savedAt: string; savedById: string | null } | null;
   /** For an undefined version: the nearest earlier defined version of the same key, the
    *  source the wizard pre-fills from on an upgrade. Null when there is none. */
   previousDefinition: {
@@ -326,6 +331,26 @@ export class AdminTemplatesService implements DataHydrationSource {
     );
     await this.fetchAll();
     return result;
+  }
+
+  /** Keep the wizard's work in progress (unvalidated) so it can be resumed later. */
+  public async saveDraft(id: string, draft: unknown): Promise<string> {
+    const res = await firstValueFrom(
+      this.http.put<{ savedAt: string }>(
+        `${environment.apiUrl}/templates/${id}/draft`,
+        { draft },
+      ),
+    );
+    await this.fetchAll();
+    return res.savedAt;
+  }
+
+  /** Throw the saved work in progress away. */
+  public async discardDraft(id: string): Promise<void> {
+    await firstValueFrom(
+      this.http.delete(`${environment.apiUrl}/templates/${id}/draft`),
+    );
+    await this.fetchAll();
   }
 
   public async deprecateTemplate(id: string): Promise<void> {

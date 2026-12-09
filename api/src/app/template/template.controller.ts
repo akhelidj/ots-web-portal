@@ -176,6 +176,33 @@ export class TemplateController {
     );
   }
 
+  // Save the Define wizard's work in progress (unvalidated, opaque to the API) so the
+  // author can leave and resume. Never makes the template usable; only a definition that
+  // passes the gate does. Refused (409) once the template is defined.
+  @Put(':id/draft')
+  async saveDraft(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: { draft: unknown },
+  ) {
+    return this.templateDefinitionService.saveDraft(
+      req.user.tenantId,
+      id,
+      body?.draft,
+      req.user.userId,
+    );
+  }
+
+  // Throw the work in progress away.
+  @Delete(':id/draft')
+  async discardDraft(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+  ) {
+    await this.templateDefinitionService.discardDraft(req.user.tenantId, id);
+    return { discarded: true };
+  }
+
   // Durable definition-edit history (metadata only — revisionNumber, tokensChanged,
   // who/when/why; never the full blob). Admin/Supervisor (class guards).
   @Get(':id/definition/revisions')
