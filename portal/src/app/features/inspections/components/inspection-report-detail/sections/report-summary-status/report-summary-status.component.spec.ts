@@ -80,33 +80,68 @@ describe('ReportSummaryStatusComponent', () => {
     expect(el().querySelector('[data-testid="summary-blockers"]')).toBeNull();
   });
 
-  it('shows progress counts, and the approvals tile only when asked', async () => {
+  it('labels the person who closed a never-approved report as Closed by', async () => {
+    await render({
+      status: 'CLOSED',
+      approvedBy: 'Arezki',
+      approverLabel: 'Closed by',
+    });
+    expect(el().textContent).toContain('Closed by Arezki');
+    expect(el().textContent).not.toContain('Approved by');
+  });
+
+  it('shows pipes and people, no hardcoded result card, and the approvals tile only when asked', async () => {
     await render({
       status: 'IN_INSPECTION',
       serialCount: 4,
-      dispositionCounts: { PASS: 2, REWORK: 1, SCRAP: 0, HOLD: 0 },
       inspectedBy: 'Sidi',
     });
     const text = el().querySelector('[data-testid="summary-progress"]')
       ?.textContent as string;
-    expect(text).toContain('/ 4');
-    expect(text).toContain('3'); // decided
-    expect(text).toContain('2 pass');
+    expect(text).toContain('Pipes');
     expect(text).toContain('Inspected by Sidi');
+    expect(text).not.toContain('With a result');
     expect(text).not.toContain('Awaiting approval');
+    expect(
+      el().querySelectorAll('[data-testid="summary-statistic"]').length,
+    ).toBe(0);
 
     TestBed.resetTestingModule();
     await render({
       status: 'PENDING_APPROVAL',
       showApprovals: true,
       pendingApprovals: 2,
+      pendingPipes: 5,
     });
     expect(el().textContent).toContain('Awaiting approval');
+    expect(el().textContent).toContain('5');
+    expect(el().textContent).toContain('pipes');
+    expect(el().textContent).toContain('in 2 batches');
     const link = Array.from(el().querySelectorAll('button')).find((b) =>
       b.textContent?.includes('Open Approvals'),
     ) as HTMLButtonElement;
     link.click();
     await settle();
     expect(opened).toEqual(['approvals']);
+  });
+
+  it('shows a card for each statistic the template defines', async () => {
+    await render({
+      status: 'IN_INSPECTION',
+      serialCount: 4,
+      statistics: [
+        { key: 'passed', label: 'Passed', value: '2', hint: 'of 4 pipes' },
+        { key: 'rate', label: 'Pass rate', value: '50%', hint: '2 of 4 pipes' },
+      ],
+    });
+    const cards = Array.from(
+      el().querySelectorAll('[data-testid="summary-statistic"]'),
+    ).map((c) => c.textContent ?? '');
+    expect(cards.length).toBe(2);
+    expect(cards[0]).toContain('Passed');
+    expect(cards[0]).toContain('of 4 pipes');
+    expect(cards[1]).toContain('Pass rate');
+    expect(cards[1]).toContain('50%');
+    expect(cards[1]).toContain('2 of 4 pipes');
   });
 });
