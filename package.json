@@ -73,7 +73,7 @@
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
     "jest-preset-angular": "17.0.3",
-    "lint-staged": "17.6.3",
+    "lint-staged": "17.7.0",
     "nx": "24.1.1",
     "postcss": "^8.4.5",
     "prettier": "3.10.2",
