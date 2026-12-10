@@ -1089,7 +1089,7 @@
         @if (activeTab() === 'history') {
           <div class="animate-in fade-in duration-300">
             <app-inspection-report-transition-history
-              [logs]="enrichedTransitionLogs()"
+              [logs]="historyEntries()"
               [showNames]="!isCustomer()"
             />
           </div>

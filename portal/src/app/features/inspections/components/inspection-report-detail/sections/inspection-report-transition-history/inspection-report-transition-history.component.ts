@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
-import { LocalTransitionLog } from '@portal/core/offline/models/types';
+import { HistoryEntry } from '../../history-events';
 
 @Component({
   selector: 'app-inspection-report-transition-history',
@@ -15,5 +15,5 @@ import { LocalTransitionLog } from '@portal/core/offline/models/types';
 export class InspectionReportTransitionHistoryComponent {
   /** Off on a customer's screen: stages only, never who handled them. */
   @Input() showNames = true;
-  @Input() logs: (LocalTransitionLog & { userName?: string })[] = [];
+  @Input() logs: HistoryEntry[] = [];
 }
