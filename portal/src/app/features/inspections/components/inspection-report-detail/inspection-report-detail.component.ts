@@ -1209,7 +1209,10 @@ export class InspectionReportDetailComponent
       ) {
         await this.irService.refreshAvailableTransitions(this.reportId);
         await this.irService.refreshTransitionLogs(this.reportId);
-        if (this.canAccessBatchApprovals()) {
+        // Every staff role reads the batches (the server allows it; they feed the Activity
+        // tab), and a customer never does. Acting on them stays gated by
+        // `canAccessBatchApprovals`.
+        if (!this.isCustomer()) {
           await this.irService.pullBatchesForReport(this.reportId);
         }
         await this.crService.pullForInspectionFromServer(this.reportId);
