@@ -75,33 +75,43 @@
             </div>
 
             <!-- Transition Badges: Dedicated Line with Ellipsis -->
-            <div class="flex items-center gap-2 mb-2">
-              <span
-                class="bg-gray-100 text-gray-500 text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border border-gray-200 truncate max-w-[120px] sm:max-w-none"
-                [title]="log.fromStatus"
-              >
-                {{ log.fromStatus }}
-              </span>
-              <svg
-                class="w-2.5 h-2.5 text-gray-400 shrink-0"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="3"
-                  d="M9 5l7 7-7 7"
-                />
-              </svg>
-              <span
-                class="bg-primary/10 text-primary text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border border-primary/20 truncate max-w-[120px] sm:max-w-none"
-                [title]="log.toStatus"
-              >
-                {{ log.toStatus }}
-              </span>
-            </div>
+            @if (log.label) {
+              <div class="flex items-center gap-2 mb-2">
+                <span
+                  class="bg-primary/10 text-primary text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border border-primary/20"
+                  data-testid="batch-event"
+                  >{{ log.label }}</span
+                >
+              </div>
+            } @else {
+              <div class="flex items-center gap-2 mb-2">
+                <span
+                  class="bg-gray-100 text-gray-500 text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border border-gray-200 truncate max-w-[120px] sm:max-w-none"
+                  [title]="log.fromStatus"
+                >
+                  {{ log.fromStatus }}
+                </span>
+                <svg
+                  class="w-2.5 h-2.5 text-gray-400 shrink-0"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="3"
+                    d="M9 5l7 7-7 7"
+                  />
+                </svg>
+                <span
+                  class="bg-primary/10 text-primary text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border border-primary/20 truncate max-w-[120px] sm:max-w-none"
+                  [title]="log.toStatus"
+                >
+                  {{ log.toStatus }}
+                </span>
+              </div>
+            }
 
             @if (log.reason) {
               <div

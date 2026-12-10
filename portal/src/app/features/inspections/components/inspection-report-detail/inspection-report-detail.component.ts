@@ -108,6 +108,7 @@ import { ReportAttachmentsComponent } from '../report-attachments/report-attachm
 import { InspectionReportReworkStatusComponent } from './sections/inspection-report-rework-status/inspection-report-rework-status.component';
 import { InspectionReportAddSerialPanelComponent } from './sections/inspection-report-add-serial-panel/inspection-report-add-serial-panel.component';
 import { InspectionReportApprovalBatchesComponent } from './sections/inspection-report-approval-batches/inspection-report-approval-batches.component';
+import { HistoryEntry, mergeBatchEvents } from './history-events';
 import { InspectionReportTransitionHistoryComponent } from './sections/inspection-report-transition-history/inspection-report-transition-history.component';
 import { InspectionReportSerialsTableComponent } from './sections/inspection-report-serials-table/inspection-report-serials-table.component';
 import { CustomerSerialsTableComponent } from './sections/customer-serials-table/customer-serials-table.component';
@@ -261,6 +262,8 @@ export class InspectionReportDetailComponent
   public enrichedTransitionLogs = signal<
     (LocalTransitionLog & { userName?: string })[]
   >([]);
+  /** The Activity tab: status changes plus the batch submits and reviews between them. */
+  public historyEntries = signal<HistoryEntry[]>([]);
   public childReports = signal<LocalChildReport[]>([]);
   public approvalBatches = signal<
     {
@@ -1411,8 +1414,13 @@ export class InspectionReportDetailComponent
           : newestFirst.find((l) => l.toStatus === REPORT_STATUSES.CLOSED);
         const approveLog = approvedLog ?? closedLog;
         if (approveLog && approveLog.userId) {
-          const u = await this.userRepo.getById(approveLog.userId);
-          newApprovedByName = u?.name || u?.email || 'N/A';
+          // The server-resolved name on the log entry (what the Activity tab shows) wins
+          // over the local user cache, which can be stale or missing for another role.
+          const u = approveLog.userName
+            ? undefined
+            : await this.userRepo.getById(approveLog.userId);
+          newApprovedByName =
+            approveLog.userName || u?.name || u?.email || 'N/A';
           newApproverLabel = closedLog ? 'Closed by' : 'Approved by';
         } else if (stillApproved) {
           const latestApprovedBatch = enrichedBatches
@@ -1532,6 +1540,11 @@ export class InspectionReportDetailComponent
     this.serials.set(snList);
     this.transitionLogs.set(logs);
     this.enrichedTransitionLogs.set(enrichedLogs);
+    this.historyEntries.set(
+      this.isCustomer()
+        ? enrichedLogs
+        : mergeBatchEvents(enrichedLogs, enrichedBatches),
+    );
     this.childReports.set(childReports);
     this.approvalBatches.set(enrichedBatches);
 
