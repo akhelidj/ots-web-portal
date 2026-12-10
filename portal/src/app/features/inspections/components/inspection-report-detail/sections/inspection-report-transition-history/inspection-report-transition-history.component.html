@@ -50,7 +50,7 @@
                     'IN_INSPECTION',
                     'PENDING_APPROVAL',
                     'ON_HOLD',
-                  ].includes(log.toStatus),
+                  ].includes(log.toStatus ?? ''),
                 }"
               ></div>
             </div>
