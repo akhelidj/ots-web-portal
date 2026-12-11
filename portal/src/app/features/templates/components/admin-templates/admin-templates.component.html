@@ -212,7 +212,6 @@
   <ng-template #versionRow let-tmpl let-group="group" let-isOlder="isOlder">
     <tr
       class="hover:bg-primary/5 transition-colors group"
-      [class.bg-muted/30]="isOlder"
       [attr.data-testid]="(isOlder ? 'older-' : 'latest-') + tmpl.id"
     >
       <td
@@ -241,9 +240,7 @@
             {{ group.older.length }} older
           </button>
         }
-        <span [class.pl-6]="isOlder" [class.text-muted-foreground]="isOlder">{{
-          tmpl.templateKey
-        }}</span>
+        {{ tmpl.templateKey }}
       </td>
       <td class="table-td">v{{ tmpl.templateVersion }}</td>
       <td class="table-td">
@@ -383,16 +380,35 @@
             }"
           />
           @if (isExpanded(group.templateKey)) {
-            @for (older of group.older; track older.id) {
-              <ng-container
-                [ngTemplateOutlet]="versionRow"
-                [ngTemplateOutletContext]="{
-                  $implicit: older,
-                  group: group,
-                  isOlder: true,
-                }"
-              />
-            }
+            <tr [attr.data-testid]="'panel-' + group.templateKey">
+              <td
+                [colSpan]="isCompactMode() ? 5 : 7"
+                class="bg-muted/40 px-4 py-3 border-l-[3px] border-border"
+              >
+                <p
+                  class="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground"
+                >
+                  Older versions of {{ group.templateKey }}
+                </p>
+                <table
+                  class="table-base divide-y divide-border bg-background"
+                  [attr.aria-label]="'Older versions of ' + group.templateKey"
+                >
+                  <tbody class="table-body divide-y divide-border">
+                    @for (older of group.older; track older.id) {
+                      <ng-container
+                        [ngTemplateOutlet]="versionRow"
+                        [ngTemplateOutletContext]="{
+                          $implicit: older,
+                          group: group,
+                          isOlder: true,
+                        }"
+                      />
+                    }
+                  </tbody>
+                </table>
+              </td>
+            </tr>
           }
         } @empty {
           <tr>
