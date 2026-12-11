@@ -274,6 +274,27 @@ export function validateDefinition(
     }
   }
 
+  // 4e2 — a bound equipment name (`tool`) belongs on an `object-list` field only, and must
+  // be a non-empty string. Binding is optional on the server: stored definitions without one
+  // keep working; the wizard is what asks every list of tools for its equipment.
+  for (const f of candidate.fields) {
+    if (f.tool === undefined) continue;
+    if (f.type !== 'object-list') {
+      return {
+        ok: false,
+        check: 'tool-type',
+        reason: `Field "${f.key}" names an equipment but is not a list of tools.`,
+      };
+    }
+    if (typeof f.tool !== 'string' || f.tool.trim() === '') {
+      return {
+        ok: false,
+        check: 'tool-name',
+        reason: `List of tools "${f.key}" has an empty equipment name.`,
+      };
+    }
+  }
+
   // 4f — statistics: each `statistic` field has exactly one well-formed rule over fields the
   // template really has (ADR-0015). Absent on a template with no statistic fields.
   const statistics = validateStatistics(candidate);

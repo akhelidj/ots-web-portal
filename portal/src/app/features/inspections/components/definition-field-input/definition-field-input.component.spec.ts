@@ -162,3 +162,141 @@ describe('DefinitionFieldInputComponent — object-list inventory picker', () =>
     expect(rows.length).toBe(1);
   });
 });
+
+describe('DefinitionFieldInputComponent: list of tools bound to one equipment', () => {
+  const BOUND: FieldSchema = { ...FIELD, tool: 'OD gauge' };
+  const groups = signal<ToolGroup[]>([
+    {
+      label: 'Gauges',
+      tools: [
+        {
+          id: 'g1::A1',
+          name: 'OD gauge',
+          number: 'A1',
+          categoryId: 'c',
+          isActive: true,
+          version: 1,
+        },
+        {
+          id: 'g1::B2',
+          name: 'OD gauge',
+          number: 'B2',
+          categoryId: 'c',
+          isActive: true,
+          version: 1,
+        },
+        {
+          id: 'g2',
+          name: 'ID gauge',
+          number: 'Z9',
+          categoryId: 'c',
+          isActive: true,
+          version: 1,
+        },
+      ],
+    },
+  ]);
+  let rows: FormArray;
+  let el: HTMLElement;
+
+  function render(initial: { name: string; number: string }[] = []) {
+    const fb = TestBed.inject(FormBuilder);
+    rows = fb.array(initial.map((r) => fb.group(r)));
+    const fixture = TestBed.createComponent(DefinitionFieldInputComponent);
+    fixture.componentRef.setInput('field', BOUND);
+    fixture.componentRef.setInput('control', rows);
+    fixture.componentRef.setInput('testidPrefix', 'hdr');
+    fixture.autoDetectChanges();
+    el = fixture.nativeElement as HTMLElement;
+  }
+
+  const select = () =>
+    el.querySelector<HTMLSelectElement>(
+      '[data-testid="hdr-input-equipmentUsed"]',
+    )!;
+  const optionValues = () =>
+    Array.from(select().querySelectorAll('option')).map((o) => o.value);
+  function choose(value: string) {
+    select().value = value;
+    select().dispatchEvent(new Event('change'));
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: EquipmentService,
+          useValue: {
+            pickerGroups: groups,
+            loaded: signal(true),
+            load: jest.fn(),
+          },
+        },
+      ],
+    });
+  });
+
+  it('shows one dropdown with only that equipment numbers, plus N/A, and no free list', () => {
+    render();
+    expect(optionValues()).toEqual(['', 'N/A', 'A1', 'B2']);
+    expect(
+      el.querySelector('[data-testid="hdr-equipmentUsed-add"]'),
+    ).toBeNull();
+    expect(
+      el.querySelector('[data-testid="hdr-equipmentUsed-inventory"]'),
+    ).toBeNull();
+  });
+
+  it('stores the pick as the one { name, number } row', () => {
+    render();
+    choose('B2');
+    expect(rows.value).toEqual([{ name: 'OD gauge', number: 'B2' }]);
+    expect(rows.dirty).toBe(true);
+  });
+
+  it('replaces the row when another number is picked, never adding a second', () => {
+    render([{ name: 'OD gauge', number: 'A1' }]);
+    expect(select().value).toBe('A1');
+    choose('B2');
+    expect(rows.value).toEqual([{ name: 'OD gauge', number: 'B2' }]);
+  });
+
+  it('stores N/A as the number', () => {
+    render();
+    choose('N/A');
+    expect(rows.value).toEqual([{ name: 'OD gauge', number: 'N/A' }]);
+  });
+
+  it('clears the list when the blank option is chosen', () => {
+    render([{ name: 'OD gauge', number: 'A1' }]);
+    choose('');
+    expect(rows.length).toBe(0);
+  });
+
+  it('keeps a number already on the report even if the inventory no longer lists it', () => {
+    render([{ name: 'OD gauge', number: 'OLD-7' }]);
+    expect(optionValues()).toContain('OLD-7');
+    expect(select().value).toBe('OLD-7');
+  });
+
+  it('offers just N/A for equipment that has no numbers', () => {
+    groups.set([{ label: 'Gauges', tools: [] }]);
+    render();
+    expect(optionValues()).toEqual(['', 'N/A']);
+    groups.set([
+      {
+        label: 'Gauges',
+        tools: [
+          {
+            id: 'g1::A1',
+            name: 'OD gauge',
+            number: 'A1',
+            categoryId: 'c',
+            isActive: true,
+            version: 1,
+          },
+        ],
+      },
+    ]);
+  });
+});

@@ -150,6 +150,13 @@ export interface OpsTokenField {
   options?: string[];
   /** Who signs — required iff `type === 'signature'`, forbidden otherwise. */
   signer?: SignatureSigner;
+  /**
+   * The inventory equipment this token stands for, by NAME — only for `type === 'object-list'`
+   * (ADR-0014). A report then offers a dropdown of that equipment's batch/serial numbers (plus
+   * N/A) instead of a free list. Referenced by name, never id, so renaming or recreating an
+   * inventory row cannot break a template; a report still copies the chosen `{ name, number }`.
+   */
+  tool?: string;
 }
 
 /** A token bound to a system-computed value instead of a user field. */
@@ -292,6 +299,8 @@ export interface CandidateDefinition {
     section?: string;
     options?: string[];
     signer?: SignatureSigner;
+    /** Equipment name an `object-list` token is bound to (see OpsTokenField.tool). */
+    tool?: string;
   }[];
   export: {
     global: CandidateExportEntry[];

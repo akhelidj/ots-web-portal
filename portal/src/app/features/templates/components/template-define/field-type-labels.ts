@@ -23,7 +23,7 @@ export const FIELD_TYPE_HINTS: Record<string, string> = {
   select: 'Pick one answer from choices you list',
   date: 'A calendar date',
   image: 'A photo added in the report, placed in the token cell',
-  'object-list': 'Tools used, each with a name and number',
+  'object-list': 'One piece of equipment, chosen by its serial or batch number',
   signature: 'Signed by the customer once the report is approved',
   statistic: 'A figure worked out automatically from the serials',
 };

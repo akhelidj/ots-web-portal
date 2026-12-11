@@ -1,4 +1,30 @@
-@if (field.inputType === 'object-list') {
+@if (field.inputType === 'object-list' && field.tool) {
+  <!-- A list of tools bound to ONE piece of equipment by the template: the inspector picks
+       one of its serial or batch numbers, or N/A. The report keeps the `{ name, number }`
+       copy, exactly like the free list, so export and checks are unchanged. -->
+  <label [for]="inputId" class="field-label-compact">
+    {{ field.label }}
+    <span class="font-normal text-neutral-500">{{ field.tool }}</span>
+  </label>
+  <select
+    [id]="inputId"
+    class="field-control disabled:bg-neutral-100 disabled:text-neutral-500"
+    [disabled]="control.disabled"
+    (change)="setBoundNumber($any($event.target).value)"
+    [attr.data-testid]="testid('input-' + field.key)"
+  >
+    <option value="" [selected]="selectedNumber() === ''">Select...</option>
+    <option
+      [value]="notApplicable"
+      [selected]="selectedNumber() === notApplicable"
+    >
+      {{ notApplicable }}
+    </option>
+    @for (n of numberOptions(); track n) {
+      <option [value]="n" [selected]="selectedNumber() === n">{{ n }}</option>
+    }
+  </select>
+} @else if (field.inputType === 'object-list') {
   <!-- Generic array editor — ANY object-list field, dispatched by TYPE not name. The
        label captions a GROUP (many controls), so it is a <span>, not a <label for> —
        the one legitimate exception to the label/for rule. -->

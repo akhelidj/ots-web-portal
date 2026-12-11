@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { NOT_APPLICABLE, splitToolNumbers } from '../equipment/tool-numbers';
 
 interface ListEntry {
   name: string;
@@ -27,11 +28,12 @@ function numbered(value: unknown): ListEntry[] {
 }
 
 /**
- * A batch number is never typed into a report: a list row that carries one must be an
- * inventory tool (the Equipment page, managed by supervisors and admins) or already be on
- * the report. Rows already stored stay valid even if the tool was later renamed, changed or
- * deleted — a report keeps its own copy of the value (ADR-0014). Rows without a number
- * (names only, e.g. an inspection method) are unaffected.
+ * A batch number is never typed into a report: a list row that carries one must be one of
+ * the numbers of an inventory tool of that name (the Equipment page, managed by supervisors
+ * and admins; a tool's `number` may list several, separated by `;`), be `N/A` (no number
+ * applies), or already be on the report. Rows already stored stay valid even if the tool was
+ * later renamed, changed or deleted — a report keeps its own copy of the value (ADR-0014).
+ * Rows without a number (names only, e.g. an inspection method) are unaffected.
  */
 export async function assertBatchNumbersFromInventory(
   prisma: PrismaService,
@@ -45,19 +47,23 @@ export async function assertBatchNumbersFromInventory(
     if (!(listKey in incoming)) continue;
     const already = new Set(numbered(stored[listKey]).map(key));
     for (const entry of numbered(incoming[listKey])) {
+      if (entry.number === NOT_APPLICABLE) continue;
       if (!already.has(key(entry))) unknown.push(entry);
     }
   }
   if (unknown.length === 0) return;
 
+  // A tool's number is a `;` list, so match on the NAME and look inside each tool's list.
   const found = await prisma.tool.findMany({
-    where: {
-      tenantId,
-      OR: unknown.map((e) => ({ name: e.name, number: e.number })),
-    },
+    where: { tenantId, name: { in: [...new Set(unknown.map((e) => e.name))] } },
     select: { name: true, number: true },
   });
-  const known = new Set(found.map(key));
+  const known = new Set<string>();
+  for (const tool of found) {
+    for (const number of splitToolNumbers(tool.number)) {
+      known.add(key({ name: tool.name, number }));
+    }
+  }
   const missing = unknown.find((e) => !known.has(key(e)));
   if (missing) {
     throw new BadRequestException(
