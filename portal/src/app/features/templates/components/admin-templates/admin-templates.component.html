@@ -209,6 +209,151 @@
     </div>
   }
 
+  <ng-template #versionRow let-tmpl let-group="group" let-isOlder="isOlder">
+    <tr
+      class="hover:bg-primary/5 transition-colors group"
+      [class.bg-muted/30]="isOlder"
+      [attr.data-testid]="(isOlder ? 'older-' : 'latest-') + tmpl.id"
+    >
+      <td
+        class="table-td-strong code-text border-l-[3px] border-transparent"
+        [ngClass]="{
+          '!border-success': tmpl.status === 'ACTIVE',
+          '!border-warning-dark': tmpl.status === 'DEPRECATED',
+        }"
+      >
+        @if (!isOlder && group.older.length > 0) {
+          <button
+            type="button"
+            class="mr-2 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-dark focus:outline-none"
+            [attr.aria-expanded]="isExpanded(group.templateKey)"
+            [attr.aria-label]="
+              (isExpanded(group.templateKey) ? 'Hide' : 'Show') +
+              ' older versions of ' +
+              group.templateKey
+            "
+            [attr.data-testid]="'toggle-' + group.templateKey"
+            (click)="toggleExpanded(group.templateKey)"
+          >
+            <span aria-hidden="true">{{
+              isExpanded(group.templateKey) ? '▾' : '▸'
+            }}</span>
+            {{ group.older.length }} older
+          </button>
+        }
+        <span [class.pl-6]="isOlder" [class.text-muted-foreground]="isOlder">{{
+          tmpl.templateKey
+        }}</span>
+      </td>
+      <td class="table-td">v{{ tmpl.templateVersion }}</td>
+      <td class="table-td">
+        <span
+          class="inline-flex items-center px-2.5 py-0.5 rounded-none text-[10px] font-bold uppercase tracking-wider border shadow-sm"
+          [ngClass]="{
+            'bg-success-light text-success-dark border-success/20':
+              tmpl.status === 'ACTIVE',
+            'bg-warning-dark text-white border-warning-dark':
+              tmpl.status === 'DEPRECATED',
+          }"
+        >
+          @if (tmpl.status === 'ACTIVE') {
+            <span class="w-1.5 h-1.5 rounded-full bg-success mr-1.5"></span>
+          } @else {
+            <span
+              class="w-1.5 h-1.5 rounded-full bg-warning-light mr-1.5"
+            ></span>
+          }
+          {{ tmpl.status }}
+        </span>
+      </td>
+      <!-- The admin validation gate. Only APPROVED can back a report; a rejection
+                 carries its reason here so the uploader knows what to fix. -->
+      <td class="table-td">
+        <span
+          class="inline-flex items-center px-2.5 py-0.5 rounded-none text-[10px] font-bold uppercase tracking-wider border shadow-sm"
+          [ngClass]="{
+            'bg-success-light text-success-dark border-success/20':
+              tmpl.approvalStatus === 'APPROVED',
+            'bg-warning-light text-warning-dark border-warning/20':
+              tmpl.approvalStatus === 'PENDING_APPROVAL',
+            'bg-error-light text-error-dark border-error/20':
+              tmpl.approvalStatus === 'REJECTED',
+          }"
+          [title]="tmpl.rejectionReason || ''"
+        >
+          {{ approvalLabel(tmpl) }}
+        </span>
+        @if (tmpl.approvalStatus === 'REJECTED' && tmpl.rejectionReason) {
+          <p class="mt-1 text-xs text-error-dark max-w-xs">
+            {{ tmpl.rejectionReason }}
+          </p>
+        }
+      </td>
+      @if (!isCompactMode()) {
+        <td class="table-td truncate max-w-xs" [title]="tmpl.changeNote">
+          {{ tmpl.changeNote }}
+        </td>
+        <td class="table-td">
+          {{ tmpl.createdAt | date: 'mediumDate' }}
+        </td>
+      }
+      <td class="table-actions">
+        <a
+          [routerLink]="[tmpl.id, 'define']"
+          class="text-primary hover:text-primary-dark font-semibold transition-colors focus:outline-none mr-4"
+          [attr.aria-label]="
+            actionLabel(tmpl) + ' form for ' + tmpl.templateKey
+          "
+          >{{ actionLabel(tmpl) }}</a
+        >
+        <!-- Admin-only validation actions on a pending upload. A supervisor sees the
+                   PENDING badge but no Approve/Reject — they cannot clear their own gate. -->
+        @if (
+          isAdmin() && tmpl.approvalStatus === 'PENDING_APPROVAL' && isOnline()
+        ) {
+          <button
+            (click)="approveTemplate(tmpl)"
+            class="text-success-dark hover:underline font-bold transition-colors focus:outline-none mr-4"
+          >
+            Approve
+          </button>
+          <button
+            (click)="rejectTemplate(tmpl)"
+            class="text-error hover:underline font-bold transition-colors focus:outline-none mr-4"
+          >
+            Reject
+          </button>
+        }
+        <!-- Undo for a wrong upload (anyone, until the template is defined). An admin can
+                   delete any version, which also deletes its reports and files. -->
+        @if ((isAdmin() || !isDefined(tmpl)) && isOnline()) {
+          <button
+            (click)="deleteTemplate(tmpl)"
+            class="text-error hover:underline font-bold transition-colors focus:outline-none mr-4"
+          >
+            Delete
+          </button>
+        }
+        @if (isAdmin() && tmpl.status === 'ACTIVE' && isOnline()) {
+          <button
+            (click)="deprecateTemplate(tmpl.id)"
+            class="text-warning-dark hover:underline font-bold transition-colors focus:outline-none"
+          >
+            Deprecate
+          </button>
+        } @else if (tmpl.status === 'ACTIVE' && isOnline() === false) {
+          <span class="text-xs text-muted-foreground italic">Offline</span>
+        } @else if (tmpl.approvalStatus === 'PENDING_APPROVAL' && !isAdmin()) {
+          <span class="text-xs text-muted-foreground italic"
+            >Awaiting admin</span
+          >
+        } @else {
+          <span class="text-xs text-muted-foreground italic">No Actions</span>
+        }
+      </td>
+    </tr>
+  </ng-template>
+
   <div class="queue-table-wrap">
     <table
       aria-label="Templates List"
@@ -228,134 +373,27 @@
         </tr>
       </thead>
       <tbody class="table-body divide-y divide-border">
-        @for (tmpl of templates(); track tmpl.id) {
-          <tr class="hover:bg-primary/5 transition-colors group">
-            <td
-              class="table-td-strong code-text border-l-[3px] border-transparent"
-              [ngClass]="{
-                '!border-success': tmpl.status === 'ACTIVE',
-                '!border-warning-dark': tmpl.status === 'DEPRECATED',
-              }"
-            >
-              {{ tmpl.templateKey }}
-            </td>
-            <td class="table-td">v{{ tmpl.templateVersion }}</td>
-            <td class="table-td">
-              <span
-                class="inline-flex items-center px-2.5 py-0.5 rounded-none text-[10px] font-bold uppercase tracking-wider border shadow-sm"
-                [ngClass]="{
-                  'bg-success-light text-success-dark border-success/20':
-                    tmpl.status === 'ACTIVE',
-                  'bg-warning-dark text-white border-warning-dark':
-                    tmpl.status === 'DEPRECATED',
+        @for (group of groups(); track group.templateKey) {
+          <ng-container
+            [ngTemplateOutlet]="versionRow"
+            [ngTemplateOutletContext]="{
+              $implicit: group.latest,
+              group: group,
+              isOlder: false,
+            }"
+          />
+          @if (isExpanded(group.templateKey)) {
+            @for (older of group.older; track older.id) {
+              <ng-container
+                [ngTemplateOutlet]="versionRow"
+                [ngTemplateOutletContext]="{
+                  $implicit: older,
+                  group: group,
+                  isOlder: true,
                 }"
-              >
-                @if (tmpl.status === 'ACTIVE') {
-                  <span
-                    class="w-1.5 h-1.5 rounded-full bg-success mr-1.5"
-                  ></span>
-                } @else {
-                  <span
-                    class="w-1.5 h-1.5 rounded-full bg-warning-light mr-1.5"
-                  ></span>
-                }
-                {{ tmpl.status }}
-              </span>
-            </td>
-            <!-- The admin validation gate. Only APPROVED can back a report; a rejection
-                 carries its reason here so the uploader knows what to fix. -->
-            <td class="table-td">
-              <span
-                class="inline-flex items-center px-2.5 py-0.5 rounded-none text-[10px] font-bold uppercase tracking-wider border shadow-sm"
-                [ngClass]="{
-                  'bg-success-light text-success-dark border-success/20':
-                    tmpl.approvalStatus === 'APPROVED',
-                  'bg-warning-light text-warning-dark border-warning/20':
-                    tmpl.approvalStatus === 'PENDING_APPROVAL',
-                  'bg-error-light text-error-dark border-error/20':
-                    tmpl.approvalStatus === 'REJECTED',
-                }"
-                [title]="tmpl.rejectionReason || ''"
-              >
-                {{ approvalLabel(tmpl) }}
-              </span>
-              @if (tmpl.approvalStatus === 'REJECTED' && tmpl.rejectionReason) {
-                <p class="mt-1 text-xs text-error-dark max-w-xs">
-                  {{ tmpl.rejectionReason }}
-                </p>
-              }
-            </td>
-            @if (!isCompactMode()) {
-              <td class="table-td truncate max-w-xs" [title]="tmpl.changeNote">
-                {{ tmpl.changeNote }}
-              </td>
-              <td class="table-td">
-                {{ tmpl.createdAt | date: 'mediumDate' }}
-              </td>
+              />
             }
-            <td class="table-actions">
-              <a
-                [routerLink]="[tmpl.id, 'define']"
-                class="text-primary hover:text-primary-dark font-semibold transition-colors focus:outline-none mr-4"
-                [attr.aria-label]="
-                  actionLabel(tmpl) + ' form for ' + tmpl.templateKey
-                "
-                >{{ actionLabel(tmpl) }}</a
-              >
-              <!-- Admin-only validation actions on a pending upload. A supervisor sees the
-                   PENDING badge but no Approve/Reject — they cannot clear their own gate. -->
-              @if (
-                isAdmin() &&
-                tmpl.approvalStatus === 'PENDING_APPROVAL' &&
-                isOnline()
-              ) {
-                <button
-                  (click)="approveTemplate(tmpl)"
-                  class="text-success-dark hover:underline font-bold transition-colors focus:outline-none mr-4"
-                >
-                  Approve
-                </button>
-                <button
-                  (click)="rejectTemplate(tmpl)"
-                  class="text-error hover:underline font-bold transition-colors focus:outline-none mr-4"
-                >
-                  Reject
-                </button>
-              }
-              <!-- Undo for a wrong upload (anyone, until the template is defined). An admin can
-                   delete any version, which also deletes its reports and files. -->
-              @if ((isAdmin() || !isDefined(tmpl)) && isOnline()) {
-                <button
-                  (click)="deleteTemplate(tmpl)"
-                  class="text-error hover:underline font-bold transition-colors focus:outline-none mr-4"
-                >
-                  Delete
-                </button>
-              }
-              @if (isAdmin() && tmpl.status === 'ACTIVE' && isOnline()) {
-                <button
-                  (click)="deprecateTemplate(tmpl.id)"
-                  class="text-warning-dark hover:underline font-bold transition-colors focus:outline-none"
-                >
-                  Deprecate
-                </button>
-              } @else if (tmpl.status === 'ACTIVE' && isOnline() === false) {
-                <span class="text-xs text-muted-foreground italic"
-                  >Offline</span
-                >
-              } @else if (
-                tmpl.approvalStatus === 'PENDING_APPROVAL' && !isAdmin()
-              ) {
-                <span class="text-xs text-muted-foreground italic"
-                  >Awaiting admin</span
-                >
-              } @else {
-                <span class="text-xs text-muted-foreground italic"
-                  >No Actions</span
-                >
-              }
-            </td>
-          </tr>
+          }
         } @empty {
           <tr>
             <td
