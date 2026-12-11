@@ -24,6 +24,7 @@ import {
   EquipmentService,
   Tool,
 } from '@portal/features/equipment/services/equipment.service';
+import { NOT_APPLICABLE } from '@portal/features/equipment/services/tool-numbers';
 
 /**
  * The ONE definition-field renderer — the single type-dispatch primitive shared by the
@@ -46,7 +47,10 @@ import {
  * object-list (which labels a GROUP, not one control) uses a caption `<span>` — the sole
  * legitimate exception.
  *
- * An object-list also offers "Add from inventory" (ADR-0014): the picked tool's
+ * An object-list the template binds to ONE equipment (`field.tool`) is instead a single
+ * dropdown of that equipment's numbers plus N/A, stored as the same one `{ name, number }` row.
+ *
+ * An unbound object-list also offers "Add from inventory" (ADR-0014): the picked tool's
  * `{ name, number }` (the number is its batch number) is COPIED into a row and shown as
  * read-only text; only a name-only row (e.g. an inspection method) can be typed.
  */
@@ -105,6 +109,47 @@ export class DefinitionFieldInputComponent implements OnInit {
   setImage(id: string): void {
     this.scalarControl.setValue(id);
     this.scalarControl.markAsDirty();
+  }
+
+  /** What a bound list holds when no number applies. */
+  readonly notApplicable = NOT_APPLICABLE;
+
+  /** The number a tool-bound list currently holds ('' when nothing is chosen). */
+  selectedNumber(): string {
+    return toObjectListRow(this.rows.at(0)?.value).number.trim();
+  }
+
+  /**
+   * The numbers a tool-bound list offers: those of the bound equipment in the inventory.
+   * A number already on the report that the inventory no longer lists stays selectable, so
+   * opening an older report never blanks what it holds. (N/A is always offered separately.)
+   */
+  numberOptions(): string[] {
+    const numbers = new Set<string>();
+    for (const group of this.toolGroups()) {
+      for (const tool of group.tools) {
+        if (tool.name === this.field.tool && tool.number.trim() !== '') {
+          numbers.add(tool.number.trim());
+        }
+      }
+    }
+    const current = this.selectedNumber();
+    if (current !== '' && current !== NOT_APPLICABLE) numbers.add(current);
+    return [...numbers];
+  }
+
+  /** Store the picked number as the list's single `{ name, number }` row; blank clears it. */
+  setBoundNumber(number: string): void {
+    if (number === '') {
+      this.rows.clear();
+    } else {
+      const row = { name: this.field.tool ?? '', number };
+      const first = this.rows.at(0);
+      if (first) first.patchValue(row);
+      else this.rows.push(this.fb.group(row));
+      while (this.rows.length > 1) this.rows.removeAt(1);
+    }
+    this.rows.markAsDirty();
   }
 
   /** One array row as a FormGroup (for `[formGroup]` binding in the template). */

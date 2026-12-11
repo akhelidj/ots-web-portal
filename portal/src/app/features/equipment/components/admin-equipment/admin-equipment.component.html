@@ -148,17 +148,25 @@
       </div>
       <div>
         <label for="equip-tool-number" class="form-label"
-          >Batch number / Serial number</label
+          >Batch numbers / Serial numbers</label
         >
         <input
           id="equip-tool-number"
           name="toolNumber"
           type="text"
           class="field-control mt-1"
-          maxlength="80"
+          maxlength="1000"
+          placeholder="A123; B456"
+          aria-describedby="equip-tool-number-hint"
           [(ngModel)]="toolNumber"
           data-testid="equip-tool-number"
         />
+        <p
+          id="equip-tool-number-hint"
+          class="mt-1 text-xs text-muted-foreground"
+        >
+          Separate several with ;
+        </p>
       </div>
       <div>
         <label for="equip-tool-category" class="form-label">Category</label>
@@ -193,7 +201,9 @@
           <thead class="table-head">
             <tr>
               <th scope="col" class="table-th">Name</th>
-              <th scope="col" class="table-th">Batch number / Serial number</th>
+              <th scope="col" class="table-th">
+                Batch numbers / Serial numbers
+              </th>
               <th scope="col" class="table-th">Category</th>
               <th scope="col" class="table-th">Status</th>
               <th scope="col" class="table-th-right">Actions</th>
@@ -218,8 +228,9 @@
                       type="text"
                       name="editToolNumber"
                       class="field-control"
-                      maxlength="80"
-                      aria-label="Batch number / Serial number"
+                      maxlength="1000"
+                      placeholder="A123; B456"
+                      aria-label="Batch numbers / Serial numbers, separated by ;"
                       [(ngModel)]="editNumber"
                     />
                   </td>
@@ -263,7 +274,7 @@
                   >
                     {{ tool.name }}
                   </td>
-                  <td class="table-td">{{ tool.number || '-' }}</td>
+                  <td class="table-td">{{ numbersLabel(tool.number) }}</td>
                   <td class="table-td">
                     {{ categoryLabel(tool.categoryId) }}
                   </td>

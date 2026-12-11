@@ -30,3 +30,11 @@ The inventory's `number` is the tool's **batch number / serial number** (the Equ
 - **Export:** the `objectListNumbers` transform writes only the batch number of each row (the name when a row has none), joined with the separator — no `#`, no name. Templates built or defined after this change use it; stored templates were rewritten by the migration `equipment_export_batch_number_only`. `objectListJoin` stays for old definitions.
 - **Reports:** a row with a batch number is shown as plain text (name — number) and cannot be edited; it must be picked from the inventory. The API enforces this on save (`400` for a number that is neither in the tenant's inventory nor already on the stored report). Only a supervisor or admin changes a batch number, on the Equipment page. Name-only rows (e.g. inspection methods) are still typed freely.
 - **Reports keep their own copy.** Changing or deleting an inventory tool never alters a report, which only holds the value; no propagation to existing reports.
+
+## Addendum — tool-bound tokens and number lists
+
+- **Several numbers per tool.** A tool's `number` may hold a list separated by `;` (`A123;B456`). The API trims, drops empties and de-duplicates on save (`equipment/tool-numbers.ts`, mirrored in the portal). The limit is 1000 characters.
+- **Token bound to equipment.** A header field of type `object-list` ("List of tools") names the inventory equipment it stands for in `tool` (its NAME, not an id, so renaming is a template change and a re-created tool keeps working). The Define wizard requires it for new definitions; the API stays tolerant of definitions without it.
+- **Inspection.** A bound token is one dropdown on the Specs tab: `N/A` plus every number of the active tools with that name (their lists are merged). The report still stores one `{ name, number }` row (`N/A` as the number), so export and revisions are unchanged.
+- **Server check.** `assertBatchNumbersFromInventory` accepts `N/A`, and any single number from the `;` list of a tool with that name. The joined string is not a number.
+- **Unbound lists** keep working as before; "Add from inventory" offers each number of a multi-number tool as its own option.

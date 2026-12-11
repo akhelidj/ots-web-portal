@@ -116,6 +116,8 @@ export interface OpsTokenField {
   options?: string[];
   /** Only for `type: 'signature'` — who signs it. */
   signer?: SignatureSigner;
+  /** Only for `type: 'object-list'` — the inventory equipment (by name) this token stands for. */
+  tool?: string;
 }
 
 /** The child report types a rework rule may upsert. Mirrors the API's ChildReportType. */
@@ -174,6 +176,7 @@ export interface StoredDefinitionField {
   section?: string;
   options?: string[];
   signer?: SignatureSigner;
+  tool?: string;
 }
 
 /** Portal-side mirror of one stored export entry — the recap reads it only to recover the

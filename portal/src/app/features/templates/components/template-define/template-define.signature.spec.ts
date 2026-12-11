@@ -128,6 +128,75 @@ describe('TemplateDefineComponent — signature field', () => {
     expect(r.signer).toBe('');
   });
 
+  describe('list of tools: bound equipment', () => {
+    async function withToolRow() {
+      const c = make();
+      c.templateId = 't1';
+      await c.load();
+      const r = row(c, '{{custSig}}');
+      Object.assign(r, { header: true, serial: false, label: 'Gauge' });
+      r.type = 'object-list';
+      c.onTypeChange(r);
+      return { c, r };
+    }
+
+    it('blocks the header step until an equipment is chosen', async () => {
+      const { c, r } = await withToolRow();
+      expect(c.needsTool(r)).toBe(true);
+      expect(c.headerStepValid()).toBe(false);
+      r.tool = 'OD gauge';
+      expect(c.headerStepValid()).toBe(true);
+    });
+
+    it('emits the equipment name on the header field of the DTO', async () => {
+      const { c, r } = await withToolRow();
+      r.tool = ' OD gauge ';
+      const field = c.buildDto().fields.find((f) => f.token === '{{custSig}}');
+      expect(field).toEqual({
+        token: '{{custSig}}',
+        label: 'Gauge',
+        type: 'object-list',
+        required: false,
+        scope: 'header',
+        tool: 'OD gauge',
+      });
+    });
+
+    it('drops the equipment when the type changes away from a list of tools', async () => {
+      const { c, r } = await withToolRow();
+      r.tool = 'OD gauge';
+      r.type = 'text';
+      c.onTypeChange(r);
+      expect(r.tool).toBe('');
+      expect(c.headerStepValid()).toBe(true);
+    });
+
+    it('hydrates the saved equipment back', async () => {
+      const c = make({
+        displayName: 'Tools',
+        fields: [
+          {
+            key: 'sn',
+            label: 'Serial Number',
+            type: 'text',
+            scope: 'item',
+            role: 'serialNumber',
+          },
+          {
+            key: 'custSig',
+            label: 'Gauge',
+            type: 'object-list',
+            scope: 'header',
+            tool: 'OD gauge',
+          },
+        ],
+      } as unknown as StoredDefinition);
+      c.templateId = 't1';
+      await c.load();
+      expect(row(c, '{{custSig}}').tool).toBe('OD gauge');
+    });
+  });
+
   it('hydrates the saved signer back into the read-only recap', async () => {
     const c = make({
       displayName: 'Signed Report',

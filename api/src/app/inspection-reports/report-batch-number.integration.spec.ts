@@ -128,6 +128,39 @@ describe('report equipment batch numbers [integration]', () => {
     ]);
   });
 
+  it('accepts any number from a tool whose number is a `;` list, and normalizes what is typed', async () => {
+    const tool = await equipment.createTool(tenantId, 'u1', {
+      name: 'OD gauge',
+      number: ' A1 ; B2;;A1;C3 ',
+    });
+    expect(tool.number).toBe('A1;B2;C3');
+    await save({ equipment: [{ name: 'OD gauge', number: 'B2' }] });
+    expect((await stored())['equipment']).toEqual([
+      { name: 'OD gauge', number: 'B2' },
+    ]);
+    // the joined string itself is not a number a report can hold
+    await expect(
+      save({ equipment: [{ name: 'OD gauge', number: 'A1;B2;C3' }] }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    // a number that belongs to another tool is refused on this one
+    await equipment.createTool(tenantId, 'u1', {
+      name: 'Caliper',
+      number: 'Z9',
+    });
+    await expect(
+      save({ equipment: [{ name: 'OD gauge', number: 'Z9' }] }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('always accepts N/A, even for a tool with no numbers or an unknown tool', async () => {
+    await equipment.createTool(tenantId, 'u1', { name: 'Ruler' });
+    await save({ equipment: [{ name: 'Ruler', number: 'N/A' }] });
+    await save({ equipment: [{ name: 'Not in inventory', number: 'N/A' }] });
+    expect((await stored())['equipment']).toEqual([
+      { name: 'Not in inventory', number: 'N/A' },
+    ]);
+  });
+
   it('keeps the value on the report when the inventory tool is later changed or deleted', async () => {
     const tool = await equipment.createTool(tenantId, 'u1', {
       name: 'UT gauge',
