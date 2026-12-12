@@ -14,15 +14,16 @@
     [attr.data-testid]="testid('input-' + field.key)"
   >
     <option value="" [selected]="selectedNumber() === ''">Select...</option>
+    <!-- N/A is always the last choice -->
+    @for (n of numberOptions(); track n) {
+      <option [value]="n" [selected]="selectedNumber() === n">{{ n }}</option>
+    }
     <option
       [value]="notApplicable"
       [selected]="selectedNumber() === notApplicable"
     >
       {{ notApplicable }}
     </option>
-    @for (n of numberOptions(); track n) {
-      <option [value]="n" [selected]="selectedNumber() === n">{{ n }}</option>
-    }
   </select>
 } @else if (field.inputType === 'object-list') {
   <!-- Generic array editor — ANY object-list field, dispatched by TYPE not name. The
