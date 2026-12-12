@@ -98,10 +98,16 @@
         #splash,
         #splash img,
         #splash .splash-name,
-        #splash .splash-bar,
-        #splash .splash-bar::after {
+        #splash .splash-bar {
           transition: none;
           animation: none;
+        }
+        /* The bar is the only motion kept: it is a progress indicator that moves in place,
+           and without it the screen looks frozen. The app's global reduced-motion rule
+           (styles.scss) collapses every animation duration with !important once it loads,
+           so the bar restates its own timing here and wins on specificity. */
+        #splash .splash-bar::after {
+          animation: splash-fill 2.2s cubic-bezier(0.4, 0, 0.2, 1) 0.4s both !important;
         }
       }
     </style>
