@@ -236,9 +236,9 @@ describe('DefinitionFieldInputComponent: list of tools bound to one equipment', 
     });
   });
 
-  it('shows one dropdown with only that equipment numbers, plus N/A, and no free list', () => {
+  it('shows one dropdown with only that equipment numbers, N/A always last, and no free list', () => {
     render();
-    expect(optionValues()).toEqual(['', 'N/A', 'A1', 'B2']);
+    expect(optionValues()).toEqual(['', 'A1', 'B2', 'N/A']);
     expect(
       el.querySelector('[data-testid="hdr-equipmentUsed-add"]'),
     ).toBeNull();
@@ -276,6 +276,7 @@ describe('DefinitionFieldInputComponent: list of tools bound to one equipment', 
   it('keeps a number already on the report even if the inventory no longer lists it', () => {
     render([{ name: 'OD gauge', number: 'OLD-7' }]);
     expect(optionValues()).toContain('OLD-7');
+    expect(optionValues().at(-1)).toBe('N/A');
     expect(select().value).toBe('OLD-7');
   });
 
