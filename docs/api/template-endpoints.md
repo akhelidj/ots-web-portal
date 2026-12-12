@@ -126,11 +126,16 @@ can show validation state and a rejection reason. Metadata only — never the wo
     "approvedById": "uuid",
     "approvedAt": "2026-02-19T...",
     "rejectionReason": null,
+    "reportCount": 12,
     ...
   },
   ...
 ]
 ```
+
+`reportCount` is the number of reports (any status) created with that exact key and version in
+the tenant. Reports link to templates by key and version, not by a foreign key, so the portal
+uses it to show usage and to warn that a delete also removes those reports.
 
 ---
 

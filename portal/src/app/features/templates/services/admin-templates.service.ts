@@ -40,6 +40,8 @@ export interface AdminTemplateItem {
   definitionJson: StoredDefinition | null;
   /** When the Define wizard last saved work in progress (null: no draft). */
   draftSavedAt?: string | null;
+  /** How many reports were created with this version (what deleting it would also delete). */
+  reportCount?: number;
 }
 
 /** One extracted `{{token}}` from `GET /templates/:id/tokens`. Mirrors the API's
