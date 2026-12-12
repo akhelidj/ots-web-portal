@@ -216,74 +216,102 @@
     >
       <td
         class="table-td-strong code-text border-l-[3px] border-transparent"
-        [ngClass]="{
-          '!border-success': tmpl.status === 'ACTIVE',
-          '!border-warning-dark': tmpl.status === 'DEPRECATED',
-        }"
+        [class.!border-primary]="tmpl.status === 'ACTIVE'"
       >
+        <span class="block">{{ tmpl.templateKey }}</span>
         @if (!isOlder && group.older.length > 0) {
           <button
             type="button"
-            class="mr-2 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-dark focus:outline-none"
+            class="mt-1 inline-flex items-center gap-1 rounded text-xs font-medium normal-case tracking-normal text-muted-foreground transition-colors hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             [attr.aria-expanded]="isExpanded(group.templateKey)"
             [attr.aria-label]="
               (isExpanded(group.templateKey) ? 'Hide' : 'Show') +
-              ' older versions of ' +
+              ' earlier versions of ' +
               group.templateKey
             "
             [attr.data-testid]="'toggle-' + group.templateKey"
             (click)="toggleExpanded(group.templateKey)"
           >
-            <span aria-hidden="true">{{
-              isExpanded(group.templateKey) ? '▾' : '▸'
-            }}</span>
-            {{ group.older.length }} older
+            <svg
+              class="h-3.5 w-3.5 transition-transform"
+              [class.rotate-90]="isExpanded(group.templateKey)"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                fill-rule="evenodd"
+                d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
+                clip-rule="evenodd"
+              />
+            </svg>
+            {{
+              isExpanded(group.templateKey)
+                ? 'Hide earlier versions'
+                : group.older.length === 1
+                  ? '1 earlier version'
+                  : group.older.length + ' earlier versions'
+            }}
           </button>
         }
-        {{ tmpl.templateKey }}
       </td>
-      <td class="table-td">v{{ tmpl.templateVersion }}</td>
-      <td class="table-td">
+      <td class="table-td !px-3">v{{ tmpl.templateVersion }}</td>
+      <td class="table-td !px-3">
         <span
-          class="inline-flex items-center px-2.5 py-0.5 rounded-none text-[10px] font-bold uppercase tracking-wider border shadow-sm"
-          [ngClass]="{
-            'bg-success-light text-success-dark border-success/20':
-              tmpl.status === 'ACTIVE',
-            'bg-warning-dark text-white border-warning-dark':
-              tmpl.status === 'DEPRECATED',
-          }"
+          class="text-xs font-medium"
+          [class.text-muted-foreground]="tmpl.status !== 'ACTIVE'"
         >
-          @if (tmpl.status === 'ACTIVE') {
-            <span class="w-1.5 h-1.5 rounded-full bg-success mr-1.5"></span>
-          } @else {
-            <span
-              class="w-1.5 h-1.5 rounded-full bg-warning-light mr-1.5"
-            ></span>
-          }
-          {{ tmpl.status }}
+          {{ tmpl.status === 'ACTIVE' ? 'Active' : 'Deprecated' }}
         </span>
       </td>
       <!-- The admin validation gate. Only APPROVED can back a report; a rejection
                  carries its reason here so the uploader knows what to fix. -->
       <td class="table-td">
         <span
-          class="inline-flex items-center px-2.5 py-0.5 rounded-none text-[10px] font-bold uppercase tracking-wider border shadow-sm"
-          [ngClass]="{
-            'bg-success-light text-success-dark border-success/20':
-              tmpl.approvalStatus === 'APPROVED',
-            'bg-warning-light text-warning-dark border-warning/20':
-              tmpl.approvalStatus === 'PENDING_APPROVAL',
-            'bg-error-light text-error-dark border-error/20':
-              tmpl.approvalStatus === 'REJECTED',
-          }"
+          class="inline-flex items-center gap-1.5 text-xs font-medium"
+          [class.text-error-dark]="tmpl.approvalStatus === 'REJECTED'"
           [title]="tmpl.rejectionReason || ''"
         >
+          @if (tmpl.approvalStatus !== 'APPROVED') {
+            <span
+              class="h-1.5 w-1.5 rounded-full"
+              [class.bg-warning]="tmpl.approvalStatus === 'PENDING_APPROVAL'"
+              [class.bg-error]="tmpl.approvalStatus === 'REJECTED'"
+            ></span>
+          }
           {{ approvalLabel(tmpl) }}
         </span>
         @if (tmpl.approvalStatus === 'REJECTED' && tmpl.rejectionReason) {
-          <p class="mt-1 text-xs text-error-dark max-w-xs">
+          <p class="mt-1 max-w-xs text-xs text-muted-foreground">
             {{ tmpl.rejectionReason }}
           </p>
+        }
+      </td>
+      <!-- Whether any report was created with this version: the reports a delete would take. -->
+      <td class="table-td !px-3">
+        @if (tmpl.reportCount !== undefined) {
+          @if (tmpl.reportCount > 0) {
+            <span
+              class="inline-flex items-center rounded-full border border-border px-2 py-0.5 text-xs font-semibold text-foreground"
+              [attr.data-testid]="'usage-' + tmpl.id"
+              [title]="
+                'Deleting this version would also delete its ' +
+                tmpl.reportCount +
+                (tmpl.reportCount === 1 ? ' report' : ' reports')
+              "
+            >
+              {{ tmpl.reportCount }}
+              {{ tmpl.reportCount === 1 ? 'report' : 'reports' }}
+            </span>
+          } @else {
+            <span
+              class="inline-flex items-center px-2 py-0.5 text-xs text-muted-foreground"
+              [attr.data-testid]="'usage-' + tmpl.id"
+              title="No report uses this version"
+            >
+              Not used
+            </span>
+          }
         }
       </td>
       @if (!isCompactMode()) {
@@ -297,55 +325,73 @@
       <td class="table-actions">
         <a
           [routerLink]="[tmpl.id, 'define']"
-          class="text-primary hover:text-primary-dark font-semibold transition-colors focus:outline-none mr-4"
+          class="mr-3 font-semibold text-primary transition-colors hover:text-primary-dark focus:outline-none"
           [attr.aria-label]="
             actionLabel(tmpl) + ' form for ' + tmpl.templateKey
           "
           >{{ actionLabel(tmpl) }}</a
         >
-        <!-- Admin-only validation actions on a pending upload. A supervisor sees the
-                   PENDING badge but no Approve/Reject — they cannot clear their own gate. -->
-        @if (
-          isAdmin() && tmpl.approvalStatus === 'PENDING_APPROVAL' && isOnline()
-        ) {
-          <button
-            (click)="approveTemplate(tmpl)"
-            class="text-success-dark hover:underline font-bold transition-colors focus:outline-none mr-4"
+        <!-- Everything else lives in one menu. Approve/Reject are admin-only on a pending
+             upload; Delete is the undo for a wrong upload (anyone, until defined), and an
+             admin may delete any version, which also deletes its reports and files. -->
+        @if (hasMenu(tmpl)) {
+          <app-actions-menu
+            [label]="
+              'Actions for ' + tmpl.templateKey + ' v' + tmpl.templateVersion
+            "
           >
-            Approve
-          </button>
-          <button
-            (click)="rejectTemplate(tmpl)"
-            class="text-error hover:underline font-bold transition-colors focus:outline-none mr-4"
-          >
-            Reject
-          </button>
-        }
-        <!-- Undo for a wrong upload (anyone, until the template is defined). An admin can
-                   delete any version, which also deletes its reports and files. -->
-        @if ((isAdmin() || !isDefined(tmpl)) && isOnline()) {
-          <button
-            (click)="deleteTemplate(tmpl)"
-            class="text-error hover:underline font-bold transition-colors focus:outline-none mr-4"
-          >
-            Delete
-          </button>
-        }
-        @if (isAdmin() && tmpl.status === 'ACTIVE' && isOnline()) {
-          <button
-            (click)="deprecateTemplate(tmpl.id)"
-            class="text-warning-dark hover:underline font-bold transition-colors focus:outline-none"
-          >
-            Deprecate
-          </button>
-        } @else if (tmpl.status === 'ACTIVE' && isOnline() === false) {
-          <span class="text-xs text-muted-foreground italic">Offline</span>
+            @if (canApprove(tmpl)) {
+              <button
+                type="button"
+                role="menuitem"
+                class="block w-full px-3 py-2 text-left text-sm hover:bg-muted focus:bg-muted focus:outline-none"
+                (click)="approveTemplate(tmpl)"
+              >
+                Approve
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                class="block w-full px-3 py-2 text-left text-sm hover:bg-muted focus:bg-muted focus:outline-none"
+                (click)="rejectTemplate(tmpl)"
+              >
+                Reject
+              </button>
+            }
+            @if (canDeprecate(tmpl)) {
+              <button
+                type="button"
+                role="menuitem"
+                class="block w-full px-3 py-2 text-left text-sm hover:bg-muted focus:bg-muted focus:outline-none"
+                (click)="deprecateTemplate(tmpl.id)"
+              >
+                Deprecate
+              </button>
+            }
+            @if (canDelete(tmpl)) {
+              <div role="separator" class="my-1 border-t border-border"></div>
+              <button
+                type="button"
+                role="menuitem"
+                class="block w-full px-3 py-2 text-left text-sm hover:bg-muted focus:bg-muted focus:outline-none text-error-dark"
+                (click)="deleteTemplate(tmpl)"
+              >
+                Delete
+                @if (tmpl.reportCount) {
+                  <span class="block text-xs font-normal text-muted-foreground"
+                    >Also deletes {{ tmpl.reportCount }}
+                    {{ tmpl.reportCount === 1 ? 'report' : 'reports' }}</span
+                  >
+                }
+              </button>
+            }
+          </app-actions-menu>
         } @else if (tmpl.approvalStatus === 'PENDING_APPROVAL' && !isAdmin()) {
-          <span class="text-xs text-muted-foreground italic"
+          <span class="text-xs italic text-muted-foreground"
             >Awaiting admin</span
           >
-        } @else {
-          <span class="text-xs text-muted-foreground italic">No Actions</span>
+        } @else if (!isOnline()) {
+          <span class="text-xs italic text-muted-foreground">Offline</span>
         }
       </td>
     </tr>
@@ -359,9 +405,10 @@
       <thead class="table-head">
         <tr>
           <th scope="col" class="table-th">Template Key</th>
-          <th scope="col" class="table-th">Version</th>
-          <th scope="col" class="table-th">Status</th>
+          <th scope="col" class="table-th !px-3">Version</th>
+          <th scope="col" class="table-th !px-3">Status</th>
           <th scope="col" class="table-th">Validation</th>
+          <th scope="col" class="table-th !px-3">Reports</th>
           @if (!isCompactMode()) {
             <th scope="col" class="table-th">Note</th>
             <th scope="col" class="table-th">Uploaded At</th>
@@ -382,7 +429,7 @@
           @if (isExpanded(group.templateKey)) {
             <tr [attr.data-testid]="'panel-' + group.templateKey">
               <td
-                [colSpan]="isCompactMode() ? 5 : 7"
+                [colSpan]="isCompactMode() ? 6 : 8"
                 class="bg-muted/40 px-4 py-3 border-l-[3px] border-border"
               >
                 <p
@@ -413,7 +460,7 @@
         } @empty {
           <tr>
             <td
-              [colSpan]="isCompactMode() ? 5 : 7"
+              [colSpan]="isCompactMode() ? 6 : 8"
               class="px-6 py-10 text-center text-sm text-muted-foreground"
             >
               <div class="flex flex-col items-center justify-center">

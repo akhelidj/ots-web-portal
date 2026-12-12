@@ -361,7 +361,24 @@ export class TemplateService {
         draftSavedAt: true,
       },
     });
-    return templates;
+    // How many reports each version backs, so the list can show at a glance whether a
+    // version is in use (and so whether deleting it would take reports with it).
+    const counts = await this.prisma.inspectionReport.groupBy({
+      by: ['templateKey', 'templateVersion'],
+      where: { tenantId },
+      _count: { _all: true },
+    });
+    const reportCounts = new Map(
+      counts.map((c) => [
+        `${c.templateKey}\0${c.templateVersion}`,
+        c._count._all,
+      ]),
+    );
+    return templates.map((t) => ({
+      ...t,
+      reportCount:
+        reportCounts.get(`${t.templateKey}\0${t.templateVersion}`) ?? 0,
+    }));
   }
 
   /**

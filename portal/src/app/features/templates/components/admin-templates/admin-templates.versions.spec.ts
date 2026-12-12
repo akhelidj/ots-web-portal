@@ -19,6 +19,7 @@ function item(
   templateKey: string,
   templateVersion: number,
   approvalStatus: AdminTemplateItem['approvalStatus'] = 'APPROVED',
+  reportCount?: number,
 ): AdminTemplateItem {
   return {
     id,
@@ -33,6 +34,7 @@ function item(
     approvedAt: null,
     rejectionReason: null,
     definitionJson: null,
+    reportCount,
   };
 }
 
@@ -108,5 +110,55 @@ describe('AdminTemplatesComponent: latest version per key', () => {
     toggle().click();
     await f.whenStable();
     expect(has(f, 'older-a2')).toBe(false);
+  });
+
+  it('words the earlier-versions toggle in plain language', async () => {
+    const f = await render([item('a1', 'A', 1), item('a2', 'A', 2)]);
+    const toggle = () =>
+      el(f).querySelector<HTMLButtonElement>('[data-testid="toggle-A"]')!;
+    expect(toggle().textContent?.trim()).toBe('1 earlier version');
+    toggle().click();
+    await f.whenStable();
+    expect(toggle().textContent?.trim()).toBe('Hide earlier versions');
+  });
+
+  it('says at a glance whether a version is used by reports', async () => {
+    const f = await render([
+      item('used', 'A', 2, 'APPROVED', 12),
+      item('one', 'B', 1, 'APPROVED', 1),
+      item('none', 'C', 1, 'APPROVED', 0),
+    ]);
+    const pill = (id: string) =>
+      el(f).querySelector(`[data-testid="usage-${id}"]`)?.textContent?.trim();
+    expect(pill('used')).toBe('12 reports');
+    expect(pill('one')).toBe('1 report');
+    expect(pill('none')).toBe('Not used');
+  });
+
+  it('shows no usage pill when the API did not send a count', async () => {
+    const f = await render([item('x', 'A', 1)]);
+    expect(has(f, 'usage-x')).toBe(false);
+  });
+
+  it('groups the row actions into one menu', async () => {
+    const f = await render([item('p', 'A', 1, 'PENDING_APPROVAL', 3)]);
+    const row = el(f).querySelector('[data-testid="latest-p"]')!;
+    // Closed: no loose action buttons, only the menu trigger.
+    expect(row.querySelectorAll('[role="menuitem"]').length).toBe(0);
+    const trigger = row.querySelector<HTMLButtonElement>(
+      'app-actions-menu button[aria-haspopup="menu"]',
+    )!;
+    expect(trigger.textContent).toContain('Actions');
+    trigger.click();
+    await f.whenStable();
+    const labels = Array.from(row.querySelectorAll('[role="menuitem"]')).map(
+      (b) => b.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(labels).toEqual([
+      'Approve',
+      'Reject',
+      'Deprecate',
+      'Delete Also deletes 3 reports',
+    ]);
   });
 });
