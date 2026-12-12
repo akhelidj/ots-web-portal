@@ -37,7 +37,7 @@ describe('equipment DTOs', () => {
   it('keeps number optional but bounded, and categoryId a UUID', async () => {
     expect(await problems(CreateToolDto, { name: 'OD gauge' })).toEqual([]);
     expect(
-      await problems(CreateToolDto, { name: 'T', number: 'x'.repeat(81) }),
+      await problems(CreateToolDto, { name: 'T', number: 'x'.repeat(1001) }),
     ).toEqual(['number']);
     expect(
       await problems(CreateToolDto, { name: 'T', categoryId: 'nope' }),

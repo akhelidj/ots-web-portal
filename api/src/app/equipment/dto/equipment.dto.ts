@@ -10,7 +10,8 @@ import {
 } from 'class-validator';
 
 export const MAX_EQUIPMENT_NAME = 120;
-export const MAX_TOOL_NUMBER = 80;
+/** A tool's `number` holds a `;` separated list of batch / serial numbers. */
+export const MAX_TOOL_NUMBER = 1000;
 
 export class CreateToolCategoryDto {
   @IsString()

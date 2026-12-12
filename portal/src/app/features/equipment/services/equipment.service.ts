@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '@app-env/environment';
 import { SessionService } from '@portal/core/auth/services/session.service';
+import { splitToolNumbers } from './tool-numbers';
 
 export interface ToolCategory {
   id: string;
@@ -62,7 +63,16 @@ export class EquipmentService {
       if (category && !category.isActive) continue;
       const label = category?.name ?? UNCATEGORISED_LABEL;
       const group = groups.get(label) ?? { label, tools: [] };
-      group.tools.push(tool);
+      // A tool that lists several numbers (`A1;B2`) is offered once per number, so a pick
+      // copies a single `{ name, number }`. One or no number: the tool as it is.
+      const numbers = splitToolNumbers(tool.number);
+      if (numbers.length > 1) {
+        for (const number of numbers) {
+          group.tools.push({ ...tool, id: `${tool.id}::${number}`, number });
+        }
+      } else {
+        group.tools.push(tool);
+      }
       groups.set(label, group);
     }
     // Named categories alphabetically, "Uncategorised" last.

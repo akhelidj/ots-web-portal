@@ -42,6 +42,11 @@ export interface FieldSchema {
   options?: string[]; // strictly for select
   /** System role (header only) — present → render read-only, never as an input. */
   role?: FieldRole;
+  /**
+   * Only for `object-list`: the inventory equipment (by name) this field stands for. Present →
+   * the report offers a dropdown of that equipment's numbers plus N/A instead of a free list.
+   */
+  tool?: string;
 }
 
 export interface SectionSchema {

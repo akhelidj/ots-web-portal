@@ -280,8 +280,8 @@
               role="alert"
               class="rounded-r-md border-l-4 border-error bg-error-light/20 p-3 text-sm text-error-dark"
             >
-              Every included metadata field needs a label before you can
-              continue.
+              Every included metadata field needs a label, and every list of
+              tools needs its equipment, before you can continue.
             </div>
           }
           @if (missingHeaderRoles().length > 0) {
@@ -435,6 +435,26 @@
                             : 'Must be filled in'
                         }}</span>
                       </label>
+                    }
+
+                    @if (row.type === 'object-list') {
+                      <div
+                        class="flex flex-col gap-1 sm:col-span-2 lg:col-span-3"
+                      >
+                        <span class="text-xs font-semibold text-gray-600"
+                          >Equipment <span class="text-error">*</span></span
+                        >
+                        <app-tool-select
+                          [value]="row.tool"
+                          (valueChange)="row.tool = $event"
+                          [ariaLabel]="'Equipment for ' + row.token"
+                          [testid]="'header-tool-' + row.token"
+                        />
+                        <span class="text-xs text-neutral-500"
+                          >Inspectors pick one of its serial or batch numbers,
+                          or N/A.</span
+                        >
+                      </div>
                     }
 
                     @if (row.type === 'select') {
@@ -1098,9 +1118,8 @@
                   }}</span>
                   <span class="text-gray-400"
                     >· {{ kindLabel(r)
-                    }}{{
-                      r.signer ? ' (' + r.signer.toLowerCase() + ')' : ''
-                    }}</span
+                    }}{{ r.signer ? ' (' + r.signer.toLowerCase() + ')' : ''
+                    }}{{ r.tool ? ' (' + r.tool + ')' : '' }}</span
                   >
                 </li>
               }

@@ -2,6 +2,7 @@ import {
   Component,
   inject,
   computed,
+  signal,
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -13,6 +14,7 @@ import {
   TemplateDeleteImpact,
   isTemplateDefined,
 } from '@portal/features/templates/services/admin-templates.service';
+import { groupTemplates } from './group-templates';
 import { ConnectivityService } from '@portal/core/offline/services/connectivity.service';
 import { UserPreferencesService } from '@portal/core/services/user-preferences.service';
 import { SessionService } from '@portal/core/auth/services/session.service';
@@ -37,6 +39,24 @@ export class AdminTemplatesComponent {
 
   public templates = this.templatesService.templates;
   public isOnline = this.connectivity.isOnline;
+
+  /** One row per template key (its newest version); older versions sit behind an expander. */
+  public readonly groups = computed(() => groupTemplates(this.templates()));
+
+  /** Template keys whose older versions are currently shown. */
+  public readonly expandedKeys = signal<ReadonlySet<string>>(new Set());
+
+  public isExpanded(key: string): boolean {
+    return this.expandedKeys().has(key);
+  }
+
+  public toggleExpanded(key: string): void {
+    this.expandedKeys.update((current) => {
+      const next = new Set(current);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  }
 
   /** Only an ADMIN validates uploads — a supervisor sees the gate state but not the
    *  Approve/Reject actions (validating your own upload would defeat the gate). */

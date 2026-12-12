@@ -128,6 +128,62 @@ describe('object-list header fields (ADR-0014)', () => {
     expect(cells['B2']).toBe('SN-1, Caliper');
   });
 
+  describe('bound equipment (`tool`)', () => {
+    const bound = (tool: unknown) =>
+      dto({
+        fields: [
+          ...ROLE_FIELDS,
+          SERIAL_FIELD,
+          { ...TOOLS_FIELD, tool } as DefineTemplateDto['fields'][number],
+        ],
+      });
+    const tokens = new Set([...ROLE_FIELDS.map((f) => f.token), '{{tools}}']);
+
+    it('carries the trimmed equipment name onto the stored field', () => {
+      const def = buildDefinition(META, bound('  OD gauge '));
+      expect(def.fields.find((f) => f.key === 'tools')?.tool).toBe('OD gauge');
+      expect(validateDefinition(def, tokens)).toEqual({ ok: true });
+    });
+
+    it('leaves an unbound list byte-identical (no `tool` key at all)', () => {
+      const def = buildDefinition(META, dto());
+      expect(def.fields.find((f) => f.key === 'tools')).not.toHaveProperty(
+        'tool',
+      );
+    });
+
+    it('does not store a blank or non-string name', () => {
+      for (const value of ['   ', '', 42, null]) {
+        const def = buildDefinition(META, bound(value));
+        expect(def.fields.find((f) => f.key === 'tools')).not.toHaveProperty(
+          'tool',
+        );
+      }
+    });
+
+    it('refuses an equipment name on a field that is not a list of tools', () => {
+      const def = buildDefinition(META, dto());
+      const field = def.fields.find((f) => f.key === 'customer');
+      if (!field) throw new Error('fixture lost its customer field');
+      field.tool = 'OD gauge';
+      expect(validateDefinition(def, tokens)).toMatchObject({
+        ok: false,
+        check: 'tool-type',
+      });
+    });
+
+    it('refuses an empty equipment name already on a stored field', () => {
+      const def = buildDefinition(META, dto());
+      const field = def.fields.find((f) => f.key === 'tools');
+      if (!field) throw new Error('fixture lost its tools field');
+      field.tool = '  ';
+      expect(validateDefinition(def, tokens)).toMatchObject({
+        ok: false,
+        check: 'tool-name',
+      });
+    });
+  });
+
   it('refuses a per-serial list', () => {
     const bad = dto({
       fields: [

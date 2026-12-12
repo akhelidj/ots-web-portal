@@ -13,6 +13,7 @@ import {
   UpdateToolCategoryDto,
   UpdateToolDto,
 } from './dto/equipment.dto';
+import { normalizeToolNumbers } from './tool-numbers';
 
 export enum EquipmentAuditAction {
   CATEGORY_CREATE = 'TOOL_CATEGORY_CREATE',
@@ -143,7 +144,7 @@ export class EquipmentService {
 
   async createTool(tenantId: string, userId: string, dto: CreateToolDto) {
     const name = this.cleanName(dto.name);
-    const number = (dto.number ?? '').trim();
+    const number = normalizeToolNumbers(dto.number);
     if (dto.categoryId) await this.findCategory(tenantId, dto.categoryId);
 
     return this.guardUnique(DUPLICATE_TOOL, () =>
@@ -188,7 +189,9 @@ export class EquipmentService {
       }
     };
     if (dto.name !== undefined) set('name', this.cleanName(dto.name));
-    if (dto.number !== undefined) set('number', dto.number.trim());
+    if (dto.number !== undefined) {
+      set('number', normalizeToolNumbers(dto.number));
+    }
     if (dto.isActive !== undefined) set('isActive', dto.isActive);
     if (dto.categoryId !== undefined) {
       if (dto.categoryId !== null) {

@@ -31,6 +31,7 @@ import {
   fieldTypeLabel,
   FIELD_TYPE_HINTS,
 } from './field-type-labels';
+import { ToolSelectComponent } from './tool-select.component';
 import {
   AGGREGATE_OPTIONS,
   canCompareToField,
@@ -148,6 +149,9 @@ export interface DescribeRow {
   role: FieldRole | '';
   /** Who signs a `signature` field ('' until chosen; meaningless for any other type). */
   signer: SignatureSigner | '';
+  /** The inventory equipment (by name) a "List of tools" token stands for ('' until chosen;
+   *  meaningless for any other type). A report offers that equipment's numbers plus N/A. */
+  tool: string;
 }
 
 /** The wizard's saved work in progress (see `snapshotDraft`). */
@@ -220,7 +224,7 @@ export const STEP_GUIDE: Record<
 @Component({
   selector: 'app-template-define',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ToolSelectComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './template-define.component.html',
 })
@@ -505,6 +509,7 @@ export class TemplateDefineComponent implements OnInit {
         optionsText: Array.isArray(f.options) ? f.options.join(', ') : '',
         role: f.role ?? '',
         signer: f.signer ?? '',
+        tool: f.tool ?? '',
       };
     });
     this.rows.set(rows);
@@ -545,6 +550,7 @@ export class TemplateDefineComponent implements OnInit {
         : '';
       row.role = field.role ?? '';
       row.signer = field.signer ?? '';
+      row.tool = field.tool ?? '';
       if (field.role === 'serialNumber') this.markerTouched = true;
     }
     if (matched === 0) return;
@@ -668,6 +674,7 @@ export class TemplateDefineComponent implements OnInit {
         optionsText: '',
         role: '',
         signer: '',
+        tool: '',
       });
     }
     return rows;
@@ -747,6 +754,11 @@ export class TemplateDefineComponent implements OnInit {
       // Leaving Header: a header role no longer applies, nor does a signature (header-only).
       if (row.role && row.role !== 'serialNumber') row.role = '';
       if (row.type === 'signature') this.resetSignature(row);
+      // A list of tools is header-only too: back to plain text, equipment cleared.
+      if (row.type === 'object-list') {
+        row.type = 'text';
+        row.tool = '';
+      }
     }
     this.clearSubmitFeedback();
   }
@@ -756,6 +768,8 @@ export class TemplateDefineComponent implements OnInit {
    *  fixes the signer and forces required; leaving `signature` drops both. */
   public onTypeChange(row: DescribeRow): void {
     row.signer = row.type === 'signature' ? 'CUSTOMER' : '';
+    // The equipment only means something on a list of tools.
+    if (row.type !== 'object-list') row.tool = '';
     if (row.type === 'signature') row.required = true;
     // A statistic is computed: never required, never a system role.
     if (row.type === 'statistic') {
@@ -797,6 +811,7 @@ export class TemplateDefineComponent implements OnInit {
       row.type = row.role === 'inspectionDate' ? 'date' : 'text';
       row.required = false;
       row.signer = '';
+      row.tool = '';
     }
     this.clearSubmitFeedback();
   }
@@ -906,7 +921,14 @@ export class TemplateDefineComponent implements OnInit {
    *  per-step gate: an author can move between steps while still assigning roles; only the
    *  final Save (and the server's `roles-mandatory` check) requires all six. */
   public headerStepValid(): boolean {
-    return this.headerRows().every((r) => !!r.label.trim());
+    return this.headerRows().every(
+      (r) => !!r.label.trim() && !this.needsTool(r),
+    );
+  }
+
+  /** A "List of tools" token that has no equipment chosen yet. */
+  public needsTool(row: DescribeRow): boolean {
+    return row.type === 'object-list' && !row.tool?.trim();
   }
 
   /** Serial step: at least one included serial field, each with a label, and EXACTLY one
@@ -1182,6 +1204,9 @@ export class TemplateDefineComponent implements OnInit {
     }
     if (scope === 'header' && row.type === 'signature' && row.signer) {
       field.signer = row.signer;
+    }
+    if (scope === 'header' && row.type === 'object-list' && row.tool?.trim()) {
+      field.tool = row.tool.trim();
     }
     // Section only on plain (non-roled) serial fields — the marker has no section.
     if (scope === 'item' && !row.role && row.section.trim()) {

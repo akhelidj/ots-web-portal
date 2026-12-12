@@ -13,6 +13,7 @@ import {
   Tool,
   ToolCategory,
 } from '@portal/features/equipment/services/equipment.service';
+import { splitToolNumbers } from '@portal/features/equipment/services/tool-numbers';
 import { ConnectivityService } from '@portal/core/offline/services/connectivity.service';
 import { ToastService } from '@portal/shared/toast/toast.service';
 
@@ -62,6 +63,11 @@ export class AdminEquipmentComponent implements OnInit {
 
   categoryLabel(categoryId: string | null): string {
     return (categoryId && this.categoryNames().get(categoryId)) || '-';
+  }
+
+  /** A tool's numbers for the table: one per entry, shown with the `;` they are typed with. */
+  numbersLabel(number: string): string {
+    return splitToolNumbers(number).join('; ') || '-';
   }
 
   toolCount(categoryId: string): number {

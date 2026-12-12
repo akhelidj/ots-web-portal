@@ -129,6 +129,11 @@ export function buildDefinition(
     ...(f.section ? { section: f.section } : {}),
     ...(f.options ? { options: f.options } : {}),
     ...(f.type === 'signature' && f.signer ? { signer: f.signer } : {}),
+    // The equipment an object-list token stands for; carried only when set so every
+    // existing definition stays byte-identical.
+    ...(f.type === 'object-list' && typeof f.tool === 'string' && f.tool.trim()
+      ? { tool: f.tool.trim() }
+      : {}),
   }));
 
   // Sections = distinct item `section` values, in first-seen order. Title defaults

@@ -25,6 +25,8 @@ const ALLOWED_FEATURE_EDGES: Record<string, string[]> = {
   ],
   // the workspace landing opens inspection reports
   'features/workspaces': ['features/inspections'],
+  // the Define wizard picks the inventory equipment a "List of tools" token stands for
+  'features/templates': ['features/equipment'],
 };
 
 function sourceFiles(dir: string): string[] {

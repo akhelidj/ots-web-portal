@@ -108,6 +108,28 @@ describe('EquipmentService', () => {
     expect(groups[0].tools.map((t) => t.name)).toEqual(['Kept']);
   });
 
+  it('offers a tool that lists several numbers once per number, a single or empty number as is', async () => {
+    await loadWith({
+      categories: [],
+      tools: [
+        tool({ id: 'multi', name: 'OD gauge', number: 'A1; B2;;C3' }),
+        tool({ id: 'one', name: 'Caliper', number: 'SN-1' }),
+        tool({ id: 'none', name: 'Ruler', number: '' }),
+      ],
+    });
+
+    const offered = service
+      .pickerGroups()
+      .flatMap((g) => g.tools.map((t) => [t.id, t.name, t.number]));
+    expect(offered).toEqual([
+      ['multi::A1', 'OD gauge', 'A1'],
+      ['multi::B2', 'OD gauge', 'B2'],
+      ['multi::C3', 'OD gauge', 'C3'],
+      ['one', 'Caliper', 'SN-1'],
+      ['none', 'Ruler', ''],
+    ]);
+  });
+
   it('falls back to the last fetched inventory when the request fails', async () => {
     await loadWith({ categories: [], tools: [tool({ name: 'Cached tool' })] });
 

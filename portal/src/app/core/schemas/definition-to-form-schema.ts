@@ -49,6 +49,8 @@ export interface DefinitionField {
    * surfaces render a read-only "System" row showing the derived value.
    */
   role?: FieldRole;
+  /** `object-list` only: the inventory equipment (by name) the token stands for. */
+  tool?: string;
 }
 
 export interface DefinitionSection {
@@ -262,6 +264,10 @@ export function definitionToFormSchema(
     // existing template, incl. drill pipe) produces the byte-identical golden schema.
     if (f.role) {
       field.role = f.role;
+    }
+    // Same rule for the bound equipment: only an object-list that names one carries it.
+    if (f.type === 'object-list' && f.tool) {
+      field.tool = f.tool;
     }
     fields.push(field);
     bySection.set(sectionKey, fields);
