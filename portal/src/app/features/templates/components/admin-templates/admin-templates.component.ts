@@ -14,6 +14,7 @@ import {
   TemplateDeleteImpact,
   isTemplateDefined,
 } from '@portal/features/templates/services/admin-templates.service';
+import { ActionsMenuComponent } from '@portal/shared/components/actions-menu/actions-menu.component';
 import { groupTemplates } from './group-templates';
 import { ConnectivityService } from '@portal/core/offline/services/connectivity.service';
 import { UserPreferencesService } from '@portal/core/services/user-preferences.service';
@@ -24,7 +25,7 @@ import { ConfirmService } from '@portal/shared/confirm/confirm.service';
 @Component({
   selector: 'app-admin-templates',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, ActionsMenuComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './admin-templates.component.html',
 })
@@ -45,6 +46,31 @@ export class AdminTemplatesComponent {
 
   /** Template keys whose older versions are currently shown. */
   public readonly expandedKeys = signal<ReadonlySet<string>>(new Set());
+
+  /** Admin-only validation of a pending upload. A supervisor sees the state but cannot
+   *  clear their own gate. */
+  public canApprove(tmpl: AdminTemplateItem): boolean {
+    return (
+      this.isAdmin() &&
+      tmpl.approvalStatus === 'PENDING_APPROVAL' &&
+      this.isOnline()
+    );
+  }
+
+  public canDeprecate(tmpl: AdminTemplateItem): boolean {
+    return this.isAdmin() && tmpl.status === 'ACTIVE' && this.isOnline();
+  }
+
+  /** Undo for a wrong upload (anyone, until it is defined); an admin may delete any version. */
+  public canDelete(tmpl: AdminTemplateItem): boolean {
+    return (this.isAdmin() || !this.isDefined(tmpl)) && this.isOnline();
+  }
+
+  public hasMenu(tmpl: AdminTemplateItem): boolean {
+    return (
+      this.canApprove(tmpl) || this.canDeprecate(tmpl) || this.canDelete(tmpl)
+    );
+  }
 
   public isExpanded(key: string): boolean {
     return this.expandedKeys().has(key);
