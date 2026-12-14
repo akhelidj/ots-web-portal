@@ -34,7 +34,10 @@ const TOKENS: ExtractedToken[] = [
 describe('TemplateDefineComponent — Statistics step (ADR-0015)', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  async function render(definitionJson: unknown = null) {
+  async function render(
+    definitionJson: unknown = null,
+    previousDefinition: unknown = null,
+  ) {
     TestBed.configureTestingModule({
       imports: [TemplateDefineComponent],
       providers: [
@@ -42,7 +45,9 @@ describe('TemplateDefineComponent — Statistics step (ADR-0015)', () => {
           provide: AdminTemplatesService,
           useValue: {
             getTokens: jest.fn().mockResolvedValue(TOKENS),
-            getDefinition: jest.fn().mockResolvedValue({ definitionJson }),
+            getDefinition: jest
+              .fn()
+              .mockResolvedValue({ definitionJson, previousDefinition }),
             defineTemplate: jest.fn(),
           },
         },
@@ -133,6 +138,57 @@ describe('TemplateDefineComponent — Statistics step (ADR-0015)', () => {
     await describe('{{odMax}}', 'OD max', 'number');
     await click(f, '[data-testid="wizard-next"]'); // → Statistics
   }
+
+  /** A new version's definition page, pre-filled from a previous version with one rule. */
+  const previousWithRule = (conditionField: string) => ({
+    templateVersion: 1,
+    definitionJson: {
+      fields: [
+        { key: 'sn', scope: 'item', type: 'text', role: 'serialNumber' },
+        {
+          key: 'boxState',
+          scope: 'item',
+          type: 'select',
+          label: 'Box state',
+          options: ['OK', 'REPAIR'],
+        },
+        {
+          key: 'boxRepair',
+          scope: 'header',
+          type: 'statistic',
+          label: 'Box need repair',
+        },
+      ],
+      statistics: [
+        {
+          field: 'boxRepair',
+          aggregate: 'countFields',
+          combinator: 'or',
+          conditions: [{ field: conditionField, op: 'eq', value: 'REPAIR' }],
+        },
+      ],
+    },
+  });
+
+  it('pre-fills the statistic rules from the previous version', async () => {
+    const f = await render(null, previousWithRule('boxState'));
+    const c = f.componentInstance;
+    const draft = c.draftFor(c.statisticRows()[0]!);
+    expect(draft.combinator).toBe('or');
+    expect(draft.conditions).toEqual([
+      expect.objectContaining({
+        field: 'boxState',
+        op: 'eq',
+        value: 'REPAIR',
+      }),
+    ]);
+  });
+
+  it('drops a previous rule that tests a field the new workbook lost', async () => {
+    const f = await render(null, previousWithRule('goneField'));
+    const c = f.componentInstance;
+    expect(c.draftFor(c.statisticRows()[0]!).conditions).toEqual([]);
+  });
 
   it('adds a Statistics step before Review only when a metadata field is a statistic', async () => {
     const f = await render();

@@ -50,6 +50,7 @@ import {
   StatFieldInfo,
   StatisticDraft,
 } from './statistic-drafts';
+import { DISPOSITION_FIELD } from '@portal/core/statistics/statistic-rules';
 import type {
   ConditionOp,
   StatisticCondition,
@@ -573,6 +574,27 @@ export class TemplateDefineComponent implements OnInit {
       this.reworkEnabled = false;
       this.reworkDraft = emptyDraft();
     }
+    this.prefillStatistics(def, serialKeys);
+  }
+
+  /** Carry the statistic rules over to the new version, each only when every serial field it
+   *  reads is still there; a dropped rule is rebuilt in the Statistics step. */
+  private prefillStatistics(
+    def: StoredDefinition,
+    serialKeys: ReadonlySet<string>,
+  ): void {
+    const known = (key: string) =>
+      key === DISPOSITION_FIELD || serialKeys.has(key);
+    this.hydrateStatistics({
+      ...def,
+      statistics: (def.statistics ?? []).filter(
+        (rule) =>
+          (!rule.of || known(rule.of)) &&
+          rule.conditions.every(
+            (c) => known(c.field) && (!c.valueField || known(c.valueField)),
+          ),
+      ),
+    });
   }
 
   /** The serial marker's exact token, read back from the stored export (the `rowSerial`
