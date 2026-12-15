@@ -49,6 +49,8 @@
       [isAllEligibleSelected]="isAllEligibleSelected"
       [canInspectInspectionData]="canInspectInspectionData()"
       [historySerialIds]="historySerialIds()"
+      [gridEditable]="canEditInGrid()"
+      [saveRows]="saveGridRows"
       (searchQueryChange)="snSearchQuery.set($event)"
       (toggleAllEligible)="toggleAllEligible()"
       (submitSelected)="submitSelectedForApproval()"

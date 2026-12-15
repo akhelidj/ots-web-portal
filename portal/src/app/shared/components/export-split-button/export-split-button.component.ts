@@ -94,7 +94,7 @@ export class ExportSplitButtonComponent {
       case 'bar':
         return 'btn btn-secondary !rounded-r-none';
       default:
-        return 'bg-primary hover:bg-primary/90 text-white px-4 py-2 text-sm font-semibold rounded-l-lg shadow focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary';
+        return 'btn btn-secondary min-h-[40px] !rounded-r-none gap-2';
     }
   });
 
@@ -105,7 +105,7 @@ export class ExportSplitButtonComponent {
       case 'bar':
         return 'btn btn-secondary !rounded-l-none !px-2 border-l-0';
       default:
-        return 'bg-primary hover:bg-primary/90 text-white px-2.5 rounded-r-lg border-l border-white/25 shadow focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-primary';
+        return 'btn btn-secondary min-h-[40px] !rounded-l-none !px-2.5 border-l-0';
     }
   });
 
