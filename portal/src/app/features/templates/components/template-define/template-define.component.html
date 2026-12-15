@@ -143,7 +143,7 @@
               }
             </button>
             <span
-              class="mt-1.5 text-xs font-medium"
+              class="mt-1.5 hidden text-xs font-medium sm:block"
               [ngClass]="
                 i === currentStep()
                   ? 'text-neutral-900'
@@ -1015,9 +1015,11 @@
          preserve all entered state; Save only on the final step (on success the wizard routes
          to the templates list and confirms with a toast). -->
     <div
-      class="safe-bottom-bar sticky bottom-0 z-20 flex justify-between gap-3 border-t border-neutral-200 bg-white px-5 py-3 sm:px-6"
+      class="safe-bottom-bar sticky bottom-0 z-20 flex flex-col-reverse gap-2 border-t border-neutral-200 bg-white px-4 py-3 sm:flex-row sm:justify-between sm:gap-3 sm:px-6"
     >
-      <div class="flex items-center gap-3">
+      <div
+        class="grid grid-cols-2 gap-2 whitespace-nowrap sm:flex sm:items-center sm:gap-3"
+      >
         <button (click)="backToList()" class="btn btn-secondary" type="button">
           Cancel
         </button>
@@ -1038,7 +1040,9 @@
           >
         }
       </div>
-      <div class="flex items-center gap-3">
+      <div
+        class="flex items-center gap-2 whitespace-nowrap sm:gap-3 [&>button:last-child]:flex-1 sm:[&>button:last-child]:flex-none"
+      >
         @if (!isLastStep() && blockedReason()) {
           <span
             class="hidden text-xs text-error sm:inline"
@@ -1110,9 +1114,7 @@
           } @else {
             <ul class="mt-1 flex flex-wrap gap-1.5">
               @for (r of headerRows(); track r.token) {
-                <li
-                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-gray-100 text-xs"
-                >
+                <li class="rounded bg-gray-100 px-2 py-0.5 text-xs">
                   <span class="font-medium">{{
                     r.label.trim() || r.token
                   }}</span>
@@ -1137,9 +1139,7 @@
           } @else {
             <ul class="mt-1 flex flex-wrap gap-1.5">
               @for (r of serialRows(); track r.token) {
-                <li
-                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-gray-100 text-xs"
-                >
+                <li class="rounded bg-gray-100 px-2 py-0.5 text-xs">
                   <span class="font-medium">{{
                     r.label.trim() || r.token
                   }}</span>

@@ -577,6 +577,21 @@ html[data-theme] h4 {
     @apply px-6 py-4 whitespace-nowrap text-right text-sm font-medium;
   }
 
+  /* On a phone the table scrolls sideways, which would hide the actions: pin that column to
+     the right edge so it is always reachable. */
+  @media (max-width: 639px) {
+    .queue-table-wrap .table-actions,
+    .queue-table-wrap .table-th-right {
+      @apply sticky right-0 px-3 shadow-[-8px_0_8px_-8px_rgb(0_0_0/0.18)];
+    }
+    .queue-table-wrap .table-actions {
+      @apply bg-card;
+    }
+    .queue-table-wrap .table-th-right {
+      @apply bg-neutral-50;
+    }
+  }
+
   .data-chip {
     @apply inline-flex items-center px-2.5 py-1 rounded-none font-condensed text-[11px] font-semibold uppercase tracking-[0.08em] border;
   }
@@ -675,6 +690,15 @@ html[data-theme] h4 {
 
   .btn-sm {
     @apply px-3 py-1.5 text-xs;
+  }
+
+  /* A row of form or dialog buttons: stacked and full width on a phone (primary first),
+     one right aligned row from `sm` up. Only direct children are stretched. */
+  .form-actions {
+    @apply flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3;
+  }
+  .form-actions > :where(.btn, button, a) {
+    @apply w-full sm:w-auto;
   }
 
   .matrix-cell-base {
@@ -2654,6 +2678,11 @@ html[data-theme] h4 {
 }
 .safe-bottom-bar {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+/* The shell's scroll area already pads for the home indicator, and a sticky bar stops at
+   that padding: pull it down to the edge so no content shows underneath it. */
+.shell-main-scroll .safe-bottom-bar.sticky {
+  bottom: calc(-1 * env(safe-area-inset-bottom, 0px));
 }
 .toast-layer {
   padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
