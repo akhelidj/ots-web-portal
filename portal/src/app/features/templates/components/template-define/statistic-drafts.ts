@@ -41,7 +41,7 @@ export const AGGREGATE_OPTIONS: { value: StatisticAggregate; label: string }[] =
   [
     {
       value: 'countFields',
-      label: 'Count of matching fields (one joint can count several)',
+      label: 'Count each matching field',
     },
     { value: 'count', label: 'Count of matching serials (joints)' },
     { value: 'percent', label: 'Percentage of all serials' },

@@ -17,10 +17,17 @@ import { UserPreferencesService } from '@portal/core/services/user-preferences.s
 import { ToastService } from '@portal/shared/toast/toast.service';
 import { CustomerBrandingPanelComponent } from '@portal/features/customers/components/customer-branding-panel/customer-branding-panel.component';
 
+import { ActionsMenuComponent } from '@portal/shared/components/actions-menu/actions-menu.component';
+
 @Component({
   selector: 'app-admin-customers',
   standalone: true,
-  imports: [CommonModule, FormsModule, CustomerBrandingPanelComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    CustomerBrandingPanelComponent,
+    ActionsMenuComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './admin-customers.component.html',
 })

@@ -163,11 +163,11 @@
             ></textarea>
           </div>
         </div>
-        <div class="flex justify-end pt-4 border-t border-border">
+        <div class="form-actions pt-4 border-t border-border">
           <button
             type="button"
             (click)="showUploadForm = false"
-            class="btn btn-secondary mr-3"
+            class="btn btn-secondary"
           >
             Cancel
           </button>
@@ -215,7 +215,7 @@
       [attr.data-testid]="(isOlder ? 'older-' : 'latest-') + tmpl.id"
     >
       <td
-        class="table-td-strong code-text border-l-[3px] border-transparent"
+        class="table-td-strong code-text whitespace-normal break-all border-l-[3px] border-transparent sm:whitespace-nowrap sm:break-normal"
         [class.!border-primary]="tmpl.status === 'ACTIVE'"
       >
         <span class="block">{{ tmpl.templateKey }}</span>

@@ -85,7 +85,9 @@
     />
 
     @if (showCustomerExport) {
+      <!-- Full width on a phone, so it lines up with the workflow buttons above it. -->
       <app-export-split-button
+        class="flex w-full sm:w-auto [&>div]:flex-1 sm:[&>div]:flex-none [&>div>button:first-child]:flex-1"
         variant="header"
         [blocked]="!canExport"
         [reason]="exportDisabledReason"
