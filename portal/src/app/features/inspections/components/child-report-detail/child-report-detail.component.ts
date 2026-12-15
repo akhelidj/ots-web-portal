@@ -1003,6 +1003,47 @@ export class ChildReportDetailComponent implements OnInit, OnDestroy {
     });
   };
 
+  /**
+   * Spreadsheet-style entry (ADR-0016), the same as the parent report: the table types
+   * straight into the cells whenever the drawer form would be editable, never for a
+   * customer or a locked child. The table itself skips serials that are submitted or
+   * approved.
+   */
+  public canEditInGrid = computed(
+    () =>
+      this.userRole().toUpperCase() !== APP_ROLES.CUSTOMER &&
+      !this.isLocked() &&
+      this.canInspectInspectionData(),
+  );
+
+  /**
+   * The grid's writer: one serialised write per changed serial through the same call as
+   * the drawer, then one refresh for the whole batch. Rejects with the first failure after
+   * refreshing, so the table shows what actually saved.
+   */
+  public saveGridRows = async (
+    rows: { id: string; data: Record<string, unknown> }[],
+  ): Promise<void> => {
+    const run = this.autosaveChain.then(async () => {
+      for (const row of rows) {
+        await this.crService.updateSerialNumberInspection(
+          this.reportId,
+          row.id,
+          row.data,
+        );
+      }
+    });
+    this.autosaveChain = run.catch(() => undefined);
+    let failure: unknown;
+    try {
+      await run;
+    } catch (e) {
+      failure = e;
+    }
+    await this.refreshData();
+    if (failure) throw failure;
+  };
+
   public async saveInspectionForm(data: Record<string, unknown>) {
     const snId = this.inspectingSnId();
     if (!snId) return;
