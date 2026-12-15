@@ -108,7 +108,7 @@
             rows="4"
             class="field-control mb-3"
           ></textarea>
-          <div class="flex gap-2 justify-end">
+          <div class="form-actions">
             <button
               (click)="isEditingNotes.set(false); notes.set(cr.notes || '')"
               class="btn btn-secondary btn-sm"
@@ -203,9 +203,7 @@
             ></textarea>
           </div>
         </div>
-        <div
-          class="p-6 bg-gray-50 border-t border-gray-100 flex justify-end gap-3"
-        >
+        <div class="form-actions p-6 bg-gray-50 border-t border-gray-100">
           <button
             type="button"
             (click)="closeReturnBatchModal()"
@@ -453,7 +451,7 @@
           </div>
         }
       </div>
-      <div class="p-6 bg-muted border-t border-border flex justify-end">
+      <div class="form-actions p-6 bg-muted border-t border-border">
         <button (click)="closeHistory()" class="btn btn-secondary">
           Close
         </button>

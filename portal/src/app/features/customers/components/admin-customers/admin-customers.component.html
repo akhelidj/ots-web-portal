@@ -102,7 +102,7 @@
           </div>
         </div>
 
-        <div class="mt-6 flex justify-end">
+        <div class="form-actions mt-6">
           <button
             type="submit"
             [disabled]="!customerForm.form.valid"
@@ -184,7 +184,7 @@
             </div>
           </div>
 
-          <div class="mt-6 flex justify-end gap-3">
+          <div class="form-actions mt-6">
             <button
               type="button"
               (click)="cancelEdit()"
@@ -336,85 +336,63 @@
                 }
               </td>
             }
-            <td class="table-actions flex gap-3 justify-end items-center">
-              <button
-                (click)="promptEdit(cust)"
-                [disabled]="
-                  cust.syncState === 'CONFLICT' || deletingIds.has(cust.id)
-                "
-                class="action-link-primary"
-              >
-                Edit
-              </button>
-              <button
-                (click)="openBranding(cust)"
-                [disabled]="
-                  cust.syncState !== 'SYNCED' || deletingIds.has(cust.id)
-                "
-                [title]="
-                  cust.syncState !== 'SYNCED'
-                    ? 'Branding is available once the customer is synced'
-                    : 'Logo and brand colour'
-                "
-                class="action-link-primary"
-                [attr.data-testid]="'branding-' + cust.id"
-              >
-                Branding
-              </button>
-              <button
-                (click)="onToggleActive(cust)"
-                [disabled]="
-                  cust.syncState === 'CONFLICT' || deletingIds.has(cust.id)
-                "
-                class="action-link-accent"
-              >
-                {{ cust.isActive ? 'Deactivate' : 'Activate' }}
-              </button>
-              <button
-                (click)="onDelete(cust)"
-                [disabled]="
-                  cust.syncState === 'CONFLICT' || deletingIds.has(cust.id)
-                "
-                class="icon-action-danger"
-                aria-label="Delete Customer"
-              >
-                @if (deletingIds.has(cust.id)) {
-                  <svg
-                    class="animate-spin h-5 w-5 text-error"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
+            <td class="table-actions">
+              <div class="flex items-center justify-end gap-3">
+                <button
+                  (click)="promptEdit(cust)"
+                  [disabled]="
+                    cust.syncState === 'CONFLICT' || deletingIds.has(cust.id)
+                  "
+                  class="action-link-primary"
+                >
+                  Edit
+                </button>
+                <app-actions-menu [label]="'Actions for ' + cust.name">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="block w-full px-3 py-2 text-left text-sm text-neutral-800 hover:bg-muted focus:bg-muted focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                    [disabled]="
+                      cust.syncState !== 'SYNCED' || deletingIds.has(cust.id)
+                    "
+                    [title]="
+                      cust.syncState !== 'SYNCED'
+                        ? 'Branding is available once the customer is synced'
+                        : 'Logo and brand colour'
+                    "
+                    [attr.data-testid]="'branding-' + cust.id"
+                    (click)="openBranding(cust)"
                   >
-                    <circle
-                      class="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      stroke-width="4"
-                    ></circle>
-                    <path
-                      class="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    ></path>
-                  </svg>
-                } @else {
-                  <svg
-                    class="h-5 w-5"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
+                    Branding
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="block w-full px-3 py-2 text-left text-sm text-neutral-800 hover:bg-muted focus:bg-muted focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                    [disabled]="
+                      cust.syncState === 'CONFLICT' || deletingIds.has(cust.id)
+                    "
+                    (click)="onToggleActive(cust)"
                   >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                    />
-                  </svg>
-                }
-              </button>
+                    {{ cust.isActive ? 'Deactivate' : 'Activate' }}
+                  </button>
+                  <div
+                    role="separator"
+                    class="my-1 border-t border-border"
+                  ></div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="block w-full px-3 py-2 text-left text-sm text-neutral-800 hover:bg-muted focus:bg-muted focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 !text-error-dark"
+                    [disabled]="
+                      cust.syncState === 'CONFLICT' || deletingIds.has(cust.id)
+                    "
+                    (click)="onDelete(cust)"
+                  >
+                    {{ deletingIds.has(cust.id) ? 'Deleting…' : 'Delete' }}
+                  </button>
+                </app-actions-menu>
+              </div>
             </td>
           </tr>
         }

@@ -435,6 +435,6 @@ describe('statistic drafts', () => {
       'Count of matching serials (joints): where Box is “REPAIR”',
     );
     d.aggregate = 'countFields';
-    expect(describeDraft(d, FIELDS)).toContain('Count of matching fields');
+    expect(describeDraft(d, FIELDS)).toContain('Count each matching field');
   });
 });

@@ -14,10 +14,12 @@ import { CustomerLocalRepo } from '@portal/core/offline/repos/customer-local.rep
 import { APP_ROLES, AppRole } from '@portal/core/constants/app.constants';
 import { UserPreferencesService } from '@portal/core/services/user-preferences.service';
 
+import { ActionsMenuComponent } from '@portal/shared/components/actions-menu/actions-menu.component';
+
 @Component({
   selector: 'app-admin-users',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ActionsMenuComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './admin-users.component.html',
 })
