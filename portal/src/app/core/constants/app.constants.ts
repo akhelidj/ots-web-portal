@@ -43,10 +43,6 @@ export const CHILD_REPORT_TYPES = {
 export type ChildReportType =
   (typeof CHILD_REPORT_TYPES)[keyof typeof CHILD_REPORT_TYPES];
 
-// TEMPLATE_KEYS / TemplateKey retired in Phase D flat step 5 (consumption picker):
-// report creation is no longer locked to a single hardcoded key — the create screen
-// picks any defined+active template from GET /inspection-reports/available-templates.
-
 export const ENTITY_TYPES = {
   CUSTOMER: 'CUSTOMER',
   USER: 'USER',
@@ -56,25 +52,11 @@ export const ENTITY_TYPES = {
   APPROVAL_BATCH: 'APPROVAL_BATCH',
 } as const;
 
-export type EntityType = (typeof ENTITY_TYPES)[keyof typeof ENTITY_TYPES];
-
-export const SERIAL_DISPOSITIONS = {
-  PASS: 'PASS',
-  REWORK: 'REWORK',
-  SCRAP: 'SCRAP',
-  HOLD: 'HOLD',
-} as const;
-
-export type SerialDisposition =
-  (typeof SERIAL_DISPOSITIONS)[keyof typeof SERIAL_DISPOSITIONS];
-
 export const BATCH_STATUSES = {
   SUBMITTED: 'SUBMITTED',
   APPROVED: 'APPROVED',
   RETURNED: 'RETURNED',
 } as const;
-
-export type BatchStatus = (typeof BATCH_STATUSES)[keyof typeof BATCH_STATUSES];
 
 export const SERIAL_STATUSES = {
   NOT_INSPECTED: 'NOT_INSPECTED',
@@ -83,9 +65,6 @@ export const SERIAL_STATUSES = {
   SUBMITTED_FOR_APPROVAL: 'SUBMITTED_FOR_APPROVAL',
   APPROVED: 'APPROVED',
 } as const;
-
-export type SerialStatus =
-  (typeof SERIAL_STATUSES)[keyof typeof SERIAL_STATUSES];
 
 export const SYNC_STATES = {
   SYNCED: 'SYNCED',

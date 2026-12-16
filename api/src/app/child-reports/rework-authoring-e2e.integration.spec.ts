@@ -1,5 +1,5 @@
 /**
- * Slice A — rework trigger authoring, end-to-end and TEMPLATE-AGNOSTIC [integration].
+ * rework trigger authoring, end-to-end and TEMPLATE-AGNOSTIC [integration].
  *
  * Proves the whole authored path works generically:
  *   author (buildDefinition → validateDefinition, the exact PUT pipeline) → persist the
@@ -27,8 +27,8 @@ import { DefineTemplateDto } from '../template/definition-authoring.types';
 import { resetInspectionDomain, seedTenant } from '../../../test/seed-helpers';
 
 /**
- * The seven mandatory header-role fields + the item `serialNumber` field, shared by the
- * authored DTOs so every definition clears the all-eight-roles gate (validator check 4c).
+ * The mandatory header-role fields + the item `serialNumber` field, shared by the
+ * authored DTOs so every definition clears the mandatory-roles gate (validator check 4c).
  * The header roles bind to computed tokens; the `serialNumber` role marks the region's
  * `{{sn}}` marker. None of these participate in the rework trigger — that stays on the
  * ordinary item field each template authors.
@@ -342,7 +342,7 @@ describe('rework authoring — end-to-end, template-agnostic [integration]', () 
     ).toBeNull();
   });
 
-  it('TEMPLATE C (ADR-0017): a condition list — several tests, one number comparison — picks the serials', async () => {
+  it('TEMPLATE C (ADR-0010): a condition list — several tests, one number comparison — picks the serials', async () => {
     const tenant = await seedTenant(prisma);
     const key = 'PIPE_REPORT';
     const dto: DefineTemplateDto = {

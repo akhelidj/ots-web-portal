@@ -38,12 +38,8 @@ describe('Export mirrors the app inspector after reinspection [integration]', ()
   beforeAll(async () => {
     prisma = new PrismaService();
     await prisma.onModuleInit();
-    const revisionService = new RevisionService(prisma);
-    exportService = new ExportService(
-      prisma,
-      revisionService,
-      new LocalAttachmentStorage(),
-    );
+    const revisionService = new RevisionService();
+    exportService = new ExportService(prisma, new LocalAttachmentStorage());
     workflow = new InspectionReportWorkflowService(prisma, revisionService);
     reports = new InspectionReportsService(
       prisma,

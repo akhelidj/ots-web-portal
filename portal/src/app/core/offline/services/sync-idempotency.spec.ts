@@ -1,5 +1,5 @@
 /**
- * Tests — the idempotency key is transmitted (KNOWN-ISSUES #3), client-side half. The API
+ * Tests — the idempotency key is transmitted, client-side half. The API
  * half is common/idempotency/idempotency.interceptor.integration.spec.ts.
  *
  * These drive the REAL production path end-to-end at the client boundary:

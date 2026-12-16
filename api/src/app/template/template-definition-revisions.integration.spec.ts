@@ -1,5 +1,5 @@
 /**
- * Phase D — durable definition-edit history (option b) [integration].
+ * durable definition-edit history (option b) [integration].
  *
  * Proves the clobber gap is closed: every `PUT /templates/:id/definition` write appends a
  * revision preserving the PRIOR definition, restore round-trips reversibly through the same
@@ -35,7 +35,7 @@ function dto(
   displayName: string,
   opts: { dropBod?: boolean } = {},
 ): DefineTemplateDto {
-  // Fully roled: all six header roles + the item serialNumber, so every edit clears the
+  // Fully roled: all header roles + the item serialNumber, so every edit clears the
   // mandatory-role gate. The `{{poNumber}}` label varies per edit (the cosmetic dimension);
   // dropping `{{b_od}}` changes the TOKEN SET (the structural dimension) while every role
   // stays mapped — so a structural edit is still a valid save.

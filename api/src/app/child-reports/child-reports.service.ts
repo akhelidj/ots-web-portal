@@ -38,12 +38,7 @@ export class ChildReportsService {
       throw new NotFoundException('Inspection Report not found');
     }
 
-    // Definition gate (mirrors inspection-report-workflow.service.ts:311-326 and the
-    // approval-gate / export cutovers): the template's structured rework rules are the
-    // SOLE live path. Location 4 of the drill-pipe hardcode retirement is complete — the
-    // imperative body that used to follow was frozen as an independent oracle
-    // (api/test/rework-imperative-oracle.ts) and proven equivalent before deletion. Keyed
-    // exactly as the approval gate on tenantId_templateKey_templateVersion.
+    // The template's rework rules drive the child report. Same template lookup as the approval gate.
     const template = await this.prisma.template.findUnique({
       where: {
         tenantId_templateKey_templateVersion: {
@@ -197,7 +192,6 @@ export class ChildReportsService {
   async updateChildReport(
     tenantId: string,
     id: string,
-    userId: string,
     payload: { status?: ChildReportStatus; notes?: string },
     version: number,
   ) {
@@ -323,7 +317,7 @@ export class ChildReportsService {
         ) {
           throw new BadRequestException(`Invalid disposition value: ${disp}`);
         }
-        // Guard-gap fix (3d-ii): the top-level guard at the method head only
+        // Guard-gap fix: the top-level guard at the method head only
         // inspects payload.disposition, but the value actually persisted comes
         // from inspectionData.body.emiResult. Re-apply the SAME REWORK rejection
         // to the resolved value so REWORK cannot be smuggled in via emiResult.

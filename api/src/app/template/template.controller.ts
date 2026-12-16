@@ -110,7 +110,7 @@ export class TemplateController {
     return this.templateService.getTemplates(tenantId);
   }
 
-  // Read-only: loads the row's fileBlob, normalizes (.xls → .xlsx at read time),
+  // Read-only: loads the workbook, normalizes (.xls → .xlsx at read time),
   // extracts the workbook's {{tokens}}. Writes nothing. Admin/Supervisor (class guards).
   @Get(':id/tokens')
   async getTemplateTokens(
@@ -123,7 +123,7 @@ export class TemplateController {
 
   // Read-only: the template's CURRENT definitionJson (or null for a never-defined
   // template), for the admin Define page to decide defined-vs-undefined on open and
-  // hydrate the read-only recap. Light read (no fileBlob). Admin/Supervisor (class guards).
+  // hydrate the read-only recap. Light read. Admin/Supervisor (class guards).
   @Get(':id/definition')
   async getTemplateDefinition(
     @Req() req: AuthenticatedRequest,
@@ -135,7 +135,7 @@ export class TemplateController {
 
   // Writes definitionJson from an ops-authored description IF it passes the
   // write-time validation gate (seven checks incl. an engine dry-run). Rejects the
-  // whole definition atomically otherwise. Never touches fileBlob/hash/version. In the
+  // whole definition atomically otherwise. Never touches the workbook, hash or version. In the
   // same transaction, captures the PRIOR definition as an immutable revision (durable
   // edit history — an overwrite can no longer destroy the previous state).
   //

@@ -66,7 +66,7 @@ describe('InspectionReport workflow state transitions (foundation baseline) [int
     reports = new InspectionReportsService(
       prisma,
       makeFilesServiceStub(),
-      new RevisionService(prisma),
+      new RevisionService(),
     );
   });
 

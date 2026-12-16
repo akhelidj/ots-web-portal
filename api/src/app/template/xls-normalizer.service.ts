@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import * as XLSX from 'xlsx';
 
 /**
- * Phase D step 1 — `.xls` → `.xlsx` "at the door" normalizer.
+ * `.xls` → `.xlsx` "at the door" normalizer.
  *
  * A once-at-the-door, bytes→bytes transform: detect a legacy BIFF (`.xls`) binary
  * and re-emit it as OOXML (`.xlsx`); pass a `.xlsx` (or anything that is not a

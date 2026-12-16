@@ -1,11 +1,11 @@
 /**
- * The serials table as a spreadsheet (ADR-0016), DOM-level. Keys, paste and fill are driven
+ * The serials table as a spreadsheet, DOM-level. Keys, paste and fill are driven
  * through real events on the cells; the table's `saveRows` is a spy, so the assertions are on
  * exactly what would be written (one full `inspectionJson` per changed serial).
  */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { LocalSerialNumber } from '@portal/core/offline/models/types';
-import { SectionSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
+import { SectionSchema } from '@portal/core/schemas/form-schema.types';
 import {
   GridRowSave,
   InspectionReportSerialsTableComponent,
@@ -43,7 +43,7 @@ const sn = (
     inspectionJson,
   }) as unknown as LocalSerialNumber;
 
-describe('InspectionReportSerialsTableComponent — spreadsheet grid (ADR-0016)', () => {
+describe('InspectionReportSerialsTableComponent — spreadsheet grid', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   let saved: GridRowSave[][];

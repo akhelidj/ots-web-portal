@@ -6,7 +6,7 @@
  * The endpoint's contract: return every template a report can be created against —
  * ACTIVE AND defined (definitionJson != null) AND admin-APPROVED, newest version per
  * templateKey, in a MINIMAL shape (templateKey, templateVersion, displayName) that never
- * carries fileBlob or the definitionJson contents. The
+ * carries the file key or the definitionJson contents. The
  * "available = active AND defined AND approved" rule is a server-side WHERE, so an
  * undefined, deprecated, or unvalidated template is never offered. These tests pin each
  * arm of that filter and the shape.
@@ -39,7 +39,7 @@ describe('GET available-templates (consumption picker source) [integration]', ()
     service = new InspectionReportsService(
       prisma,
       makeFilesServiceStub(),
-      new RevisionService(prisma),
+      new RevisionService(),
     );
   });
 

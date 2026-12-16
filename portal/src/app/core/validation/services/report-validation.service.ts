@@ -3,7 +3,7 @@ import {
   LocalInspectionReport,
   LocalSerialNumber,
 } from '@portal/core/offline/models/types';
-import { FormSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
+import { FormSchema } from '@portal/core/schemas/form-schema.types';
 import {
   definitionToFormSchema,
   dispositionRequired,
@@ -58,9 +58,7 @@ export class ReportValidationService {
     // Resolved once per report (identical for every serial). Soft-NULL: a null/undefined/
     // malformed definition resolves to `null` (no required-field enforcement), NEVER the
     // drill-pipe schema — enforcing another tool's required fields on a definition-less
-    // report is a correctness bug (mirrors the form's empty-state). No templateKey guard:
-    // the resolver is generic, so EVERY template's declared required fields are enforced
-    // (a non-drill-pipe report used to skip this check entirely — that was the bug).
+    // report is a correctness bug (mirrors the form's empty-state).
     const definition = (report.definitionJson ??
       null) as TemplateFormDefinition | null;
     const requiredSchema = this.resolveRequiredSchema(report);

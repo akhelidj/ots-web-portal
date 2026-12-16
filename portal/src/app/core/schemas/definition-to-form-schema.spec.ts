@@ -5,14 +5,14 @@
  * (the shipped api/.../drill-pipe-v1.definition.json), reproduces the frozen
  * GOLDEN_FORM_SCHEMA exactly — field set, keys, labels, inputTypes, required
  * flags, options, section grouping, section titles, and order. One `toEqual` pins
- * all of it. The golden is a hand-materialized snapshot (below), severed from the
- * live DRILL_PIPE_V1_SCHEMA const so equivalence cannot pass vacuously. The definition
+ * all of it. The golden is a hand-materialized snapshot (below), so
+ * equivalence cannot pass vacuously. The definition
  * is loaded from the shipped file (documented cross-app test coupling — there is no
  * shared package, ADR-0008), so this binds to the real artifact, not a fixture.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { FormSchema } from './drill-pipe-v1.schema';
+import type { FormSchema } from './form-schema.types';
 import {
   definitionToFormSchema,
   TemplateFormDefinition,
@@ -22,10 +22,9 @@ import {
 /**
  * Frozen, hand-materialized golden — the full FormSchema `definitionToFormSchema` is
  * expected to produce for the committed drill-pipe definition. Written out by hand, NOT
- * imported from DRILL_PIPE_V1_SCHEMA, NOT derived from the definition, NOT built by any
+ * derived from the definition, NOT built by any
  * helper the engine touches: it shares ZERO machinery with definitionToFormSchema, so the
- * equivalence below cannot pass vacuously. (Severed from the live const, which stays as
- * the runtime null fallback.) Independent-literal anchors kept visible:
+ * equivalence below cannot pass vacuously. Independent-literal anchors kept visible:
  *   - body.emiResult.options === ['PASS','REWORK','SCRAP','HOLD']
  *   - box.hardBanding is the LAST field of the box section
  */
@@ -379,7 +378,7 @@ describe('serialReworkLabel', () => {
     ).toBeNull();
   });
 
-  it('reads a condition-list trigger the way the server does (ADR-0017)', () => {
+  it('reads a condition-list trigger the way the server does (ADR-0010)', () => {
     const listDef = {
       ...def,
       rules: [

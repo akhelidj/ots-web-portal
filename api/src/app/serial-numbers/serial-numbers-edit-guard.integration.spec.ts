@@ -269,7 +269,7 @@ describe('SerialNumbersService.updateSerialNumber edit-guard [integration]', () 
       // keys on (it filters serials by body.emiResult === REWORK). The disposition
       // membership check must therefore let REWORK pass through here. This pins that
       // acceptance so the check can never silently start rejecting it.
-      // See docs/adr/0007-rework-asymmetry.md.
+      // See docs/adr/0010-follow-up-reports.md.
       const { tenant, serial } = await seedGuardCase(
         InspectionReportStatus.IN_INSPECTION,
         SerialApprovalStatus.NOT_INSPECTED,

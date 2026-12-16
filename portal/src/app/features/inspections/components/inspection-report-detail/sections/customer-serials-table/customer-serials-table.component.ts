@@ -11,7 +11,7 @@ import {
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { LocalSerialNumber } from '@portal/core/offline/models/types';
-import { SectionSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
+import { SectionSchema } from '@portal/core/schemas/form-schema.types';
 import { TemplateFormDefinition } from '@portal/core/schemas/definition-to-form-schema';
 import { StatusBadgeComponent } from '@portal/shared/components/status-badge/status-badge.component';
 import {

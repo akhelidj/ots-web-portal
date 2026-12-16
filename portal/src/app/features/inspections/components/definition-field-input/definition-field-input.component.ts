@@ -15,7 +15,7 @@ import {
   ReactiveFormsModule,
 } from '@angular/forms';
 import { FieldImageComponent } from '../field-image/field-image.component';
-import { FieldSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
+import { FieldSchema } from '@portal/core/schemas/form-schema.types';
 import {
   toObjectListRow,
   isObjectListRowEmpty,

@@ -64,12 +64,8 @@ export class TemplateService {
     let fileKey!: string;
 
     const metadata = await this.prisma.$transaction(async (tx) => {
-      // 4. Determine next version (Locking via transaction execution)
-      // Note: In standard Postgres Read Commited, this might race.
-      // However, the Unique Constraint on [tenantId, templateKey, templateVersion]
-      // will prevent duplicates. Use retry logic if needed, or rely on client retry.
-      // For strictly serializable, we'd need more aggressive locking.
-      // We will assume the unique constraint is the safety net.
+      // 4. Next version. The unique constraint on [tenantId, templateKey, templateVersion] is the guard
+      // against a race.
 
       const currentMax = await tx.template.findFirst({
         where: { tenantId, templateKey },
@@ -87,17 +83,7 @@ export class TemplateService {
         version: nextVersion,
       });
 
-      // 5. Deprecate previous ACTIVE version if exists
-      // "If previous ACTIVE exists: Set previous ACTIVE -> DEPRECATED"
-      // We only target the *specifically* previous active one, or all previous active?
-      // Spec says: "If previous ACTIVE version exists: Set its status = DEPRECATED"
-      // Implies we should find the currently active one and deprecate it.
-      // There should only be one ACTIVE at a time ideally by this logic.
-      //
-      // GATED ON APPROVAL: a version that is born PENDING_APPROVAL must NOT retire the
-      // template ops are currently using — an unvalidated supervisor upload would
-      // otherwise take the live form out of service on the spot. The handover is deferred
-      // to `approveTemplate`, which performs this exact step when the gate clears.
+      // 5. Deprecate the previous ACTIVE version.
       if (approvalStatus === TemplateApprovalStatus.APPROVED) {
         await this.retirePreviousActive(tx, {
           tenantId,
@@ -355,7 +341,7 @@ export class TemplateService {
         approvedAt: true,
         rejectionReason: true,
         // The CURRENT definition (null until defined) so the admin list can label a row's
-        // action View-vs-Define off the same shape the Define page reads. Excludes fileBlob.
+        // action View-vs-Define off the same shape the Define page reads. Excludes the workbook.
         definitionJson: true,
         // Whether the Define wizard holds saved work in progress (never the draft itself).
         draftSavedAt: true,

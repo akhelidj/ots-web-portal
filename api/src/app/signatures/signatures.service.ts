@@ -151,12 +151,6 @@ export class SignaturesService {
     return { hasSignature: !!row, updatedAt: row?.updatedAt ?? null };
   }
 
-  /** Whether the user currently has a registered signature (the gate's question). */
-  public async hasSignature(userId: string): Promise<boolean> {
-    const count = await this.prisma.userSignature.count({ where: { userId } });
-    return count > 0;
-  }
-
   /**
    * Register or replace the user's signature. The PNG is validated, written as a NEW
    * object, then the row is upserted to point at it. The previous object is deleted
@@ -259,11 +253,6 @@ export class SignaturesService {
           signedAt: row.signedAt,
         }
       : null;
-  }
-
-  /** Load the image bytes behind a frozen pointer. */
-  public getImageByKey(storageKey: string): Promise<Buffer | null> {
-    return this.storage.getSignature(storageKey);
   }
 
   /**

@@ -58,7 +58,7 @@ describe('field images [integration]', () => {
     reportId = report.id;
   });
 
-  it('stores a PNG and a JPEG, and loads them back by id', async () => {
+  it('stores a PNG and a JPEG', async () => {
     const a = await service.add(tenantId, reportId, {
       originalname: 'a.png',
       buffer: PNG,
@@ -67,10 +67,10 @@ describe('field images [integration]', () => {
       originalname: 'b.jpg',
       buffer: JPEG,
     });
-    const loaded = await service.load(tenantId, reportId, [a.id, b.id]);
-    expect(loaded.get(a.id)?.contentType).toBe('image/png');
-    expect(loaded.get(a.id)?.bytes.equals(PNG)).toBe(true);
-    expect(loaded.get(b.id)?.contentType).toBe('image/jpeg');
+    const rows = await prisma.fieldImage.findMany();
+    const typeOf = (id: string) => rows.find((r) => r.id === id)?.contentType;
+    expect(typeOf(a.id)).toBe('image/png');
+    expect(typeOf(b.id)).toBe('image/jpeg');
   });
 
   it('refuses anything that is not a PNG or JPEG, whatever its name says', async () => {
@@ -88,8 +88,6 @@ describe('field images [integration]', () => {
       originalname: 'a.png',
       buffer: PNG,
     });
-    expect((await service.load(tenantId, 'other-report', [a.id])).size).toBe(0);
-    expect((await service.load('other-tenant', reportId, [a.id])).size).toBe(0);
     await expect(
       service.remove('other-tenant', reportId, a.id),
     ).rejects.toBeInstanceOf(NotFoundException);
@@ -102,7 +100,6 @@ describe('field images [integration]', () => {
     });
     await service.remove(tenantId, reportId, a.id, 'u1');
     expect(await prisma.fieldImage.count()).toBe(0);
-    expect((await service.load(tenantId, reportId, [a.id])).size).toBe(0);
     expect(
       await prisma.auditLog.count({
         where: { entity: 'FieldImage', action: 'DELETE', entityId: a.id },

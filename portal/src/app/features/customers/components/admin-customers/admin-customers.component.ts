@@ -2,19 +2,21 @@ import {
   Component,
   OnInit,
   OnDestroy,
+  ViewChild,
   inject,
   signal,
   computed,
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgForm } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { CustomerLocalRepo } from '@portal/core/offline/repos/customer-local.repo';
 import { LocalCustomer } from '@portal/core/offline/models/types';
 import { AdminCustomersService } from '@portal/features/customers/services/admin-customers.service';
 import { UserPreferencesService } from '@portal/core/services/user-preferences.service';
 import { ToastService } from '@portal/shared/toast/toast.service';
+import { ConfirmService } from '@portal/shared/confirm/confirm.service';
 import { CustomerBrandingPanelComponent } from '@portal/features/customers/components/customer-branding-panel/customer-branding-panel.component';
 
 import { ActionsMenuComponent } from '@portal/shared/components/actions-menu/actions-menu.component';
@@ -34,6 +36,7 @@ import { ActionsMenuComponent } from '@portal/shared/components/actions-menu/act
 export class AdminCustomersComponent implements OnInit, OnDestroy {
   private customerRepo = inject(CustomerLocalRepo);
   private toast = inject(ToastService);
+  private confirmService = inject(ConfirmService);
   private adminCustomers = inject(AdminCustomersService);
 
   public customers = signal<LocalCustomer[]>([]);
@@ -42,6 +45,8 @@ export class AdminCustomersComponent implements OnInit, OnDestroy {
   private changesSub?: Subscription;
 
   public deletingIds = new Set<string>();
+
+  @ViewChild('customerForm') customerForm?: NgForm;
 
   // Create Form
   public formName = '';
@@ -105,6 +110,8 @@ export class AdminCustomersComponent implements OnInit, OnDestroy {
         phone: this.formPhone || null,
       });
 
+      // Clears touched state too, so the empty form shows no "required" error.
+      this.customerForm?.resetForm();
       this.formName = '';
       this.formCode = '';
       this.formEmail = '';
@@ -230,6 +237,15 @@ export class AdminCustomersComponent implements OnInit, OnDestroy {
 
   public async onDelete(customer: LocalCustomer) {
     if (this.deletingIds.has(customer.id)) return;
+
+    const ok = await this.confirmService.confirm({
+      title: `Delete ${customer.name}?`,
+      message:
+        'Its reports and users stay but lose the link. This cannot be undone.',
+      confirmLabel: 'Delete',
+      tone: 'danger',
+    });
+    if (!ok) return;
 
     this.deletingIds.add(customer.id);
 

@@ -5,29 +5,12 @@ import type {
 } from '../statistics/statistic-rules';
 
 /**
- * Phase D step 2a — the ops-authored template description accepted by
- * `PUT /templates/:id/definition`, and the engine-shaped candidate definition it
- * maps to.
- *
- * SCOPE (deliberately narrow — this is the untrusted-input boundary):
- *   - English-only: `label` is a plain string.
- *   - Scalars + date only: no list types (rejected by validation, not representable
- *     here).
- *   - Exactly ONE repeating region (the engine reads only `regions[0]`).
- *   - No transforms authored by ops — the builder emits `transforms: {}`.
- *     Booleans/dates export as raw values, not drill-pipe's `"X"`/`"1"` formatting.
- *   - Rework: a single OPTIONAL `reworkRule` (slice A) — the one trigger shape the
- *     interpreter consumes. Absent → the builder emits `rules: []` (unchanged); present
- *     → one `upsertChildReport` rule. See the builder for the exact equivalence
- *     boundary vs. the hand-authored drill-pipe definition.
+ * The wizard's description of a template (`PUT /templates/:id/definition`) and the definition
+ * built from it. This is untrusted input: field types are a closed list, there is at most one
+ * repeating region, and at most one follow-up report rule.
  */
 
-/**
- * Portal-renderable field types. `date` renders as a date input; `object-list`
- * (Phase D step 2) is the generic array type — a repeated `{ name, number? }`
- * group rendered with a structured array editor and consumed by the export
- * transforms as an array. Any array field uses it (no field-name special-casing).
- */
+/** Field types the form renders. `object-list` is a repeated `{ name, number? }` group. */
 export type OpsFieldType =
   | 'text'
   | 'number'
@@ -58,21 +41,10 @@ export type { SignatureSigner } from '../signatures/signature-slots';
 export type { StatisticDefinition } from '../statistics/statistic-rules';
 
 /**
- * A HEADER field's SYSTEM role. A roled header field is not user-writable: its value is
- * always DERIVED at export from the engine's existing computed tokens — inspector/
- * supervisor/inspectionDate from the transition log, customer/reportNumber/poNumber from
- * the report's creation-time metadata. Header scope only (the validator rejects one on an
- * item field); each role may appear at most once per definition.
- *
- * `inspectorSignature` and `supervisorSignature` are the odd ones out: they derive no TEXT.
- * Their token marks WHERE the inspector's (frozen at submission) / approving supervisor's
- * (frozen at approval) account signature image is placed at export — see `ReportSignature`;
- * ops chooses the token name in the workbook.
- *
- * All ten are now MANDATORY to SAVE a definition (the validator's presence check, mirrored
- * client-side) — a NEW/edited template must map every one to a token. They remain
- * structurally optional on the type so pre-mandate ("grandfathered") stored definitions
- * still LOAD and EXPORT: the presence check runs only at save, never on read/export.
+ * A header field's system role. Such a field is not typed: its value is derived at export (from
+ * the transition log or the report itself). The two signature roles mark where the frozen
+ * signature picture goes. Every role must be mapped when a definition is saved; older stored
+ * definitions without them still load and export.
  */
 export type HeaderFieldRole =
   | 'inspector'
@@ -86,14 +58,7 @@ export type HeaderFieldRole =
   | 'inspectorSignatureDate'
   | 'supervisorSignatureDate';
 
-/**
- * A field's SYSTEM role. Roles split by scope: the ten HEADER roles above bind to a
- * computed token, and the single ITEM role `serialNumber` marks the serial's own token —
- * the one emitted as the region's `rowSerial` export entry (the API's `region.marker`).
- * `serialNumber` is item-scope only (the validator rejects it on a header field) and, like
- * every role, may appear at most once. All eleven roles are mandatory to SAVE (see above and
- * the validator's presence check); they stay structurally optional for grandfathering.
- */
+/** A system role: the header roles above, plus the item role `serialNumber` for the serial token. */
 export type FieldRole = HeaderFieldRole | 'serialNumber';
 
 /** Roles that must sit on an ITEM-scope field. `serialNumber` is the only one today. */
@@ -173,7 +138,7 @@ export interface DefineTemplateDto {
    * The repeating region, or omitted for a FLAT template. Present → the report has
    * repeating serial rows (a marker whose row is cloned per serial). Omitted → a flat,
    * region-less template: one record, header/record fields at fixed cells, no repeating
-   * rows. Zero or one region only (never more). See docs/architecture/template-definition.md.
+   * rows. Zero or one region only (never more). See docs/architecture/templates.md.
    */
   region?: {
     /**
@@ -207,7 +172,7 @@ export interface DefineTemplateDto {
   fields: OpsTokenField[];
   computed?: OpsComputedToken[];
   /**
-   * Optional REWORK-style trigger rule (slice A). Authors ONLY the shape the
+   * Optional REWORK-style trigger rule. Authors ONLY the shape the
    * `ReworkRulesInterpreter` actually consumes: a single `when.field eq value`
    * predicate that upserts a child report over the matching serials. Absent → no
    * rule (the builder emits `rules: []`, the historical behaviour).
@@ -216,7 +181,7 @@ export interface DefineTemplateDto {
    * each have exactly ONE interpreter-supported value, so they are NOT authored here —
    * the builder fills them. Fields the interpreter IGNORES (`id`, `scope`,
    * `then.forbidChildDisposition`) are deliberately not offered: exposing an
-   * unread knob is the authored-but-unconsumed trap slice A avoids.
+   * unread knob is the authored-but-unconsumed trap this avoids.
    */
   reworkRule?: OpsReworkRule;
   /**
@@ -229,7 +194,7 @@ export interface DefineTemplateDto {
 
 /**
  * The ops-authorable slice of an `upsertChildReport` rule. The trigger is EITHER the
- * condition list the template's statistics use (`combinator` + `conditions`, ADR-0017 —
+ * condition list the template's statistics use (`combinator` + `conditions`, ADR-0010 —
  * what the wizard authors) OR the original single `field` + `equals` pair (kept so older
  * clients and stored definitions keep working). One of the two must be supplied.
  */

@@ -15,19 +15,7 @@ import {
   AttachmentStorage,
 } from '../storage/attachment-storage.types';
 
-/**
- * Phase D step 1 — read-only orchestration for `GET /templates/:id/tokens`.
- *
- * Loads a stored template's workbook bytes from the storage abstraction by the
- * row's `fileKey`, normalizes it to `.xlsx` (legacy `.xls` are converted at read
- * time), and extracts its tokens. Kept as its OWN service so the audited storage /
- * hash / versioning path in `TemplateService` is not touched — this adds a new read
- * path and nothing else. It NEVER writes: no `definitionJson`, no workbook bytes,
- * no `hash`, no `version`.
- *
- * Tenant scoping mirrors `TemplateService.deprecateTemplate` (find-by-id, then
- * NotFound / Forbidden), so an admin cannot read another tenant's template.
- */
+/** Read-only: the tokens of a stored workbook (`GET /templates/:id/tokens`), tenant scoped. */
 @Injectable()
 export class TemplateTokensService {
   constructor(

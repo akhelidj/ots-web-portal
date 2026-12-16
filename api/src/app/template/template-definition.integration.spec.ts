@@ -1,5 +1,5 @@
 /**
- * Phase D step 2a — definition write path + atomicity [integration].
+ * definition write path + atomicity [integration].
  *
  * Runs under `test-integration` against the dedicated test Postgres (:5433). Proves:
  *   - happy path: a valid ops description of the REAL fixture's tokens writes a
@@ -197,7 +197,7 @@ describe('Template definition write path [integration]', () => {
       reportsService = new InspectionReportsService(
         prisma,
         makeFilesServiceStub(),
-        new RevisionService(prisma),
+        new RevisionService(),
       );
     });
 

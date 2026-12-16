@@ -1,16 +1,7 @@
 /**
- * Template-defined report statistics (ADR-0015).
- *
- * A statistic is a header field of type `statistic` plus a RULE stored in the template
- * definition: which serials it concerns (a list of conditions combined with AND/OR) and
- * how they are summarised (count, percentage, or sum/avg/min/max of a numeric serial
- * field). Nobody types a value: it is computed from the report's serials, and the matching
- * serials are known to the system.
- *
- * This module is PURE (no I/O, no Nest) and is the API half of a deliberate duplicate: the
- * portal carries a twin (`statistic-rules.ts` under `features/inspections/statistics/`)
- * because there is no shared package. Both run the SAME vectors (`statistic-vectors.json`,
- * mirrored in both apps) so they cannot drift.
+ * Template-defined report statistics (ADR-0015): which serials a statistic concerns and how they
+ * are summarised. Pure. This is the portal half of a deliberate duplicate of the API's
+ * `statistic-rules.ts`; both run the same vectors (`statistic-vectors.json`) so they cannot drift.
  */
 
 /** The pseudo-field that reads a serial's disposition (the `SerialDisposition` column). */
@@ -28,14 +19,6 @@ export const STATISTIC_AGGREGATES = [
 ] as const;
 export type StatisticAggregate = (typeof STATISTIC_AGGREGATES)[number];
 
-/** Aggregates that read a numeric serial field (`of`). */
-export const NUMERIC_AGGREGATES: ReadonlySet<string> = new Set([
-  'sum',
-  'avg',
-  'min',
-  'max',
-]);
-
 export const CONDITION_OPS = [
   'eq',
   'ne',
@@ -50,17 +33,6 @@ export const CONDITION_OPS = [
 ] as const;
 export type ConditionOp = (typeof CONDITION_OPS)[number];
 
-/** Ops that compare numerically (both sides must parse as numbers). */
-export const NUMERIC_OPS: ReadonlySet<string> = new Set([
-  'gt',
-  'gte',
-  'lt',
-  'lte',
-]);
-
-/** Ops that need no right-hand side. */
-export const UNARY_OPS: ReadonlySet<string> = new Set(['empty', 'notEmpty']);
-
 /**
  * One test on a serial: `<field> <op> <literal | another serial field>`.
  * `field` / `valueField` are item-field keys (or {@link DISPOSITION_FIELD}).
@@ -73,9 +45,6 @@ export interface StatisticCondition {
   values?: string[];
   valueField?: string;
 }
-
-/** Aggregates that count, and therefore need at least one condition to count fields of. */
-export const FIELD_COUNT_AGGREGATE = 'countFields';
 
 /**
  * The fallback for a figure no rule can express: nothing is computed, the value is typed into

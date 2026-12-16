@@ -64,7 +64,7 @@ export interface ExtractedToken {
   row: number;
 }
 
-/** Portal-side mirror of the API's ops field type. `date` is renderable (Phase D 2b).
+/** Portal-side mirror of the API's ops field type. `date` is renderable.
  *  `signature` marks where a signer's picture is placed at export — a header field that is
  *  never a form input (it names its signer instead). `object-list` is a repeated
  *  name/number list (the tools; header-only), offered the equipment inventory in reports. */
@@ -84,13 +84,8 @@ export type OpsFieldType =
 export type SignatureSigner = 'CUSTOMER' | 'SUPERVISOR';
 
 /**
- * A field's SYSTEM role (mirrors the API's FieldRole). Roles split by scope: the eight
- * HEADER roles derive their value from a computed token (inspector→inspectedBy,
- * supervisor→approvedBy, inspectionDate→reportDate, customer→customerName,
- * reportNumber→reportNumber, poNumber→poNumber, inspectorSignature/supervisorSignature→the
- * signature picture placed at export); the single ITEM role `serialNumber`
- * marks the serial's own token — the one sent as `region.marker`. At most one field per
- * role in a definition.
+ * A field's system role (mirrors the API's FieldRole): the header roles, whose value the system
+ * provides, and `serialNumber` for the serial token. At most one field per role.
  */
 export type FieldRole =
   | 'inspector'
@@ -127,7 +122,7 @@ export type ChildReportTypeChoice = 'REWORK' | 'SCRAP' | 'HOLD';
 
 /** The ops-authorable slice of an `upsertChildReport` rule — only the shape the server's
  *  ReworkRulesInterpreter consumes. Mirrors the API's OpsReworkRule. The trigger is the SAME
- *  condition list a statistic uses (ADR-0017); `op`/`action`/`membership` are fixed
+ *  condition list a statistic uses (ADR-0010); `op`/`action`/`membership` are fixed
  *  server-side and NOT authored here. */
 export interface OpsReworkRule {
   /** How the conditions combine. */
@@ -155,7 +150,7 @@ export interface DefineTemplateDto {
     singleSerial?: boolean;
   };
   fields: OpsTokenField[];
-  /** Optional single rework trigger (slice A). Omitted → no rule. Mirrors the API's
+  /** Optional single rework trigger. Omitted → no rule. Mirrors the API's
    *  optional `reworkRule`. */
   reworkRule?: OpsReworkRule;
   /** One rule per `statistic` header field (ADR-0015); omitted when there are none. */
@@ -326,7 +321,7 @@ export class AdminTemplatesService implements DataHydrationSource {
    *  On success it REFRESHES the cached `templates` list (like createTemplate/
    *  deprecateTemplate do) so the row's `definitionJson` — which drives the View-vs-Define
    *  action — reflects the just-saved definition immediately, rather than showing a stale
-   *  "Define" until the next manual reload (#2). */
+   *  "Define" until the next manual reload. */
   public async defineTemplate(
     id: string,
     dto: DefineTemplateDto,

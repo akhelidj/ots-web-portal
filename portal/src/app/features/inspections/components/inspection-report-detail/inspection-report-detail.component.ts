@@ -17,7 +17,6 @@ import {
   ChangeDetectorRef,
   signal,
   computed,
-  effect,
   Injector,
   ViewChild,
   ElementRef,
@@ -51,7 +50,6 @@ import {
   CHILD_REPORT_TYPES,
   BATCH_STATUSES,
   SERIAL_STATUSES,
-  SYNC_STATES,
   SyncState,
   ENTITY_TYPES,
 } from '@portal/core/constants/app.constants';
@@ -97,7 +95,7 @@ import {
   SystemRoleValues,
 } from '@portal/core/schemas/definition-to-form-schema';
 import { computeStatistics } from '@portal/features/inspections/statistics/computed-statistics';
-import { SectionSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
+import { SectionSchema } from '@portal/core/schemas/form-schema.types';
 import { eventLabel } from '@portal/features/metrics/report-timeline';
 import { InspectionReportHeaderComponent } from './sections/inspection-report-header/inspection-report-header.component';
 import { InspectionReportHeaderFieldsComponent } from './sections/inspection-report-header-fields/inspection-report-header-fields.component';
@@ -112,7 +110,6 @@ import { HistoryEntry, mergeBatchEvents } from './history-events';
 import { InspectionReportTransitionHistoryComponent } from './sections/inspection-report-transition-history/inspection-report-transition-history.component';
 import { InspectionReportSerialsTableComponent } from './sections/inspection-report-serials-table/inspection-report-serials-table.component';
 import { CustomerSerialsTableComponent } from './sections/customer-serials-table/customer-serials-table.component';
-import { BadgeSeverity } from '@portal/shared/components/status-badge/status-badge.component';
 
 /** The customer app frame's views — one per sidebar entry, one shown at a time. */
 export type CustomerView =
@@ -207,12 +204,7 @@ export class InspectionReportDetailComponent
   public reportId = '';
   public report = signal<LocalInspectionReport | null>(null);
 
-  /**
-   * Typed accessor for the inspection form's `[definition]` binding. The stored
-   * `definitionJson` is `unknown | null` on LocalInspectionReport; the form input is
-   * `TemplateFormDefinition | null`. Cast here rather than widening the input, keeping
-   * the input's type honest. Null (pre-cutover) → the form's legacy hardcoded schema.
-   */
+  /** The form's definition input. Null: the form is empty. */
   public get reportDefinition(): TemplateFormDefinition | null {
     return (this.report()?.definitionJson ??
       null) as TemplateFormDefinition | null;
@@ -237,16 +229,8 @@ export class InspectionReportDetailComponent
   });
 
   /**
-   * The effective header view — the report row with its generic `headerData`
-   * overlaid on the legacy named columns (headerData wins), mirroring the
-   * export-time snapshot overlay (`assembleSnapshotHeader`). Both the read-only and
-   * edit header components read header-scope VALUES by field key from this, so a
-   * generic edit shows through immediately after refresh. Phase D step 2.
-   *
-   * A `computed` (not a getter) so the reference is STABLE across change-detection
-   * cycles and only changes when `report()` does. The edit component rebuilds its
-   * reactive form whenever its `[data]` input reference changes; a fresh object per
-   * CD would wipe in-progress keystrokes, so a stable ref is load-bearing.
+   * The report row with `headerData` overlaid. A `computed` so the reference stays stable: the edit
+   * form rebuilds when its `[data]` input changes, which would wipe what is being typed.
    */
   public reportHeaderView = computed<Record<string, unknown>>(() => {
     const r = this.report();
@@ -292,11 +276,8 @@ export class InspectionReportDetailComponent
 
   // Expose constants to template
   public readonly APP_ROLES = APP_ROLES;
-  public readonly REPORT_STATUSES = REPORT_STATUSES;
-  public readonly CHILD_REPORT_TYPES = CHILD_REPORT_TYPES;
   public readonly BATCH_STATUSES = BATCH_STATUSES;
   public readonly SERIAL_STATUSES = SERIAL_STATUSES;
-  public readonly SYNC_STATES = SYNC_STATES;
   public batchError = '';
   public activeTab = signal<
     'summary' | 'serials' | 'approvals' | 'specs' | 'history'
@@ -319,13 +300,6 @@ export class InspectionReportDetailComponent
   public hasPendingApprovals = computed(() => {
     return this.approvalBatches().some(
       (batch) => batch.batch.status === BATCH_STATUSES.SUBMITTED,
-    );
-  });
-  public allBatchesApproved = computed(() => {
-    const batches = this.approvalBatches();
-    return (
-      batches.length > 0 &&
-      batches.every((batch) => batch.batch.status === BATCH_STATUSES.APPROVED)
     );
   });
   /** The auto-generated rework child report (or null). The Rework Status card reads its
@@ -371,7 +345,7 @@ export class InspectionReportDetailComponent
    * because the SERVER's ReworkRulesInterpreter evaluates the rule on demand against every
    * serial when the button POSTs `/child-reports/sync-rework`. Gating the button on serials
    * the client already sees as REWORK wrongly hid it whenever the trigger disposition was
-   * anything else, or before the classifier had bucketed the rows (#8a). The definition is
+   * anything else, or before the classifier had bucketed the rows. The definition is
    * read RAW from `definitionJson` — `TemplateFormDefinition` (the typed form view) drops
    * `rules`, which lives only on the stored shape. Stays manual: this only decides
    * visibility, never fires the rule.
@@ -387,8 +361,7 @@ export class InspectionReportDetailComponent
     });
   });
 
-  // Static tab attention badges (no animation). Same conditions the old pulse used,
-  // minus any persisted per-tab dismissal (localStorage pulse prefs are no longer read).
+  // Tab attention badges.
   public serialsUninspectedCount = computed(
     () =>
       this.serials().filter(
@@ -525,10 +498,6 @@ export class InspectionReportDetailComponent
     this.shellScrollbarWidth.set(scrollbarWidth);
   }
 
-  // The hardcoded drill-pipe METHOD_OPTIONS / EQUIPMENT_OPTIONS dropdown lists were
-  // retired in Phase D step 2 with the `saveMeta` scaffold — the generic header
-  // edit uses free-text `{ name, number }` rows (no per-template option lists).
-
   public uiState: InspectionReportUiState | null = null;
   public userRole = computed(
     () => (this.session.profile()?.role?.toUpperCase() as AppRole) || '',
@@ -566,19 +535,6 @@ export class InspectionReportDetailComponent
     );
   });
 
-  public inspectionProgress = computed(() => {
-    const sns = this.serials();
-    if (!sns || sns.length === 0) return { approved: 0, total: 0, percent: 0 };
-    const approved = sns.filter(
-      (sn) => sn.approvalStatus === SERIAL_STATUSES.APPROVED,
-    ).length;
-    return {
-      approved,
-      total: sns.length,
-      percent: Math.round((approved / sns.length) * 100),
-    };
-  });
-
   public inspectedByName = 'N/A';
   public approvedByName = 'N/A';
   public approverLabel = 'Approved by';
@@ -593,11 +549,8 @@ export class InspectionReportDetailComponent
    */
   public systemRoleValues: SystemRoleValues = {};
 
-  // Statistics (ADR-0015): COMPUTED from the report's serials by the template's statistic
-  // rules, so they follow every serial edit. Statistics typed under ADR-0013 (free entry)
-  // stay on reports that have them, as read-only history after the computed ones.
-  // They only mean something once the inspection has started: before that (draft, received,
-  // cleaning, ready for inspection) every serial is empty, so no computed figure is shown.
+  // Statistics (ADR-0015), computed from the serials. Free-entry statistics on older reports are
+  // shown read-only after them. Nothing is computed before the inspection starts.
   public inspectionStarted = computed<boolean>(
     () => !PRE_INSPECTION_STATUSES.includes(this.report()?.status ?? ''),
   );
@@ -814,22 +767,6 @@ export class InspectionReportDetailComponent
         label: 'Overview',
       },
   );
-
-  /** Below 1024px the sidebar is a horizontal segmented bar: keep the active segment visible. */
-  private readonly keepActiveSegmentInView = effect(() => {
-    this.activeCustomerView();
-    setTimeout(() => {
-      const item = document.querySelector<HTMLElement>(
-        '.cxa-nav-item.is-active',
-      );
-      const bar = item?.closest<HTMLElement>('.cxa-sidebar');
-      if (!item || !bar || bar.scrollWidth <= bar.clientWidth) return;
-      bar.scrollTo({
-        left: item.offsetLeft - (bar.clientWidth - item.offsetWidth) / 2,
-        behavior: 'smooth',
-      });
-    });
-  });
 
   public setCustomerView(view: CustomerView): void {
     if (view === this.activeCustomerView()) return;
@@ -1069,24 +1006,6 @@ export class InspectionReportDetailComponent
         return this.filteredSerials();
     }
   }
-  /**
-   * Badge severity for the report status shown in the customer identity band —
-   * a settled/approved report reads success, a held one warning, one under
-   * review info, everything mid-flight neutral. Presentational only.
-   */
-  public reportStatusSeverity = computed<BadgeSeverity>(() => {
-    switch (this.report()?.status) {
-      case REPORT_STATUSES.APPROVED:
-      case REPORT_STATUSES.CLOSED:
-        return 'success';
-      case REPORT_STATUSES.ON_HOLD:
-        return 'warning';
-      case REPORT_STATUSES.PENDING_APPROVAL:
-        return 'info';
-      default:
-        return 'neutral';
-    }
-  });
   public isReceiver = computed(
     () => this.userRole().toUpperCase() === APP_ROLES.RECEIVER,
   );
@@ -1842,7 +1761,7 @@ export class InspectionReportDetailComponent
   };
 
   /**
-   * Spreadsheet-style entry (ADR-0016): the serials table types straight into the cells
+   * Spreadsheet-style entry: the serials table types straight into the cells
    * whenever the drawer form would be editable — the same field-mode gate, never for a
    * customer. Per-serial lock (submitted / approved) is applied by the table itself.
    */
@@ -1940,12 +1859,8 @@ export class InspectionReportDetailComponent
   }
 
   /**
-   * Persist a generic header edit. The header-edit component emits ONE
-   * definition-keyed map (fieldKey -> value); it is written to the report's
-   * generic `headerData` store via the existing report-update path (same offline
-   * outbox), never per-named-column. On export the engine reads header fields off
-   * this map (overlaid on the legacy columns). The map is the FULL header slice, so
-   * the offline cache's shallow `{ ...rep, ...updates }` correctly replaces it.
+   * Saves the header edit's map into `headerData` through the normal report update (same outbox).
+   * The map is the full header slice, so the offline shallow merge replaces it.
    */
   public async onSaveHeader(
     headerData: Record<string, unknown>,
@@ -2242,11 +2157,7 @@ export class InspectionReportDetailComponent
     this.onTabClick('specs');
   }
 
-  /**
-   * Whether a tab should surface a static attention badge. Same role/status/data
-   * conditions the old pulse used, minus the persisted per-tab dismissal — the
-   * localStorage pulse preferences are intentionally no longer read.
-   */
+  /** Whether a tab shows an attention badge. */
   public tabNeedsAttention(tab: string): boolean {
     const report = this.report();
     if (!report || this.isCustomer()) {

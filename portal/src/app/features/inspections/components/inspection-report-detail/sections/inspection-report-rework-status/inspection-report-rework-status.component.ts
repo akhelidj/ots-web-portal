@@ -44,14 +44,4 @@ export class InspectionReportReworkStatusComponent {
   protected childRoute(childId: string): string[] {
     return ['/', this.userRole.toLowerCase(), 'reports', childId, 'child'];
   }
-
-  protected reportLabel(): string {
-    if (!this.report) {
-      return '';
-    }
-
-    return (
-      this.report.reportNumber || this.report.id.substring(0, 8).toUpperCase()
-    );
-  }
 }

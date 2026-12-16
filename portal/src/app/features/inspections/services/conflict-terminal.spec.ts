@@ -1,27 +1,9 @@
 /**
- * Behavior-pinning tests — a conflicted row is terminal (KNOWN-ISSUES #1).
- * See docs/KNOWN-ISSUES.md.
- *
- * Once a row's syncState is 'CONFLICT', no code path resets it to 'SYNCED':
- *  - hydration's guard `if (!local || local.syncState === 'SYNCED')`
- *    (inspection-reports.service.ts:299/325) skips it, so server truth is fetched
- *    but never written over the conflicted row; and
- *  - the direct online-write path (saveReportUpdates) PATCHes with the stale
- *    local version, which re-409s and rethrows rather than resetting.
- *
- * Seeding: real fake-indexeddb + real repos + HttpTestingController. The observable
- * effect of risk #1 is "the persisted CONFLICT row is left untouched", so we seed a
- * real IndexedDB row and read it back through the real repo — the most faithful pin.
- * (structuredClone polyfill for fake-indexeddb lives in portal/src/test-setup.ts.)
- *
- * WHICH ASSERTIONS PIN THE KNOWN BUG vs. STABLE BEHAVIOR:
- *   - Test 1's "row stays CONFLICT with its local values, server truth ignored"
- *     assertions pin the stuck-CONFLICT behavior (KNOWN-ISSUES #1); they will change
- *     once a conflicted row becomes recoverable. They carry the "known bug" comment.
- *   - Test 2 documents that saveReportUpdates re-409s on a stale version and does
- *     NOT reset CONFLICT->SYNCED. That is correct optimistic concurrency (a stale
- *     PATCH *should* 409); it is a stable guard against a refactor mistaking that
- *     path for dead code, and is not expected to change.
+ * A conflicted row is never changed behind the user's back: only the Sync conflicts screen
+ * resolves it.
+ * - Hydration only writes over SYNCED rows, so server truth is not written over a conflict.
+ * - A direct save with the stale local version gets a 409 and leaves the row as it was.
+ * Uses real fake-indexeddb and repos, so it reads back what is actually persisted.
  */
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
@@ -159,7 +141,7 @@ describe('Inspection reports — terminal CONFLICT state (risk #1)', () => {
 
     const after = await irRepo.getById('ir-1');
 
-    // Pins current behavior. KNOWN BUG (KNOWN-ISSUES #1), see docs/KNOWN-ISSUES.md. A fix will change this.
+    // Intended: hydration never overwrites a conflicted row.
     // Hydration skips the conflicted row, so server truth is discarded and the row
     // is left CONFLICT with its stale local values — the "stuck CONFLICT" state.
     expect(after?.syncState).toBe('CONFLICT');

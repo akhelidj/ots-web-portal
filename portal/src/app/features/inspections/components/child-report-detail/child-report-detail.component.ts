@@ -44,7 +44,7 @@ import {
   TemplateFormDefinition,
   definitionToFormSchema,
 } from '@portal/core/schemas/definition-to-form-schema';
-import { SectionSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
+import { SectionSchema } from '@portal/core/schemas/form-schema.types';
 import {
   HeaderReportView,
   InspectionReportHeaderComponent,
@@ -108,12 +108,7 @@ export class ChildReportDetailComponent implements OnInit, OnDestroy {
 
   public parentReport = signal<LocalInspectionReport | null>(null);
 
-  /**
-   * Typed accessor for the inspection form's `[definition]` binding. The child form is
-   * driven by the PARENT report's template, so its definition source is the parent's
-   * `definitionJson` (`unknown | null`), cast to the form input's `TemplateFormDefinition
-   * | null` here rather than widening the input. Null (pre-cutover) → legacy schema.
-   */
+  /** The child uses the parent report's definition. Null: the form is empty. */
   public get parentDefinition(): TemplateFormDefinition | null {
     return (this.parentReport()?.definitionJson ??
       null) as TemplateFormDefinition | null;
@@ -786,7 +781,6 @@ export class ChildReportDetailComponent implements OnInit, OnDestroy {
   }
 
   public selectedSnIds = signal<Set<string>>(new Set());
-  protected readonly CHILD_REPORT_STATUSES = CHILD_REPORT_STATUSES;
 
   public canSelectSerial(sn: { approvalStatus?: string }): boolean {
     if (sn.approvalStatus === SERIAL_STATUSES.APPROVED) {
@@ -811,10 +805,6 @@ export class ChildReportDetailComponent implements OnInit, OnDestroy {
     return this.serials()
       .filter((sn) => this.canSelectSerial(sn))
       .map((sn) => sn.id);
-  }
-
-  public selectableSerialCount(): number {
-    return this.getSelectableSerialIds().length;
   }
 
   public isAllSelectableSelected(): boolean {
@@ -1004,7 +994,7 @@ export class ChildReportDetailComponent implements OnInit, OnDestroy {
   };
 
   /**
-   * Spreadsheet-style entry (ADR-0016), the same as the parent report: the table types
+   * Spreadsheet-style entry, the same as the parent report: the table types
    * straight into the cells whenever the drawer form would be editable, never for a
    * customer or a locked child. The table itself skips serials that are submitted or
    * approved.

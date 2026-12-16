@@ -26,18 +26,9 @@ import {
 const VALID_ROLES = new Set([...Object.keys(ROLE_TO_COMPUTED), ...ITEM_ROLES]);
 
 /**
- * Phase D step 2a — write-time validation gate (the untrusted-input boundary).
- *
- * Seven checks; the WHOLE candidate is refused on the first failure — never a
- * partial write. Six are shallow structural checks; the seventh is an ENGINE
- * DRY-RUN: the candidate is fed through the very readers export + gate use at
- * runtime (`engineGlobalTokens` / `engineRowTokens` / `engineRowTokenKeys` /
- * `engineGate`), so validation cannot drift from what the engine actually accepts —
- * the engine is the oracle. A definition that survives all seven cannot blank the
- * form (renderable types enforced) or crash export/gate (dry-run clean).
- *
- * PURE: no I/O. The endpoint runs it AFTER building the candidate and re-extracting
- * the workbook's tokens, and writes only when it returns `{ ok: true }`.
+ * Write-time validation: the whole definition is refused on the first failed check. Besides the
+ * structural checks, the candidate is dry-run through the same readers export and approval use.
+ * Pure; runs only on save, never on read or export.
  */
 
 export type ValidationOutcome =
@@ -45,7 +36,7 @@ export type ValidationOutcome =
 
 /**
  * Portal-renderable field types (must match the form's input branches).
- * `object-list` (Phase D step 2) is the generic array type: a repeated
+ * `object-list` is the generic array type: a repeated
  * `{ name, number? }` group the header/serial forms render with a structured
  * array editor and the export transforms consume as an array. Any template's
  * array field uses it — there is no field-name special-casing.
@@ -219,13 +210,7 @@ export function validateDefinition(
     seenRoles.add(role);
   }
 
-  // 4c — MANDATORY roles: every known role must be mapped to a token by exactly one field.
-  // The eight header roles bind to a computed token; the item role `serialNumber` marks the
-  // serial's own token. Unlike 4b (which is per-field and tolerant of absence), this is a
-  // whole-definition presence gate: a NEW/edited definition that leaves any role unassigned
-  // is refused. It runs ONLY here (validateDefinition → applyDefinition, the save path), so
-  // pre-mandate stored definitions still load and export untouched — nothing re-validates on
-  // read. VALID_ROLES is the eleven-role universe (keys(ROLE_TO_COMPUTED) ∪ ITEM_ROLES).
+  // 4c — every role must be mapped by exactly one field. Checked on save only.
   const missingRoles = [...VALID_ROLES].filter((r) => !seenRoles.has(r));
   if (missingRoles.length > 0) {
     return {
@@ -364,7 +349,7 @@ export function validateDefinition(
       reason: `The rework rule is invalid: ${(err as Error).message}`,
     };
   }
-  // A condition-list trigger (ADR-0017) reads serial fields exactly like a statistic does,
+  // A condition-list trigger (ADR-0010) reads serial fields exactly like a statistic does,
   // so it is held to the same grammar: real serial fields, operators and values that fit.
   if (reworkRule?.when.kind === 'conditions') {
     const conditions = validateConditions(

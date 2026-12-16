@@ -39,7 +39,7 @@ import {
 } from '@portal/core/offline/services/data-hydration.token';
 
 /** One selectable template for the create-report picker. Mirrors the API's minimal
- *  available-templates shape (no fileBlob, no definition contents) — front/back contract
+ *  available-templates shape (no file key, no definition contents) — front/back contract
  *  duplicated by design (ADR-0008). */
 export interface AvailableTemplate {
   templateKey: string;

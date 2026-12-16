@@ -133,7 +133,7 @@ export class AuthService {
       where: { id: tokenRecord.id },
       data: {
         revokedAt: new Date(),
-        replacedByTokenId: 'NEXT_ID_PLACEHOLDER', // Ideally we create first then update, but simplifying for T0.3
+        replacedByTokenId: 'NEXT_ID_PLACEHOLDER',
       },
     });
 

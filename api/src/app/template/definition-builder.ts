@@ -27,29 +27,9 @@ const OBJECT_LIST_JOIN = {
 };
 
 /**
- * Phase D step 2a — ops description → engine-shaped candidate definition.
- *
- * PURE and TOTAL for well-formed input: given a syntactically-valid DTO it always
- * produces a candidate in the exact shape `export-engine.ts` / `approval-gate.ts`
- * read. It throws `BadRequestException` only for structurally-broken input (a region
- * missing its serial token, non-array fields, duplicate tokens) — the SEMANTIC checks
- * (types, computed allow-list, tokens-in-sheet, engine dry-run) live in the validator.
- *
- * Field KEY derivation: the data key is the token stripped of its braces, e.g.
- * `"{{poNumber}}"` → `"poNumber"`, `"{{b_ts}}"` → `"b_ts"`. This makes the
- * export-entry field binding trivially consistent (entry.field === derived key)
- * and frees ops from inventing dotted keys.
- *
- * EQUIVALENCE BOUNDARY vs. the hand-authored drill-pipe definition — the ops flow
- * covers: field descriptions (label/type/required/scope/section/options), the
- * header→global / item→region token bindings, the single region + its serial
- * token, an optional disposition source, computed token bindings (5-key set), and
- * (slice A) an optional single `reworkRule` — the one `upsertChildReport` trigger shape
- * the interpreter consumes. It does NOT author value transforms (drill-pipe's
- * boolFlag/boolCheckbox/range joins) — the one exception is the `objectList` join it emits
- * for an `object-list` header field — extra rework operators/multi-rule, or
- * multi-path coalesce/compose export entries. A definition it produces is engine-VALID;
- * it reproduces drill-pipe only on the transform-free, single-path fields.
+ * Turns the wizard's description into a candidate definition in the shape the export engine and
+ * approval gate read. Pure. It throws only for structurally broken input; semantic checks live
+ * in the validator. A field's data key is its token without braces (`{{poNumber}}` → `poNumber`).
  */
 export function buildDefinition(
   meta: { templateKey: string; templateVersion: number },
@@ -58,9 +38,7 @@ export function buildDefinition(
   if (!dto || typeof dto !== 'object') {
     throw new BadRequestException('A definition body is required.');
   }
-  // A region is OPTIONAL (flat templates omit it). But if one IS supplied it must name
-  // the serial's own token (the `rowSerial` placeholder), else it is a structural error.
-  // (The region id is an internal constant now — not required from the author.)
+  // A region is optional (flat template), but one that is supplied must name the serial token.
   if (dto.region && typeof dto.region.marker !== 'string') {
     throw new BadRequestException(
       'A repeating region needs a serial token (`marker`).',
@@ -150,7 +128,7 @@ export function buildDefinition(
   // plain `field` — header fields genuinely span serials). For a FLAT template there is
   // no "elsewhere": the report IS one record, so EVERY field the inspector fills lives
   // on that record — header fields ALSO carry `source: 'record'` and resolve from the
-  // record serial's inspectionData (step 3b). This closes the round-trip: step-3's form
+  // record serial's inspectionData. This closes the round-trip: step-3's form
   // renders every flat field and saves it into inspectionData, so export must read it
   // back from there, not from snapshot.header. Item fields likewise go global with
   // `source: 'record'` for flat (for a region template they live in export.regions
@@ -244,7 +222,7 @@ export function buildDefinition(
       }
     : {};
 
-  // Rework trigger (slice A) — emit a rule ONLY when the author supplied one, in the
+  // Rework trigger — emit a rule ONLY when the author supplied one, in the
   // EXACT shape ReworkRulesInterpreter.parseUpsertRule reads. The fixed tokens (op: 'eq',
   // action: 'upsertChildReport', membership: 'allItemsMatching') are filled here because
   // the interpreter supports exactly one value of each; the interpreter-IGNORED fields
@@ -255,7 +233,7 @@ export function buildDefinition(
   const rules: unknown[] = dto.reworkRule
     ? [
         {
-          // Condition list (ADR-0017) when authored; otherwise the original single
+          // Condition list (ADR-0010) when authored; otherwise the original single
           // `field eq value` shape, byte-identical to before.
           when: dto.reworkRule.conditions
             ? {

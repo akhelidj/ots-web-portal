@@ -1,71 +1,53 @@
 import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { AppRole } from '@portal/core/constants/app.constants';
+import { HelpCardComponent } from '@portal/features/help/components/help-card/help-card.component';
 
 @Component({
   selector: 'app-help-signatures-section',
   standalone: true,
+  imports: [HelpCardComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
-    <section
-      class="rounded-2xl border border-neutral-200 bg-white p-6 sm:p-8 shadow-sm"
-    >
-      <p class="text-xs uppercase tracking-[0.1em] text-neutral-500">
-        Signatures
-      </p>
-      <h2 class="mt-2 text-xl tracking-tight text-neutral-900">
-        Signing reports
-      </h2>
-      <ul class="mt-4 space-y-2 text-sm text-neutral-700">
+    <app-help-card eyebrow="Signatures" title="Signing">
+      <ul class="space-y-2">
         @if (role === 'INSPECTOR') {
           <li>
-            <strong>Account signature:</strong> Draw your signature once. Until
-            you do, a "Signature required" prompt blocks the workspace. It is
-            applied automatically when you submit; you can replace it in
-            Settings.
-          </li>
-          <li>
-            <strong>Frozen at submission:</strong> The export embeds the
-            signature you had when you submitted, even if you change it later.
+            <strong>Your signature:</strong> save it once. It is applied when
+            you submit.
           </li>
         }
         @if (role === 'SUPERVISOR' || role === 'ADMIN') {
           <li>
-            <strong>Supervisor fields:</strong> You never sign per report.
-            Approving applies your account signature (Settings &rarr; My
-            Signature) to the template's supervisor-signed fields.
+            <strong>Your signature:</strong> save it in Settings, My Signature.
+            It is applied when you approve. You never sign report by report.
           </li>
         }
-        @if (role === 'ADMIN') {
+        @if (role !== 'CUSTOMER') {
           <li>
-            <strong>Inspectors:</strong> Inspector signatures are mandatory in
-            every template and are registered by each inspector.
+            <strong>Kept as signed:</strong> changing your saved signature does
+            not change reports already submitted or approved.
+          </li>
+          <li>
+            <strong>Customer:</strong> if the template asks for it, the customer
+            signs each report once it is Approved or Closed.
           </li>
         }
         @if (role === 'CUSTOMER') {
           <li>
-            <strong>Signing:</strong> Once a report is Approved (or Closed),
-            signature fields assigned to the customer show a "Sign" button in
-            the report's Signatures panel. Draw in the box and confirm; the
+            <strong>Signing:</strong> once a report is Approved or Closed, sign
+            it from the report or from Signature pending on your list. The
             signature applies to that report only.
-          </li>
-          <li>
-            <strong>Signature pending:</strong> Your workspace lists approved
-            reports waiting for your signature, with a button per field.
-          </li>
-        } @else {
-          <li>
-            <strong>Report signatures:</strong> The report's Signatures panel
-            shows who signed each field and when. If a report is reopened, field
-            signatures are cleared for the new revision; earlier revisions keep
-            theirs.
           </li>
         }
         <li>
-          <strong>Export:</strong> A required field that is still unsigned
-          blocks the export of the current revision.
+          <strong>Export:</strong> a missing required signature blocks the
+          export. This is the most common reason the Export button is
+          unavailable.
         </li>
+        <li><strong>Reopened report:</strong> the customer signs again.</li>
+        <li><strong>Online:</strong> signing needs a connection.</li>
       </ul>
-    </section>
+    </app-help-card>
   `,
 })
 export class HelpSignaturesSectionComponent {

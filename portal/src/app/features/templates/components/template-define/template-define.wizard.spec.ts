@@ -4,8 +4,8 @@
  * zoneless scheduler only re-renders on those or on signal writes; a manual detectChanges()
  * would mask real wiring, so this spec uses autoDetectChanges() + whenStable() only.
  *
- * Behaviours asserted (the five-step shape — Detect → Header → Serial → Follow-up → Review):
- *   - Always FOUR steps; Detect is read-only and never blocks Next.
+ * Behaviours asserted (Detect → Metadata → Serial → Follow-up → Review):
+ *   - Detect is read-only and never blocks Next.
  *   - Scope is DERIVED: a token checked on Header exports `header`; everything else is a
  *     pre-checked serial (`item`) field.
  *   - Serial gating: a serial field with no label blocks leaving Serial; removing the
@@ -197,7 +197,7 @@ describe('TemplateDefineComponent — wizard step gating + derived scope', () =>
 /**
  * mandatory ten-role SAVE gate, DOM-level — the live-verify for Roles #1, driven through
  * real zoneless DOM events exactly as an author does. A workbook carrying a token for each of
- * the ten header roles plus a serial marker: mapping ALL eleven enables Save and, on click,
+ * the header roles plus a serial marker: mapping all of them enables Save and, on click,
  * calls defineTemplate then routes to the list (saves + redirects); leaving ONE header role
  * unmapped renders the named "still unassigned" status and disables Save on Review.
  *

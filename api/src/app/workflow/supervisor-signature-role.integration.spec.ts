@@ -52,7 +52,7 @@ describe('supervisorSignature system role at approval [integration]', () => {
     await prisma.onModuleInit();
     workflow = new InspectionReportWorkflowService(
       prisma,
-      new RevisionService(prisma),
+      new RevisionService(),
     );
   });
 
