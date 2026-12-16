@@ -21,8 +21,8 @@ import { HelpCardComponent } from '@portal/features/help/components/help-card/he
             <tr class="border-t border-neutral-200 align-top">
               <td class="py-2 pr-4">Export unavailable</td>
               <td class="py-2 pr-4">
-                Is the report Approved or Closed? Are all required signatures
-                there? Are you online?
+                Are you online? For a customer: is the report Approved or
+                Closed?
               </td>
             </tr>
             <tr class="border-t border-neutral-200 align-top">

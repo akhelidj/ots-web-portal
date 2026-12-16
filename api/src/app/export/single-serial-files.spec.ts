@@ -81,8 +81,9 @@ describe('singleSerial export', () => {
     ]);
   });
 
-  it('zero serials → no files', async () => {
-    expect(await generate(true, [])).toEqual([]);
+  it('zero serials → one header-only file', async () => {
+    const files = await generate(true, []);
+    expect(files.map((f) => f.filename)).toEqual(['OTS_PO_R1.xlsx']);
   });
 
   it('flag off → unchanged single multi-row file', async () => {

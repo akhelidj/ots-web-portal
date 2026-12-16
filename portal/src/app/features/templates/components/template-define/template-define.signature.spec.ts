@@ -1,8 +1,8 @@
 /**
  * The Define-Template wizard — the header-only `signature` field type. A signature field is
- * always the CUSTOMER's per-report signature (its presence in the template is the opt-in, so
- * it is always required and blocks export until signed); the inspector's and supervisor's are
- * the system roles. It is never a serial field and never a form input.
+ * always the CUSTOMER's per-report signature, which is optional and comes with a tag for the
+ * signer's name and one for the sign date; the inspector's and supervisor's are the system
+ * roles. It is never a serial field and never a form input.
  */
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -17,6 +17,8 @@ const TOKENS: ExtractedToken[] = [
   { token: '{{sn}}', cell: 'A2', row: 2 },
   { token: '{{custSig}}', cell: 'B1', row: 1 },
   { token: '{{b_od}}', cell: 'D2', row: 2 },
+  { token: '{{custName}}', cell: 'B3', row: 3 },
+  { token: '{{custDate}}', cell: 'B4', row: 4 },
 ];
 
 describe('TemplateDefineComponent — signature field', () => {
@@ -72,31 +74,77 @@ describe('TemplateDefineComponent — signature field', () => {
     expect(c.fieldTypes).not.toContain('object-list');
   });
 
-  it('choosing signature fixes the customer signer and forces required', async () => {
+  async function withTaggedSignature() {
+    const { c, r } = await withSignatureRow();
+    r.type = 'signature';
+    c.onTypeChange(r);
+    c.onSignatureTagChange(r, 'signerNameToken', '{{custName}}');
+    c.onSignatureTagChange(r, 'signDateToken', '{{custDate}}');
+    return { c, r };
+  }
+
+  it('choosing signature fixes the customer signer and leaves it optional', async () => {
     const { c, r } = await withSignatureRow();
     r.type = 'signature';
     c.onTypeChange(r);
     expect(c.isSignature(r)).toBe(true);
     expect(r.signer).toBe('CUSTOMER');
-    expect(r.required).toBe(true);
-    expect(c.isCustomerSignature(r)).toBe(true);
-    expect(c.headerStepValid()).toBe(true);
+    expect(r.required).toBe(false);
   });
 
-  it('emits the customer signer and required on the header field of the DTO', async () => {
+  it('blocks the header step until the name and date tags are chosen', async () => {
     const { c, r } = await withSignatureRow();
     r.type = 'signature';
     c.onTypeChange(r);
+    expect(c.headerStepValid()).toBe(false);
+    c.onSignatureTagChange(r, 'signerNameToken', '{{custName}}');
+    expect(c.headerStepValid()).toBe(false);
+    c.onSignatureTagChange(r, 'signDateToken', '{{custDate}}');
+    expect(c.headerStepValid()).toBe(true);
+  });
 
-    const field = c.buildDto().fields.find((f) => f.token === '{{custSig}}');
-    expect(field).toEqual({
+  it('takes the chosen tags out of the report and serial fields', async () => {
+    const { c, r } = await withTaggedSignature();
+    const listed = [...c.headerRows(), ...c.serialRows()].map((x) => x.token);
+    expect(listed).not.toContain('{{custName}}');
+    expect(listed).not.toContain('{{custDate}}');
+    expect(c.signatureTagLabel(row(c, '{{custName}}'))).toBe(
+      "Customer's name for Customer approval",
+    );
+    expect(
+      c.signatureTagOptions(r, 'signDateToken').map((o) => o.token),
+    ).not.toContain('{{custName}}');
+  });
+
+  it('gives a replaced tag back to the serial fields', async () => {
+    const { c, r } = await withTaggedSignature();
+    c.onSignatureTagChange(r, 'signDateToken', '{{b_od}}');
+    expect(c.serialRows().map((x) => x.token)).toContain('{{custDate}}');
+    expect(c.serialRows().map((x) => x.token)).not.toContain('{{b_od}}');
+  });
+
+  it('emits the signer and both tags on the signature field of the DTO', async () => {
+    const { c } = await withTaggedSignature();
+    const dto = c.buildDto();
+    expect(dto.fields.find((f) => f.token === '{{custSig}}')).toEqual({
       token: '{{custSig}}',
       label: 'Customer approval',
       type: 'signature',
-      required: true,
+      required: false,
       scope: 'header',
       signer: 'CUSTOMER',
+      signerNameToken: '{{custName}}',
+      signDateToken: '{{custDate}}',
     });
+    expect(dto.fields.map((f) => f.token)).not.toContain('{{custName}}');
+  });
+
+  it('releases the tags when the type changes away from signature', async () => {
+    const { c, r } = await withTaggedSignature();
+    r.type = 'text';
+    c.onTypeChange(r);
+    expect(r.signerNameToken).toBe('');
+    expect(c.serialRows().map((x) => x.token)).toContain('{{custName}}');
   });
 
   it('drops the signer when the type changes away from signature', async () => {
@@ -213,8 +261,10 @@ describe('TemplateDefineComponent — signature field', () => {
           label: 'Customer approval',
           type: 'signature',
           scope: 'header',
-          required: true,
+          required: false,
           signer: 'CUSTOMER',
+          signerNameToken: '{{custName}}',
+          signDateToken: '{{custDate}}',
         },
       ],
     } as unknown as StoredDefinition);
@@ -223,6 +273,7 @@ describe('TemplateDefineComponent — signature field', () => {
     const r = c.rows().find((x) => x.token === '{{custSig}}')!;
     expect(r.type).toBe('signature');
     expect(r.signer).toBe('CUSTOMER');
-    expect(r.required).toBe(true);
+    expect(r.signerNameToken).toBe('{{custName}}');
+    expect(r.signDateToken).toBe('{{custDate}}');
   });
 });

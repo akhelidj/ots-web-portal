@@ -46,6 +46,10 @@ export interface ExportEntry {
    * image, or clears it when the field is unsigned.
    */
   signature?: string;
+  /** Signature slot whose signer's name goes here; blank while unsigned. */
+  signerName?: string;
+  /** Signature slot whose signing date goes here; blank while unsigned. */
+  signDate?: string;
   /**
    * Key of a `statistic` field: the cell receives that statistic's value computed over the
    * snapshot's serials (`definition.statistics`, ADR-0015).
@@ -220,6 +224,11 @@ function resolveValue(
     raw = entry.const;
   } else if (entry.signature) {
     raw = signatureMarker(entry.signature);
+  } else if (entry.signerName) {
+    raw = snapshot.header.fieldSignatures?.[entry.signerName]?.name;
+  } else if (entry.signDate) {
+    const at = snapshot.header.fieldSignatures?.[entry.signDate]?.signedAt;
+    raw = at ? new Date(at).toLocaleDateString() : '';
   } else if (entry.statistic) {
     raw = statisticText(def, entry.statistic, snapshot);
   } else if (entry.computed) {

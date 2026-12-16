@@ -290,12 +290,16 @@ describe('Deterministic xlsx export (foundation baseline) [integration]', () => 
     expect(Buffer.isBuffer(res.buffer)).toBe(true);
   });
 
-  it('refuses export unless the report is APPROVED/CLOSED (ForbiddenException)', async () => {
+  it('refuses a customer unless the report is APPROVED/CLOSED (ForbiddenException)', async () => {
     // A DRAFT report — no approved parent, no approved child → gate closed (:76-80).
     const { tenant, report } = await newSeededDraft();
     await expect(
       exportService.exportInspectionReport(
-        adminExportUser(tenant.id),
+        {
+          tenantId: tenant.id,
+          role: UserRole.CUSTOMER,
+          customerId: report.customerId,
+        },
         report.id,
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);

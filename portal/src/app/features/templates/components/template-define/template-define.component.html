@@ -280,8 +280,9 @@
               role="alert"
               class="rounded-r-md border-l-4 border-error bg-error-light/20 p-3 text-sm text-error-dark"
             >
-              Every included metadata field needs a label, and every list of
-              tools needs its equipment, before you can continue.
+              Every included metadata field needs a label, every list of tools
+              needs its equipment and every customer signature needs its name
+              and sign date tags, before you can continue.
             </div>
           }
           @if (missingHeaderRoles().length > 0) {
@@ -308,6 +309,7 @@
                   type="checkbox"
                   class="h-4 w-4 shrink-0"
                   [ngModel]="row.header"
+                  [disabled]="!!signatureOwning(row)"
                   (ngModelChange)="onHeaderToggle(row, $event)"
                   [attr.aria-label]="
                     'Include ' + row.token + ' as a metadata field'
@@ -323,6 +325,12 @@
                   <span
                     class="ml-auto shrink-0 rounded bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-500"
                     >System-owned</span
+                  >
+                } @else if (signatureOwning(row)) {
+                  <span
+                    class="ml-auto text-right text-xs text-neutral-500"
+                    [attr.data-testid]="'header-signature-tag-' + row.token"
+                    >Filled by the system: {{ signatureTagLabel(row) }}</span
                   >
                 } @else if (!row.header) {
                   <span class="ml-auto shrink-0 text-xs text-gray-400"
@@ -414,13 +422,44 @@
                       </p>
                     } @else if (isCustomerSignature(row)) {
                       <p
-                        class="text-xs font-semibold text-gray-600 sm:pt-6"
+                        class="text-xs text-neutral-500 sm:pt-6"
                         [attr.data-testid]="
-                          'header-required-forced-' + row.token
+                          'header-signature-optional-' + row.token
                         "
                       >
-                        Required: the customer signs before export.
+                        Optional for the customer.
                       </p>
+                      @for (tag of signatureTagSlots; track tag.slot) {
+                        <label class="flex flex-col gap-1">
+                          <span class="text-xs font-semibold text-gray-600"
+                            >{{ tag.label }} tag
+                            <span class="text-error">*</span></span
+                          >
+                          <select
+                            class="field-control"
+                            [ngModel]="row[tag.slot]"
+                            (ngModelChange)="
+                              onSignatureTagChange(row, tag.slot, $event)
+                            "
+                            [attr.aria-label]="
+                              tag.label + ' tag for ' + row.token
+                            "
+                            [attr.data-testid]="
+                              'header-' + tag.slot + '-' + row.token
+                            "
+                          >
+                            <option [ngValue]="''">Choose a tag</option>
+                            @for (
+                              option of signatureTagOptions(row, tag.slot);
+                              track option.token
+                            ) {
+                              <option [ngValue]="option.token">
+                                {{ option.token }}
+                              </option>
+                            }
+                          </select>
+                        </label>
+                      }
                     } @else {
                       <label class="flex items-center gap-2 sm:pt-6">
                         <input
@@ -1121,7 +1160,15 @@
                   <span class="text-gray-400"
                     >· {{ kindLabel(r)
                     }}{{ r.signer ? ' (' + r.signer.toLowerCase() + ')' : ''
-                    }}{{ r.tool ? ' (' + r.tool + ')' : '' }}</span
+                    }}{{ r.tool ? ' (' + r.tool + ')' : ''
+                    }}{{
+                      r.signerNameToken
+                        ? ', name ' +
+                          r.signerNameToken +
+                          ', date ' +
+                          r.signDateToken
+                        : ''
+                    }}</span
                   >
                 </li>
               }

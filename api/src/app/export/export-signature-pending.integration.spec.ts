@@ -1,16 +1,14 @@
 /**
- * Integration test — the export gate for template signature FIELDS.
+ * Integration test: who can download a report, and what an optional customer signature
+ * prints.
  *
  * Real ExportService (real template workbook) + workflow + signatures services against the
- * test Postgres. Proves:
- *   - a customer `signature` field (its presence in the template is the opt-in — a customer
- *     signature is always required) that is still unsigned blocks the export of the report's
- *     CURRENT revision with a structured 409 `SIGNATURE_PENDING` naming who has to sign;
- *   - once it is signed the same export succeeds;
- *   - an OLDER revision is never blocked, even though the current one is.
+ * test Postgres.
  */
-import { ConflictException } from '@nestjs/common';
+import { ForbiddenException } from '@nestjs/common';
+import * as ExcelJS from 'exceljs';
 import JSZip from 'jszip';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { InspectionReportStatus as S, UserRole } from '@prisma/client';
@@ -29,6 +27,8 @@ import {
   seedApprovableSerial,
   resetInspectionDomain,
   makeFilesServiceStub,
+  seedChildReport,
+  seedTemplateWorkbook,
 } from '../../../test/seed-helpers';
 
 function makePng(): Buffer {
@@ -70,6 +70,11 @@ function memoryStorage(): AttachmentStorage {
   }) as AttachmentStorage;
 }
 
+const REAL_DRILL_PIPE_TEMPLATE_PATH = resolve(
+  __dirname,
+  '../../../scripts/valid-template.xlsx',
+);
+
 /** Runs the shipped data migration (the same SQL `prisma migrate deploy` applies). */
 const SUPERVISOR_ROLE_MIGRATION_SQL = readFileSync(
   resolve(
@@ -78,7 +83,7 @@ const SUPERVISOR_ROLE_MIGRATION_SQL = readFileSync(
   ),
   'utf8',
 );
-describe('export gate for signature fields [integration]', () => {
+describe('export access and customer signature [integration]', () => {
   let prisma: PrismaService;
   let exportService: ExportService;
   let workflow: InspectionReportWorkflowService;
@@ -114,11 +119,90 @@ describe('export gate for signature fields [integration]', () => {
   const runSupervisorRoleMigration = () =>
     prisma.$executeRawUnsafe(SUPERVISOR_ROLE_MIGRATION_SQL);
 
-  /** An APPROVED report whose template also declares a CUSTOMER signature field. */
-  async function approvedWithCustomerField() {
+  /**
+   * A report in inspection with one serial. Its template workbook carries extra cells for a
+   * customer signature, the customer's name and sign date, and the inspector's signature.
+   */
+  async function inInspection() {
     const tenant = await seedTenant(prisma);
     const customer = await seedCustomer(prisma, tenant.id);
     const template = await seedRealDrillPipeTemplate(prisma, tenant.id);
+
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(
+      readFileSync(REAL_DRILL_PIPE_TEMPLATE_PATH) as unknown as Parameters<
+        typeof workbook.xlsx.load
+      >[0],
+    );
+    const extra = workbook.addWorksheet('Sign-off');
+    ['custSig', 'custName', 'custDate', 'inspSigX'].forEach((token, i) => {
+      extra.getCell(i + 1, 1).value = `{{${token}}}`;
+    });
+    const bytes = Buffer.from(await workbook.xlsx.writeBuffer());
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    const fileKey = await seedTemplateWorkbook(
+      tenant.id,
+      'DRILL_PIPE_REPORT',
+      bytes,
+    );
+    const def = template.definitionJson as unknown as {
+      fields: unknown[];
+      export: { global: unknown[] };
+    };
+    await prisma.template.update({
+      where: { id: template.id },
+      data: {
+        fileKey,
+        hash,
+        definitionJson: {
+          ...def,
+          fields: [
+            ...def.fields,
+            {
+              key: 'custSig',
+              label: 'Customer approval',
+              type: 'signature',
+              scope: 'header',
+              // An older definition stored it as required: it is optional all the same.
+              required: true,
+              signer: 'CUSTOMER',
+              signerNameToken: '{{custName}}',
+              signDateToken: '{{custDate}}',
+            },
+          ],
+          export: {
+            ...def.export,
+            global: [
+              ...def.export.global,
+              { token: '{{custSig}}', signature: 'field:custSig' },
+              { token: '{{custName}}', signerName: 'field:custSig' },
+              { token: '{{custDate}}', signDate: 'field:custSig' },
+              { token: '{{inspSigX}}', computed: 'inspectorSignature' },
+            ],
+          },
+        } as never,
+      },
+    });
+
+    const person = (role: UserRole, name: string, customerId?: string) =>
+      prisma.user.create({
+        data: {
+          tenantId: tenant.id,
+          email: `${role.toLowerCase()}-${Date.now()}-${Math.random()}@example.test`,
+          name,
+          role,
+          passwordHash: 'x',
+          customerId,
+        },
+      });
+    const inspector = await person(UserRole.INSPECTOR, 'Ivy Inspector');
+    const supervisor = await person(UserRole.SUPERVISOR, 'Sally Supervisor');
+    const client = await person(UserRole.CUSTOMER, 'Carl Client', customer.id);
+    await signatures.saveForUser(
+      { id: inspector.id, tenantId: tenant.id },
+      makePng(),
+    );
+
     const created = await reports.createReport(tenant.id, 'user-admin', {
       customerId: customer.id,
       poNumber: 'PO-SIGX',
@@ -129,166 +213,237 @@ describe('export gate for signature fields [integration]', () => {
       tenantId: tenant.id,
       role: UserRole.ADMIN,
     };
-
     let r = await workflow.transition(
       admin,
       created.id,
       S.RECEIVED,
       created.version,
     );
-    r = await workflow.transition(
-      admin,
-      created.id,
-      S.READY_FOR_CLEANING,
-      r.version,
-    );
-    r = await workflow.transition(
-      admin,
-      created.id,
-      S.READY_FOR_INSPECTION,
-      r.version,
-    );
-    r = await workflow.transition(
-      admin,
+    for (const to of [S.READY_FOR_CLEANING, S.READY_FOR_INSPECTION]) {
+      r = await workflow.transition(admin, created.id, to, r.version);
+    }
+    // The inspector starts it, so theirs is the signature frozen at submission.
+    await workflow.transition(
+      { id: inspector.id, tenantId: tenant.id, role: UserRole.INSPECTOR },
       created.id,
       S.IN_INSPECTION,
       r.version,
     );
     await seedApprovableSerial(prisma, tenant.id, created.id, 'SN-001');
-    const pending = await workflow.transition(
-      admin,
-      created.id,
-      S.PENDING_APPROVAL,
-      r.version,
-    );
-    await workflow.transition(admin, created.id, S.APPROVED, pending.version);
 
-    // Declare the signature field on the (already pinned) template after approval — the
-    // export reads the definition live, which is what is under test here.
-    const def = template.definitionJson as unknown as {
-      fields: unknown[];
-      export?: { global?: unknown[] };
+    const actor = (u: { id: string; role: UserRole }) => ({
+      id: u.id,
+      tenantId: tenant.id,
+      role: u.role,
+    });
+    const approve = async () => {
+      const current = await prisma.inspectionReport.findUniqueOrThrow({
+        where: { id: created.id },
+      });
+      const pending = await workflow.transition(
+        actor(inspector),
+        created.id,
+        S.PENDING_APPROVAL,
+        current.version,
+      );
+      await workflow.transition(
+        actor(supervisor),
+        created.id,
+        S.APPROVED,
+        pending.version,
+      );
     };
-    await prisma.template.update({
-      where: { id: template.id },
-      data: {
-        definitionJson: {
-          ...def,
-          fields: [
-            ...def.fields,
-            {
-              key: 'custSig',
-              label: 'Customer approval',
-              type: 'signature',
-              scope: 'header',
-              required: true,
-              signer: 'CUSTOMER',
-            },
-          ],
-          export: {
-            ...def.export,
-            global: [
-              ...(def.export?.global ?? []),
-              { token: '{{custSig}}', signature: 'field:custSig' },
-            ],
-          },
-        } as never,
-      },
-    });
-
-    const user = await prisma.user.create({
-      data: {
-        tenantId: tenant.id,
-        email: `cust-${Date.now()}@example.test`,
-        role: UserRole.CUSTOMER,
-        passwordHash: 'x',
-        customerId: customer.id,
-      },
-    });
-    return { tenant, customer, reportId: created.id, admin, user };
+    const sign = () =>
+      signatures.signCustomerField(
+        {
+          id: client.id,
+          tenantId: tenant.id,
+          role: client.role,
+          customerId: client.customerId,
+        },
+        created.id,
+        'custSig',
+        makePng(),
+      );
+    const asStaff = { tenantId: tenant.id, role: UserRole.RECEIVER };
+    const asCustomer = {
+      tenantId: tenant.id,
+      role: UserRole.CUSTOMER,
+      customerId: customer.id,
+    };
+    return {
+      tenant,
+      reportId: created.id,
+      admin,
+      client,
+      approve,
+      sign,
+      asStaff,
+      asCustomer,
+    };
   }
 
-  const exporter = (tenantId: string) => ({
-    tenantId,
-    role: UserRole.ADMIN,
-    customerId: null,
+  /** Every cell's text, and how many pictures the workbook holds. */
+  async function read(buffer: Buffer) {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(
+      buffer as unknown as Parameters<typeof workbook.xlsx.load>[0],
+    );
+    const cells: string[] = [];
+    let pictures = 0;
+    workbook.eachSheet((sheet) => {
+      pictures += sheet.getImages().length;
+      sheet.eachRow((row) =>
+        row.eachCell((cell) => cells.push(JSON.stringify(cell.value ?? ''))),
+      );
+    });
+    return { text: cells.join('|'), pictures };
+  }
+
+  it('lets staff download an unfinished report, marked as a draft', async () => {
+    const { reportId, asStaff } = await inInspection();
+    const res = await exportService.exportInspectionReport(asStaff, reportId);
+    expect(res.filename).toMatch(/_DRAFT\.xlsx$/);
+    const { text } = await read(res.buffer);
+    expect(text).toContain('SN-001');
+    expect(text).not.toContain('{{');
   });
 
-  it('blocks the current revision with SIGNATURE_PENDING until the customer field is signed', async () => {
-    const { tenant, reportId, user } = await approvedWithCustomerField();
+  it('lets staff download a report that has no serials yet', async () => {
+    const { tenant, asStaff, asCustomer } = await inInspection();
+    const empty = await reports.createReport(tenant.id, 'user-admin', {
+      customerId: asCustomer.customerId,
+      poNumber: 'PO-EMPTY',
+      templateKey: 'DRILL_PIPE_REPORT',
+    });
+    const res = await exportService.exportInspectionReport(asStaff, empty.id);
+    expect(res.filename).toMatch(/_DRAFT\.xlsx$/);
+    const { text } = await read(res.buffer);
+    expect(text).toContain('PO-EMPTY');
+    expect(text).not.toContain('{{');
+  });
 
-    const err = await exportService
-      .exportInspectionReport(exporter(tenant.id), reportId)
-      .catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(ConflictException);
-    expect((err as ConflictException).getResponse()).toMatchObject({
-      code: 'SIGNATURE_PENDING',
-      pending: [
-        { key: 'custSig', label: 'Customer approval', signer: 'CUSTOMER' },
-      ],
+  it('refuses a customer until the report is approved', async () => {
+    const { reportId, asCustomer } = await inInspection();
+    await expect(
+      exportService.exportInspectionReport(asCustomer, reportId),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('exports an unsigned approved report with the signature cells empty', async () => {
+    const { reportId, asCustomer, approve } = await inInspection();
+    await approve();
+    const res = await exportService.exportInspectionReport(
+      asCustomer,
+      reportId,
+    );
+    expect(res.filename).not.toContain('DRAFT');
+    const { text } = await read(res.buffer);
+    expect(text).toContain('Sally Supervisor');
+    expect(text).not.toContain('Carl Client');
+    expect(text).not.toContain('{{');
+  });
+
+  it('prints the signature, name and date once the customer signs, and keeps the name', async () => {
+    const { reportId, asCustomer, client, approve, sign } =
+      await inInspection();
+    await approve();
+    const before = await read(
+      (await exportService.exportInspectionReport(asCustomer, reportId)).buffer,
+    );
+    await sign();
+    await prisma.user.update({
+      where: { id: client.id },
+      data: { name: 'Renamed Later' },
     });
 
-    await signatures.signCustomerField(
-      {
-        id: user.id,
-        tenantId: user.tenantId,
-        role: user.role,
-        customerId: user.customerId,
-      },
-      reportId,
-      'custSig',
-      makePng(),
+    const after = await read(
+      (await exportService.exportInspectionReport(asCustomer, reportId)).buffer,
     );
-    const res = await exportService.exportInspectionReport(
-      exporter(tenant.id),
-      reportId,
-    );
-    expect(Buffer.isBuffer(res.buffer)).toBe(true);
+    expect(after.pictures).toBe(before.pictures + 1);
+    expect(after.text).toContain('Carl Client');
+    expect(after.text).not.toContain('Renamed Later');
+    const signed = await prisma.reportSignature.findFirstOrThrow({
+      where: { inspectionReportId: reportId, slot: 'field:custSig' },
+    });
+    expect(after.text).toContain(signed.signedAt.toLocaleDateString());
   });
 
-  it('does not block an older revision while the current one is still unsigned', async () => {
-    const { tenant, reportId, admin, user } = await approvedWithCustomerField();
-    await signatures.signCustomerField(
-      {
-        id: user.id,
-        tenantId: user.tenantId,
-        role: user.role,
-        customerId: user.customerId,
-      },
-      reportId,
-      'custSig',
-      makePng(),
+  it('shows no earlier sign-off on a reopened report, and clears the customer signature', async () => {
+    const { reportId, asStaff, admin, approve, sign } = await inInspection();
+    await approve();
+    await sign();
+    const approved = await read(
+      (await exportService.exportInspectionReport(asStaff, reportId)).buffer,
     );
 
-    // Reopen (revision 1 → 2): the customer's signature no longer counts for revision 2.
     const current = await prisma.inspectionReport.findUniqueOrThrow({
       where: { id: reportId },
     });
-    const reopened = await workflow.transition(
+    await workflow.transition(
       admin,
       reportId,
       S.IN_INSPECTION,
       current.version,
       'Correction needed',
     );
-    const pending = await workflow.transition(
-      admin,
-      reportId,
-      S.PENDING_APPROVAL,
-      reopened.version,
-    );
-    await workflow.transition(admin, reportId, S.APPROVED, pending.version);
 
-    // Revision 1 was signed and stays exportable; revision 2 (current) waits for a re-sign.
-    const old = await exportService.exportInspectionReport(
-      exporter(tenant.id),
-      reportId,
-      1,
+    const res = await exportService.exportInspectionReport(asStaff, reportId);
+    expect(res.filename).toContain('_DRAFT');
+    const draft = await read(res.buffer);
+    expect(draft.text).not.toContain('Sally Supervisor');
+    expect(draft.text).not.toContain('Carl Client');
+    // The inspector's and the customer's pictures are both gone.
+    expect(draft.pictures).toBe(approved.pictures - 2);
+
+    // The revision that was signed still prints its signature.
+    const old = await read(
+      (await exportService.exportInspectionReport(asStaff, reportId, 1)).buffer,
     );
-    expect(Buffer.isBuffer(old.buffer)).toBe(true);
-    await expect(
-      exportService.exportInspectionReport(exporter(tenant.id), reportId),
-    ).rejects.toMatchObject({ response: { code: 'SIGNATURE_PENDING' } });
+    expect(old.text).toContain('Carl Client');
+  });
+
+  it('adds an unfinished rework to a staff download only, as a draft without sign-off', async () => {
+    const { tenant, reportId, asStaff, asCustomer, approve } =
+      await inInspection();
+    await approve();
+    const serial = await prisma.serialNumber.findFirstOrThrow({
+      where: { inspectionReportId: reportId },
+    });
+    const child = await seedChildReport(prisma, tenant.id, reportId, {
+      status: 'IN_INSPECTION',
+    });
+    await prisma.childReportSerialNumber.create({
+      data: {
+        childReportId: child.id,
+        serialNumberId: serial.id,
+        inspectionData: {},
+      },
+    });
+
+    const staff = await exportService.exportInspectionReport(asStaff, reportId);
+    expect(staff.filename).toMatch(/_DRAFT\.zip$/);
+    const zip = await JSZip.loadAsync(staff.buffer);
+    const names = Object.keys(zip.files);
+    expect(names).toHaveLength(2);
+    const draftName = names.find((n) => n.includes('_DRAFT')) as string;
+    const childSheet = await read(
+      await zip.files[draftName].async('nodebuffer'),
+    );
+    expect(childSheet.text).not.toContain('Sally Supervisor');
+
+    const theirs = await exportService.exportInspectionReport(
+      asCustomer,
+      reportId,
+    );
+    expect(theirs.filename).toMatch(/\.xlsx$/);
+    expect(theirs.filename).not.toContain('DRAFT');
+  });
+
+  const exporter = (tenantId: string) => ({
+    tenantId,
+    role: UserRole.ADMIN,
+    customerId: null,
   });
 
   describe('supervisor signature', () => {

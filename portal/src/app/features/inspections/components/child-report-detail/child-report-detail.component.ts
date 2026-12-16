@@ -416,16 +416,14 @@ export class ChildReportDetailComponent implements OnInit, OnDestroy {
   public history = signal<(LocalTransitionLog & { userName?: string })[]>([]);
   public isExporting = false;
 
-  /** Staff and customers export from here; the file is the parent's, which carries this child. */
+  /** Staff export from here at any stage, a customer once this report is approved or closed.
+   *  The file is the parent's, which carries this child. */
   public showExport = computed(() => {
     const status = this.cr()?.status;
-    const role = this.userRole().toUpperCase();
+    if (this.userRole().toUpperCase() !== APP_ROLES.CUSTOMER) return !!status;
     return (
-      (status === CHILD_REPORT_STATUSES.APPROVED ||
-        status === CHILD_REPORT_STATUSES.CLOSED) &&
-      (role === APP_ROLES.ADMIN ||
-        role === APP_ROLES.SUPERVISOR ||
-        role === APP_ROLES.CUSTOMER)
+      status === CHILD_REPORT_STATUSES.APPROVED ||
+      status === CHILD_REPORT_STATUSES.CLOSED
     );
   });
 
