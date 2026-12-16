@@ -10,8 +10,8 @@
  * `canonExport` decodes the workbook(s) with ExcelJS and compares cell text keyed by
  * address, per-sheet maxRow, and merges (plus filename/mimetype and, for zips, each
  * part). Decoding NEVER reads docProps timestamps or ZIP entry metadata, so the
- * ADR-0005 volatile bits are excluded by construction. See
- * docs/adr/0005-export-determinism-structural-only.md.
+ * volatile bits (timestamps) are excluded by construction. See
+ * docs/architecture/templates.md.
  *
  * Independent per-cell/ordering/token coverage lives in export.integration.spec.ts and
  * the unit Layer A spec (export-engine.equivalence.spec.ts); this pins mechanism + guards.
@@ -63,17 +63,13 @@ describe('Layer B — export engine structural behaviour + mutation guards [inte
   beforeAll(async () => {
     prisma = new PrismaService();
     await prisma.onModuleInit();
-    const revisionService = new RevisionService(prisma);
-    exportService = new ExportService(
-      prisma,
-      revisionService,
-      new LocalAttachmentStorage(),
-    );
+    const revisionService = new RevisionService();
+    exportService = new ExportService(prisma, new LocalAttachmentStorage());
     workflow = new InspectionReportWorkflowService(prisma, revisionService);
     reports = new InspectionReportsService(
       prisma,
       makeFilesServiceStub(),
-      new RevisionService(prisma),
+      new RevisionService(),
     );
   });
 

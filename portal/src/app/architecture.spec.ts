@@ -8,7 +8,7 @@
  *
  * Plus: no import cycles between files, and none between modules. This is a plain static scan of
  * the source (no build), so it runs with the unit tests and fails CI the moment a dependency
- * points the wrong way. See docs/architecture/module-boundaries.md.
+ * points the wrong way. See docs/architecture/overview.md.
  */
 import { existsSync, readdirSync, readFileSync } from 'fs';
 import { dirname, join, relative, resolve, sep } from 'path';

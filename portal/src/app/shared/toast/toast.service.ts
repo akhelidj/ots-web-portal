@@ -22,10 +22,6 @@ export class ToastService {
     this.addToast({ id: this.toastId++, message, title, type: 'success' });
   }
 
-  showInfo(message: string, title?: string) {
-    this.addToast({ id: this.toastId++, message, title, type: 'info' });
-  }
-
   showWarning(message: string, title?: string) {
     this.addToast({ id: this.toastId++, message, title, type: 'warning' });
   }

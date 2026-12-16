@@ -22,7 +22,7 @@ import {
   LocalChildReport,
   LocalSerialNumber,
 } from '@portal/core/offline/models/types';
-import { SectionSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
+import { SectionSchema } from '@portal/core/schemas/form-schema.types';
 import { TemplateFormDefinition } from '@portal/core/schemas/definition-to-form-schema';
 import {
   SerialTableColumn,
@@ -117,7 +117,7 @@ export class InspectionReportSerialsTableComponent {
   @Input() definition: TemplateFormDefinition | null = null;
 
   /**
-   * Spreadsheet-style entry (ADR-0016): when true, every matrix cell of an editable serial
+   * Spreadsheet-style entry: when true, every matrix cell of an editable serial
    * is edited in place — type, Tab/Enter, paste from Excel, fill down / right, undo.
    * False for customers and whenever the report's inspection data is not editable.
    */
@@ -142,7 +142,6 @@ export class InspectionReportSerialsTableComponent {
 
   protected readonly APP_ROLES = APP_ROLES;
   protected readonly SERIAL_STATUSES = SERIAL_STATUSES;
-  protected readonly SYNC_STATES = SYNC_STATES;
 
   // Column groups are derived once per distinct `sections` reference and cached, so
   // the template can read `columnGroups` freely (header twice + once per row) without
@@ -216,7 +215,7 @@ export class InspectionReportSerialsTableComponent {
     return this.historySerialIds.has(sn.id);
   }
 
-  // ───────────────────────── Spreadsheet-style grid (ADR-0016) ─────────────────────────
+  // ───────────────────────── Spreadsheet-style grid ─────────────────────────
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);

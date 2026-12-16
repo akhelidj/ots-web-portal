@@ -11,7 +11,7 @@ import { ReportStatistic } from '@portal/core/offline/models/types';
 /**
  * Statistic cards. The cards are COMPUTED from the report's serials by the
  * template's statistic rules (ADR-0015) — plus, on reports that predate them, the
- * free-entry statistics typed under ADR-0013, kept as history. A card that lists serials is
+ * free-entry statistics typed under ADR-0015, kept as history. A card that lists serials is
  * clickable and emits the statistic so the parent can open the serials modal; one without
  * is static. A manual statistic (typed, no rule) shows an input for those who may edit.
  * `variant` only changes the chrome (ops cards vs. the customer document grid).

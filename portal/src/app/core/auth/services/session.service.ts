@@ -1,5 +1,4 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
-import { ConnectivityService } from '@portal/core/offline/services/connectivity.service';
 
 import { DbService } from '@portal/core/offline/services/db.service';
 
@@ -25,8 +24,6 @@ export class SessionService {
   private readonly TOKEN_KEY = 'auth_token';
   private readonly REFRESH_TOKEN_KEY = 'refresh_token';
   private readonly PROFILE_KEY = 'session_profile';
-
-  private connectivity = inject(ConnectivityService);
   private dbService = inject(DbService);
 
   public readonly isAuthenticated = signal<boolean>(this.hasValidToken());
@@ -54,10 +51,6 @@ export class SessionService {
   public demandSignature(): void {
     this.signatureDemanded.set(true);
   }
-
-  public readonly canWorkOffline = computed(
-    () => !this.connectivity.isOnline() && this.isAuthenticated(),
-  );
 
   constructor() {
     const profile = this.getStoredProfile();

@@ -20,7 +20,7 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { FormSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
+import { FormSchema } from '@portal/core/schemas/form-schema.types';
 import {
   TemplateFormDefinition,
   definitionToFormSchema,
@@ -61,8 +61,7 @@ export class SerialInspectionReactiveFormComponent
   @Input() schemaKey = 'DRILL_PIPE_REPORT';
   @Input() isReadOnly = false;
   @Input() excludedDispositions: string[] = [];
-  // Phase B3: the report's template definition (from report.definitionJson).
-  // Present → build the form from it; null/undefined → legacy hardcoded schema.
+  // The report's template definition. Null or malformed: the form shows its empty state.
   @Input() definition: TemplateFormDefinition | null = null;
   /** Host-driven save-in-flight flag → Save button shows a disabled busy state. */
   @Input() isSaving = false;
@@ -99,7 +98,7 @@ export class SerialInspectionReactiveFormComponent
   private valueSub: Subscription | null = null;
 
   ngOnInit() {
-    // Phase D step 2b fallback switch: a present, well-formed definition → the
+    // A present, well-formed definition → the
     // engine-built schema; a null/undefined/malformed definition → the inert
     // EMPTY_SCHEMA + an explicit empty-state. It NEVER falls back to the drill-pipe
     // schema: doing so would render the wrong tool's form for a definition-less
@@ -130,7 +129,7 @@ export class SerialInspectionReactiveFormComponent
     // schema + form. resolveSchema/initForm otherwise run only in ngOnInit, so a definition
     // that lands late leaves `schemaUnavailable` stuck true and the empty-state showing —
     // "the template has no usable definition yet" — even though the report is fully defined
-    // (#2, hydration). The sibling header components derive their schema from a computed
+    //. The sibling header components derive their schema from a computed
     // signal and so are already reactive; this @Input-driven form was the outlier. Rebuild
     // FIRST, before the initialData branch, so a data change in the same pass patches the
     // freshly-built form rather than the stale one.

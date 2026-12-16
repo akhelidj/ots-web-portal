@@ -1,5 +1,5 @@
 /**
- * Pure helpers behind the spreadsheet-style serial grid (ADR-0016): reading / writing a
+ * Pure helpers behind the spreadsheet-style serial grid: reading / writing a
  * dotted field key inside an `inspectionJson`, turning typed or pasted text into a typed
  * cell value, TSV clipboard parsing / formatting (Excel-compatible), and the fill maths.
  * No Angular, no state — everything here is unit-tested on its own.

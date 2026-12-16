@@ -1,30 +1,14 @@
-# ADR-0002 — Optimistic concurrency everywhere
-
-**Status:** Accepted (standing decision)
-
-## Context
-
-The system is offline-first and multi-client: the same entity can be edited on a device
-and on the server concurrently. Pessimistic locks are impossible across the offline
-boundary.
+# ADR-0002: Optimistic concurrency
 
 ## Decision
 
-Every mutable entity uses **read-compare-then-guarded-write**. The client sends its
-last-known `version`; the server compares the freshly-read row (throws
-`ConflictException`) **and** re-checks inside the transaction with
-`updateMany({ where: { version } })`, throwing again if `count === 0`. Every successful
-write does `version + 1`. Applied uniformly to reports, transitions, serials, and
-approval batches. Anchors: `inspection-reports.service.ts:201,:252-265`;
-`inspection-report-workflow.service.ts:203,:354-365`; `serial-numbers.service.ts:298`.
+Every mutable record has a `version`. The server compares it with the client's, re-checks it
+in the transaction, and increments it. A stale write is a `409`.
 
-_Why not the alternatives:_ pessimistic locking is unavailable offline; last-write-wins
-loses data silently; field-level CRDT merge is complexity the domain doesn't need.
+## Why
 
-## Consequences
+Devices edit offline, so locking is impossible, and last write wins would lose data.
 
-Stale writes are rejected deterministically as a 409; the double-check closes the
-read-write (TOCTOU) race. Costs: reject-on-stale means **no automatic merge** — a
-conflicted offline edit surfaces as CONFLICT and is currently discarded on resolution
-(KNOWN-ISSUES #1, #2). The pattern is a standing contract: any new mutable entity must
-carry `version` and honor both checks, or it silently loses the guarantee.
+## Cost
+
+No automatic merge. The user resolves a conflict. New mutable records must follow the pattern.

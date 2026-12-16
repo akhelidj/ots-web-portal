@@ -1,49 +1,10 @@
 /**
- * Equivalence harness — STEP 1 of the definition-driven REWORK rules consumer.
- * (Design & plan: docs/architecture/rework-rules-consumer.md; decision: docs/adr/0010.)
+ * The rework rule interpreter proven against a frozen copy of the imperative method it replaced
+ * (`api/test/rework-imperative-oracle.ts`). (Decision: docs/adr/0010-follow-up-reports.md.)
  *
- * WHAT THIS IS — and IS NOT (yet):
- * This file builds ONLY the proof harness. There is NO interpreter here. Its job is
- * the plumbing the eventual method-vs-interpreter equivalence proof will stand on:
- *
- *   1. snapshotReworkState() — given a seeded DB state, capture everything the
- *      design doc's proof depends on about the REWORK child of one report:
- *      child existence, status, version, reportNumber, and per serial-row membership
- *      (keyed by the STABLE serial string — see below) whether the row's
- *      inspectionData is PRESERVED (non-null) or BLANK (null), plus its disposition.
- *   2. diffReworkSnapshots() — a pure comparison of two such snapshots, returning a
- *      list of human-readable differences ([] === identical).
- *
- * The authority under test is the FROZEN IMPERATIVE ORACLE (api/test/rework-imperative-oracle.ts)
- * — a standalone, independent copy of the imperative syncReworkChildReport body as it stood
- * before retirement. The live imperative body has since been deleted (location 4 of the
- * drill-pipe hardcode retirement); the definition-driven interpreter is now the SOLE live
- * path, and the service's NULL arm throws a 412 precondition. The oracle was proven
- * byte-identical to the live body before deletion, so "interpreter reproduces the oracle"
- * is exactly "interpreter reproduces the retired method". This harness proves the diff is honest.
- *
- * WHY MEMBERSHIP IS KEYED BY SERIAL STRING, NOT serialNumberId:
- * The eventual proof compares two INDEPENDENT runs against independently-seeded state
- * (rework-rules-consumer.md, open question 2 — avoid shared-mutable-state bleed by not
- * running both against the same rows). Independent seeds mint different serialNumber
- * UUIDs, so raw ids never match across runs. The serial STRING is the stable business
- * identity of a serialNumberId; keying on it makes snapshots comparable across runs
- * while still capturing exactly "which serials are linked".
- *
- * SELF-VALIDATION (a harness that cannot fail is as useless as a proof that cannot):
- *   CHECK 1  — same behavior ⇒ EMPTY diff, no false positives. Two identical
- *              independent runs (both first-syncs ⇒ both version 1) produce byte-for-byte
- *              equal snapshots on a non-trivial state (child present, correct membership,
- *              generated reportNumber). diff === [].
- *   CHECK 1b — HONEST FINDING: a same-report re-sync is NOT version-idempotent.
- *              syncReworkChildReport bumps version on every call once the child exists
- *              (child-reports.service.ts:133-138, unconditional on membership change —
- *              rework-rules-consumer.md scenario 7). So re-syncing the SAME report is
- *              the wrong idempotency notion; the diff correctly ISOLATES exactly the
- *              version bump and nothing else. This is why CHECK 1 uses independent runs.
- *   CHECK 2  — different behavior ⇒ NON-EMPTY diff. Child present vs absent from real
- *              syncs, plus membership and preserved-vs-blank granularity on the pure
- *              diff function.
+ * Both run on independent seeds and their resulting child reports are compared. Membership is
+ * keyed by serial text, because ids differ between seeds. A re-sync of an existing child bumps
+ * its version every time, so idempotency is not checked by re-syncing one report.
  */
 import { PreconditionFailedException } from '@nestjs/common';
 import {
@@ -77,7 +38,7 @@ const DRILL_PIPE_DEFINITION = JSON.parse(
 const DRILL_PIPE_RULES = DRILL_PIPE_DEFINITION.rules;
 
 // ---------------------------------------------------------------------------
-// Snapshot shape — exactly the dimensions rework-rules-consumer.md's proof asserts.
+// Snapshot shape: the dimensions the proof asserts.
 // ---------------------------------------------------------------------------
 interface MemberSnapshot {
   /** Stable business identity of the linked serialNumberId (see header). */
@@ -384,7 +345,7 @@ describe('REWORK rules-consumer equivalence harness [integration]', () => {
   //
   // Independent seeds are MANDATORY: the version-bump non-idempotency (CHECK 1b) means a
   // shared second run would show version drift that is a sequencing artifact, not a real
-  // path difference (rework-rules-consumer.md open question 2). Membership keyed by serial
+  // path difference . Membership keyed by serial
   // STRING already bridges the differing serialNumber UUIDs across the two seeds.
   //
   // The ENTIRE scenario — including any setup syncs and cross-sync mutations — runs on the

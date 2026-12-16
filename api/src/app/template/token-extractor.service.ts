@@ -6,11 +6,11 @@ import {
 } from '../export/mappings/xlsx-token-engine';
 
 /**
- * Phase D step 1 — api-side token extractor.
+ * Token extractor.
  *
  * The INVERSE of the export token engine: the engine expands `{{token}}` markers
  * into per-row cells; this reads the tokens back OUT of an uploaded workbook so a
- * (future) authoring UI can describe each one. Read-only — parses bytes, returns a
+ * authoring UI can describe each one. Read-only — parses bytes, returns a
  * list, mutates nothing.
  *
  * It reuses the export engine's shared-string helpers VERBATIM (imported, not

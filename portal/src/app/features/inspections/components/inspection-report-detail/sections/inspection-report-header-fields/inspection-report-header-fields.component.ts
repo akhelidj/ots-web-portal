@@ -3,13 +3,12 @@ import {
   Component,
   Input,
   computed,
-  effect,
   input,
   output,
   signal,
   ChangeDetectionStrategy,
 } from '@angular/core';
-import { FormSchema } from '@portal/core/schemas/drill-pipe-v1.schema';
+import { FormSchema } from '@portal/core/schemas/form-schema.types';
 import {
   TemplateFormDefinition,
   definitionToFormSchema,
@@ -62,7 +61,7 @@ export class InspectionReportHeaderFieldsComponent {
    * Customer document surface flag. Default `false` is the ops Specs tab; `true`
    * is the customer Specifications section. It flows down to the system-field-row,
    * where a customer sees value-only rows (no "System" marker, no source note).
-   * Both surfaces share the same field grid and typography (Manrope).
+   * Both surfaces share the same field grid and typography (Geist).
    */
   isCustomer = input<boolean>(false);
 
@@ -118,9 +117,6 @@ export class InspectionReportHeaderFieldsComponent {
 
   /** Whether there is anything to render, so a host can omit its section when there is not. */
   public readonly hasContent = output<boolean>();
-  private readonly emitContent = effect(() =>
-    this.hasContent.emit(!this.definitionMissing() && !this.noHeaderFields()),
-  );
 
   /**
    * Display string for a field's value, coerced generically (no field-name coupling):

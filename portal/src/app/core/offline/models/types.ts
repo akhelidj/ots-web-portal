@@ -35,22 +35,17 @@ export interface LocalInspectionReport {
   templateKey: string;
   templateVersion: number;
   templateHash: string;
-  // Phase B3: the template's structured definition, embedded in the
-  // GET /inspection-reports payload (null for every report until cutover). Drives
-  // the definition-driven inspection form; absent/null → legacy hardcoded schema.
+  // The template's definition, sent with the report list and detail; drives the inspection form.
+  // Absent or null: the form is empty.
   definitionJson?: unknown | null;
   // Derived server-side (detail payload only): the inspector's NAME — the user behind the
   // most recent action taken during IN_INSPECTION. Resolved by the API so every role sees
   // it (the local user cache is admin-only). Absent until the detail has been pulled.
   inspectorName?: string | null;
   version: number;
-  // Phase D step 3 — the generic, definition-keyed header store (fieldKey -> value)
-  // is the sole header-field carrier. The generic header edit writes header-scope
-  // values here as one map; the effective header view reads them directly. The
-  // legacy named columns were retired with their backend columns.
+  // Header values (field key to value).
   headerData?: Record<string, unknown> | null;
-  // Free-entry statistics (label + value + optional serials) — replaces the former
-  // computed outcome KPIs. Written as a whole list through the report-update path.
+  // Free-entry statistics (label, value, serials), written as a whole list.
   statistics?: ReportStatistic[] | null;
   attachments?: Attachment[];
   syncState?: 'PENDING' | 'SYNCED' | 'CONFLICT' | 'ERROR';
@@ -146,11 +141,6 @@ export interface OutboxItem {
   status: OutboxStatus;
   attemptCount: number;
   lastError: string | null;
-}
-
-export interface MetaRecord {
-  key: string;
-  value: unknown;
 }
 
 export interface LocalTransitionLog {

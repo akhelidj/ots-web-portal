@@ -61,12 +61,12 @@ describe('Revision-snapshot engine (foundation baseline) [integration]', () => {
     await prisma.onModuleInit();
 
     // REAL RevisionService this time — its output is exactly what we assert.
-    const revisionService = new RevisionService(prisma);
+    const revisionService = new RevisionService();
     workflow = new InspectionReportWorkflowService(prisma, revisionService);
     reports = new InspectionReportsService(
       prisma,
       makeFilesServiceStub(),
-      new RevisionService(prisma),
+      new RevisionService(),
     );
   });
 
@@ -266,7 +266,7 @@ describe('Revision-snapshot engine (foundation baseline) [integration]', () => {
     );
   });
 
-  it('batch auto-approval takes the same first-approval snapshot as the direct transition (KNOWN-ISSUES #19)', async () => {
+  it('batch auto-approval takes the same first-approval snapshot as the direct transition', async () => {
     const { tenant, reportId } = await driveToInInspectionWithSerial();
     const serials = await prisma.serialNumber.findMany({
       where: { inspectionReportId: reportId },

@@ -1,5 +1,5 @@
 /**
- * Region path byte-unchanged proof (DB-free, engine-level, ADR-0005 structural).
+ * Region path byte-unchanged proof (DB-free, engine-level, structural).
  *
  * The flat-template engine change (region-optional engineMap) must NOT perturb the
  * existing single-region drill-pipe export. "The suites still pass" is not enough —

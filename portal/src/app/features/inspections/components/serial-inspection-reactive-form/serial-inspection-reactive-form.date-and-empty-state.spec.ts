@@ -1,5 +1,5 @@
 /**
- * Phase D step 2b — decisive DOM proofs for the form component:
+ * decisive DOM proofs for the form component:
  *
  *   1. `date` render branch: a `type:'date'` item field renders a NATIVE date control
  *      (`<input type="date">`) that is form-bound — not the blank fall-through the
@@ -10,10 +10,7 @@
  *        - a report WITH a non-null definition (the committed drill-pipe definition)
  *          still renders its real form — NOT the empty-state;
  *        - a report with NO usable definition (null / malformed) renders the explicit
- *          empty-state and renders ZERO form controls — NOT the drill-pipe schema.
- *      MUTATION GUARD: repoint the ngOnInit fallback back at DRILL_PIPE_V1_SCHEMA and the
- *      "renders zero controls" assertions go RED (drill-pipe inputs appear) — so the
- *      empty-state proof is non-vacuous.
+ *          empty-state and renders ZERO form controls — with no built-in fallback.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -140,8 +137,7 @@ describe('SerialInspectionReactiveForm — date branch + empty-state fallback', 
           el.querySelector('[data-testid="form-unavailable"]'),
         ).not.toBeNull();
 
-        // Decisive + mutation-guarded: NO form controls render. Were the fallback the
-        // drill-pipe schema, dozens of inputs/selects would appear here → RED.
+        // No form controls render.
         expect(el.querySelectorAll('input, select').length).toBe(0);
         expect(el.querySelector('#body_emiResult')).toBeNull();
         expect(Object.keys(c.formGroup.controls).length).toBe(0);

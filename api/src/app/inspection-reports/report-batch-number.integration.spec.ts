@@ -55,7 +55,7 @@ describe('report equipment batch numbers [integration]', () => {
     reports = new InspectionReportsService(
       prisma,
       makeFilesServiceStub(),
-      new RevisionService(prisma),
+      new RevisionService(),
     );
     equipment = new EquipmentService(prisma);
   });

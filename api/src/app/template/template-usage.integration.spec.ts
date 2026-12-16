@@ -48,7 +48,7 @@ describe('Template list report counts [integration]', () => {
     reports = new InspectionReportsService(
       prisma,
       makeFilesServiceStub(),
-      new RevisionService(prisma),
+      new RevisionService(),
     );
   });
   afterAll(async () => {

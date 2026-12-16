@@ -1,44 +1,36 @@
 import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { AppRole } from '@portal/core/constants/app.constants';
+import { HelpCardComponent } from '@portal/features/help/components/help-card/help-card.component';
 
 @Component({
   selector: 'app-help-account-settings-section',
   standalone: true,
+  imports: [HelpCardComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
-    <section
-      class="rounded-2xl border border-neutral-200 bg-white p-6 sm:p-8 shadow-sm"
-    >
-      <p class="text-xs uppercase tracking-[0.1em] text-neutral-500">Account</p>
-      <h2 class="mt-2 text-xl tracking-tight text-neutral-900">
-        Settings and access hygiene
-      </h2>
-      <ul class="mt-4 space-y-2 text-sm text-neutral-700">
+    <app-help-card eyebrow="Account" title="Sign in and settings">
+      <ul class="space-y-2">
         <li>
-          <strong>Profile:</strong> Update your personal information and adjust
-          workspace preferences from the Settings screen.
+          <strong>Password:</strong> accounts are created by an Admin with a
+          temporary password, to change at first sign in (8 characters minimum).
+          Change it later in Settings.
         </li>
-        @if (
-          role === 'INSPECTOR' || role === 'SUPERVISOR' || role === 'ADMIN'
-        ) {
+        <li>
+          <strong>Forgot password:</strong> there is no self-service link: ask
+          an Admin.
+        </li>
+        @if (role !== 'CUSTOMER' && role !== 'RECEIVER') {
           <li>
-            <strong>My Signature:</strong> Draw your signature once under "My
-            Signature" and use "Replace signature" to change it. New submissions
-            and approvals use the current one; reports already submitted keep
-            the signature they were submitted with. Requires a connection.
+            <strong>My Signature:</strong> draw it in Settings and use Replace
+            signature to change it. Needs a connection.
           </li>
         }
         <li>
-          <strong>Security:</strong> Change your password and verify your secure
-          session integrity.
-        </li>
-        <li>
-          <strong>Permissions:</strong> Your account role ({{ role }}) is
-          statically assigned by administrators. Contact them for escalated
-          access needs.
+          <strong>Settings:</strong> connection status, Compact View and
+          password.
         </li>
       </ul>
-    </section>
+    </app-help-card>
   `,
 })
 export class HelpAccountSettingsSectionComponent {

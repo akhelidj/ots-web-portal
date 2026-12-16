@@ -35,11 +35,7 @@ export type GateOutcome =
       missingRequiredFields: Record<string, string[]>;
     };
 
-/**
- * Dotted-path walk — IDENTICAL semantics to the legacy inline reduce, including
- * the `acc ?`-guard that short-circuits on a falsy intermediate node (a missing
- * section object yields `undefined`).
- */
+/** Dotted-path read; a missing level yields `undefined`. */
 export function walk(data: unknown, path: string): unknown {
   return path
     .split('.')
@@ -136,13 +132,7 @@ export function engineGate(
   return finalize(missingDispositionSerials, missingRequiredFields);
 }
 
-/**
- * The ONLY place a VALIDATION_FAILED response body is constructed. Both gates
- * funnel their outcome through here, so the two paths cannot differ in HTTP
- * shape, message, or key order — only in the data arrays. This is what makes the
- * "byte-for-byte identical error contract" guarantee structural rather than
- * incidental.
- */
+/** The only place a VALIDATION_FAILED body is built. */
 export function enforce(outcome: GateOutcome): void {
   if (outcome.status === 'empty') {
     throw new BadRequestException({

@@ -25,7 +25,7 @@ describe('Report statistics [integration]', () => {
     service = new InspectionReportsService(
       prisma,
       makeFilesServiceStub(),
-      new RevisionService(prisma),
+      new RevisionService(),
     );
   });
 

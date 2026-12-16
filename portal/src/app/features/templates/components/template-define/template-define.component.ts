@@ -57,28 +57,11 @@ import type {
 } from '@portal/core/statistics/statistic-rules';
 
 /**
- * Phase D — the Define-Template wizard, reshaped to a fixed FOUR-step flow that mirrors
- * how a workbook is actually structured:
- *
- *   Detect Tokens → Metadata → Serial → Review & Save.
- *
- * Every template now has a repeating serial region (there is no flat authoring here), so
- * the old Layout/Region steps and the `hasRepeatingRows` discriminator are gone. SCOPE is
- * DERIVED from which step claims a token: a token included on the Header step exports as a
- * `header` field; every other token is a `serial` (`item`) field. The serial's own token —
- * the one whose value is the serial NUMBER written into each repeating row — is designated
- * by a per-token ROLE (`serialNumber`) rather than a separate marker picker, exactly as the
- * three header roles (inspector/supervisor/inspectionDate) designate system-owned header
- * fields. `buildDto` reads the `serialNumber`-roled token and sends it as `region.marker`.
- *
- * SUBMIT-AND-SURFACE is unchanged: the server gate is the sole authority on the semantic
- * checks; the only client niceties are per-step validity predicates (ONE source of truth)
- * that gate "Next" and that `submit()` reuses.
- *
- * ZONELESS: async-set state (the token load, the submit result) is held in SIGNALS so the
- * scheduler re-renders when it settles. The `[(ngModel)]` row fields stay plain — they
- * change through DOM events, which already notify the zoneless scheduler; the derived row
- * lists are METHODS (not computeds) so they reflect in-place ngModel edits on every CD pass.
+ * The Define-Template wizard: Detect tokens, Metadata, Serial, (Statistics), Follow-up, Review.
+ * A token taken by the Metadata step is a `header` field; the others are serial (`item`) fields.
+ * The serial number's token is chosen by the `serialNumber` role and sent as `region.marker`.
+ * The server is the authority on validity; the per-step checks only gate "Next" and Save.
+ * State set after an async call is held in signals (the app is zoneless).
  */
 
 /** The repeating region's id — an internal constant (the API ignores `region.id`). */
@@ -108,11 +91,10 @@ const HEADER_FIELD_TYPES: OpsFieldType[] = [
 /** The child report types a rework rule may upsert (mirrors the API's ChildReportType). */
 const CHILD_REPORT_TYPES: ChildReportTypeChoice[] = ['REWORK', 'SCRAP', 'HOLD'];
 
-/** The system roles a HEADER field may carry, shown in the Header step's Role select. All
- *  ten are MANDATORY: a definition cannot be saved until every one is mapped to a token (the
- *  server enforces the same via check 4c `roles-mandatory`). `inspectorSignature` /
- *  `supervisorSignature` mark where the inspector's / approving supervisor's account signature
- *  is placed at export — ops picks the token name. */
+/**
+ * The system roles of a header field. All ten are required to save a definition (server check
+ * `roles-mandatory`). The signature roles mark where the frozen signature pictures go.
+ */
 export const HEADER_ROLE_OPTIONS: { value: FieldRole; label: string }[] = [
   { value: 'customer', label: 'Customer' },
   { value: 'reportNumber', label: 'Report number' },
@@ -241,7 +223,6 @@ export class TemplateDefineComponent implements OnInit {
   public readonly fieldTypes = FIELD_TYPES;
   public readonly headerFieldTypes = HEADER_FIELD_TYPES;
   public readonly childReportTypes = CHILD_REPORT_TYPES;
-  public readonly headerRoleOptions = HEADER_ROLE_OPTIONS;
   public readonly aggregateOptions = AGGREGATE_OPTIONS;
   public readonly opLabels = OP_LABELS;
   public readonly typeLabel = fieldTypeLabel;
@@ -275,7 +256,7 @@ export class TemplateDefineComponent implements OnInit {
   public displayName = '';
   public reworkEnabled = false;
   /** Which serials raise the follow-up report — the SAME condition list as a statistic's
-   *  (ADR-0017), edited by the same shared editor in the Follow-up step. */
+   *  (ADR-0010), edited by the same shared editor in the Follow-up step. */
   public reworkDraft: StatisticDraft = emptyDraft();
   /** The sheet holds ONE serial: export emits one file per serial (`region.singleSerial`). */
   public singleSerial = false;
@@ -292,7 +273,7 @@ export class TemplateDefineComponent implements OnInit {
 
   // READ-ONLY recap mode. A defined template (definitionJson already saved) opens straight
   // to the recap with no route into the authoring steps — re-definition is a hard block
-  // (#6). A signal because it is set after the async load settles (zoneless: the write
+  //. A signal because it is set after the async load settles (zoneless: the write
   // schedules the CD pass that renders the recap); the recap's data derives from the same
   // `rows()` signal + scalar fields that authoring uses, hydrated from the STORED definition.
   public readonly readOnly = signal(false);
@@ -312,9 +293,7 @@ export class TemplateDefineComponent implements OnInit {
   /** Set when the wizard was pre-filled from an earlier version (its version number). */
   public readonly prefilledFromVersion = signal<number | null>(null);
 
-  // ---------------------------------------------------------------------------
-  // Wizard navigation — a fixed four-step sequence.
-  // ---------------------------------------------------------------------------
+  // Wizard navigation.
 
   public readonly currentStep = signal(0);
 
@@ -397,7 +376,7 @@ export class TemplateDefineComponent implements OnInit {
     }
   }
 
-  /** The eight system roles with whether each is mapped yet — drives the checklist. */
+  /** The header roles and whether each is mapped, for the checklist. */
   public roleChecklist(): { label: string; assigned: boolean }[] {
     const missing = new Set(this.missingHeaderRoles());
     return HEADER_ROLE_OPTIONS.map((o) => ({
@@ -423,7 +402,7 @@ export class TemplateDefineComponent implements OnInit {
     this.isLoading.set(true);
     this.loadError.set('');
     try {
-      // #6 — decide defined-vs-undefined FIRST, from the authoritative stored definition
+      // decide defined-vs-undefined FIRST, from the authoritative stored definition
       // (server read), not from a re-extracted-token guess. A defined template becomes a
       // read-only recap hydrated from what was SAVED; an undefined one keeps today's full
       // authoring flow, unchanged.
@@ -475,7 +454,7 @@ export class TemplateDefineComponent implements OnInit {
   }
 
   /**
-   * DEFINED-STATE detection (#6.1). The stored `definitionJson` is the API's built
+   * DEFINED-STATE detection. The stored `definitionJson` is the API's built
    * CandidateDefinition; a real definition always carries at least one field (the engine
    * rejects an empty one at the gate). We test the actual shape — a non-empty `fields[]` —
    * rather than trusting a bare truthy check, so an empty/garbled `{}` still reads as
@@ -618,7 +597,7 @@ export class TemplateDefineComponent implements OnInit {
   }
 
   /** Reverse-map the stored rework rule (`rules[0]`, the interpreter's `when`/`then` shape)
-   *  back onto the Follow-up step. Both stored triggers load: the condition list (ADR-0017)
+   *  back onto the Follow-up step. Both stored triggers load: the condition list (ADR-0010)
    *  and the original single `field eq value` (shown as one "is" condition). Absent or
    *  malformed -> no rule. */
   private hydrateRework(def: StoredDefinition): void {
@@ -853,7 +832,7 @@ export class TemplateDefineComponent implements OnInit {
   }
 
   /**
-   * #1 — the header roles offered in a given row's Role select: every role NOT already
+   * the header roles offered in a given row's Role select: every role NOT already
    * assigned to ANOTHER header field, PLUS this row's own current role (so it stays shown
    * and selectable). Role uniqueness is already enforced on change (onRoleChange), but
    * hiding taken roles up front keeps the dropdown honest — an author never picks a role
@@ -909,15 +888,12 @@ export class TemplateDefineComponent implements OnInit {
   // Per-step validity — ONE source of truth (gates "Next"; `submit()` reuses these).
   // ---------------------------------------------------------------------------
 
-  /** The six mandatory header roles (from the Role select) — every one must be mapped to an
-   *  included header field before a definition can be saved. Mirrors the server's check 4c. */
+  /** The mandatory header roles; each must be mapped to an included header field. */
   private readonly mandatoryHeaderRoles: FieldRole[] = HEADER_ROLE_OPTIONS.map(
     (o) => o.value,
   );
 
-  /** Header roles not yet assigned to any included header field — empty means all six are
-   *  mapped. A METHOD so it reflects in-place role edits every CD pass (zoneless-safe: no
-   *  post-await signal write, the row state IS the source). */
+  /** Header roles not yet assigned; empty means all are mapped. */
   public missingHeaderRoles(): FieldRole[] {
     const assigned = new Set(
       this.headerRows()
@@ -927,8 +903,7 @@ export class TemplateDefineComponent implements OnInit {
     return this.mandatoryHeaderRoles.filter((role) => !assigned.has(role));
   }
 
-  /** The human labels of the still-unassigned header roles, comma-joined — for the inline
-   *  warning and the submit-time message (one source of truth for the role names). */
+  /** Labels of the unassigned roles, for the warning and the submit message. */
   public missingHeaderRoleLabels(): string {
     return this.missingHeaderRoles()
       .map(
@@ -938,10 +913,7 @@ export class TemplateDefineComponent implements OnInit {
       .join(', ');
   }
 
-  /** Header step: every INCLUDED header field needs a label — this gates leaving the
-   *  Metadata step. The all-six-roles mandate is a SAVE invariant (see `canSave`), NOT a
-   *  per-step gate: an author can move between steps while still assigning roles; only the
-   *  final Save (and the server's `roles-mandatory` check) requires all six. */
+  /** Every included header field needs a label. Missing roles only block Save, not navigation. */
   public headerStepValid(): boolean {
     return this.headerRows().every(
       (r) => !!r.label.trim() && !this.needsTool(r),
@@ -1200,9 +1172,7 @@ export class TemplateDefineComponent implements OnInit {
     return null;
   }
 
-  /** The client-checkable minimum for a Save — the per-step label predicates PLUS the
-   *  all-six-header-roles mandate (mirrors the server's `roles-mandatory` gate, check 4c).
-   *  The SERVER gate stays the sole authority on the full semantic checks. */
+  /** The client-side minimum for Save: the step checks plus all header roles. */
   public canSave(): boolean {
     return (
       this.headerStepValid() &&
@@ -1287,7 +1257,7 @@ export class TemplateDefineComponent implements OnInit {
   }
 
   public async submit(): Promise<void> {
-    // #6.3 — a defined template is read-only: no save path exists in this mode. Defence in
+    // a defined template is read-only: no save path exists in this mode. Defence in
     // depth behind the hidden nav (and the server's own PUT guard); re-shaping a form means
     // uploading a new template, not re-defining this one.
     if (this.readOnly()) return;

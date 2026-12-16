@@ -24,7 +24,6 @@ export class DataHydrationService {
     inject(DATA_HYDRATION_SOURCES, { optional: true }) ?? [];
 
   private activeHydration: Promise<void> | null = null;
-  private intervalId: number | null = null;
 
   constructor() {
     effect(() => {
@@ -43,7 +42,7 @@ export class DataHydrationService {
     window.addEventListener('focus', this.handleWindowFocus);
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
 
-    this.intervalId = window.setInterval(() => {
+    window.setInterval(() => {
       if (document.hidden) {
         return;
       }

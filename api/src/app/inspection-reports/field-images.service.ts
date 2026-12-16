@@ -119,29 +119,6 @@ export class FieldImagesService {
     return { id: imageId };
   }
 
-  /** The bytes of the pictures with these ids on this report (ids from elsewhere are ignored). */
-  async load(
-    tenantId: string,
-    reportId: string,
-    ids: string[],
-  ): Promise<Map<string, { bytes: Buffer; contentType: string }>> {
-    const out = new Map<string, { bytes: Buffer; contentType: string }>();
-    if (ids.length === 0) return out;
-    const report = await this.prisma.inspectionReport.findFirst({
-      where: { id: reportId, tenantId },
-      select: { id: true, tenantId: true, customerId: true },
-    });
-    if (!report) return out;
-    const rows = await this.prisma.fieldImage.findMany({
-      where: { id: { in: ids }, inspectionReportId: reportId, tenantId },
-    });
-    for (const row of rows) {
-      const bytes = await this.storage.get(this.ref(report, row.id));
-      if (bytes) out.set(row.id, { bytes, contentType: row.contentType });
-    }
-    return out;
-  }
-
   private ref(
     report: { id: string; tenantId: string; customerId: string | null },
     imageId: string,

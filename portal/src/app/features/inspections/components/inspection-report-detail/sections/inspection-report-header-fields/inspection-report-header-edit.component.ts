@@ -21,7 +21,7 @@ import {
 import {
   FieldSchema,
   FormSchema,
-} from '@portal/core/schemas/drill-pipe-v1.schema';
+} from '@portal/core/schemas/form-schema.types';
 import {
   TemplateFormDefinition,
   definitionToFormSchema,

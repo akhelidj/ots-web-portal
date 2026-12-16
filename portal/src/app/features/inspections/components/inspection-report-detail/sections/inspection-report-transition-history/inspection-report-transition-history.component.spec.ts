@@ -1,5 +1,5 @@
 /**
- * Transition-history timeline marker, DOM-level (#8) — rendered in the real zoneless DOM via
+ * Transition-history timeline marker, DOM-level — rendered in the real zoneless DOM via
  * autoDetectChanges() + whenStable(), no manual detectChanges(). Asserts the reshaped marker:
  * a SQUARED badge (radius 0, `rounded-none`), NO glow/pulse shadow on ANY status (the old
  * per-status `shadow-[0_0_6px_…]` literals are gone), with the per-status fill semantics kept

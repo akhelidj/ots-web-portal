@@ -1,18 +1,6 @@
 import { Snapshot } from '../../common/inspection-data.types';
 
-/**
- * Bespoke "computed" export values — derivations that are inherently engine code
- * (date formatting, transition-log traversal), not part of a template
- * definition's generalizable token vocabulary (Phase A established `computed` as
- * an engine-side allow-list).
- *
- * These are SHARED by both the legacy drill-pipe token computation
- * (`legacyGlobalTokens`) and the definition-driven engine
- * (`export-engine.ts` COMPUTED registry), so the two paths cannot diverge on the
- * derivation itself — only on the WIRING (which token maps to which computed
- * name), which the equivalence + mutation-guard specs pin. Moved VERBATIM from
- * the pre-B2 `mapDrillPipeReportV1`.
- */
+/** Export values computed in code: dates and names taken from the transition log. */
 
 /** `{{reportDate}}` — updatedAt (else createdAt) via toLocaleDateString, else 'N/A'. */
 export function deriveReportDate(h: Snapshot['header']): string {

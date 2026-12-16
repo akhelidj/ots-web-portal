@@ -9,7 +9,7 @@
  * return shape (filename/mimetype), approval gating, serial ordering, chunking→zip
  * boundary, revision resolution, and token substitution into cells. Foundation
  * behavior that must stay unchanged. Stable/untagged — not a known bug. See
- * docs/adr/0005-export-determinism-structural-only.md for the determinism scoping.
+ * docs/architecture/templates.md for the determinism scoping.
  *
  * STRATEGY (confirmed): structural assertions on the DECODED workbook — never a
  * golden-file, byte, or hash comparison. The xlsx is a zip of OOXML that embeds
@@ -80,17 +80,13 @@ describe('Deterministic xlsx export (foundation baseline) [integration]', () => 
     prisma = new PrismaService();
     await prisma.onModuleInit();
 
-    const revisionService = new RevisionService(prisma);
-    exportService = new ExportService(
-      prisma,
-      revisionService,
-      new LocalAttachmentStorage(),
-    );
+    const revisionService = new RevisionService();
+    exportService = new ExportService(prisma, new LocalAttachmentStorage());
     workflow = new InspectionReportWorkflowService(prisma, revisionService);
     reports = new InspectionReportsService(
       prisma,
       makeFilesServiceStub(),
-      new RevisionService(prisma),
+      new RevisionService(),
     );
   });
 
@@ -129,7 +125,7 @@ describe('Deterministic xlsx export (foundation baseline) [integration]', () => 
     // BEFORE approval so the first-approval snapshot captures them. Does not touch
     // `version`, so the transition chain below still starts from version 1.
     //
-    // Phase D step 3 — the header fields are seeded into the generic `headerData`
+    // the header fields are seeded into the generic `headerData`
     // store (not the retired named columns); `reportNumber` stays a real metadata
     // column. This is a DATA-SOURCE move only: the assertions below read the same
     // HEADER_SEED values, which now reach the export via headerData → snapshot.header

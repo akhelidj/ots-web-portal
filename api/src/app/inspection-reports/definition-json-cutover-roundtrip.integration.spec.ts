@@ -83,7 +83,7 @@ describe('definitionJson cutover round-trip equivalence [integration]', () => {
     service = new InspectionReportsService(
       prisma,
       makeFilesServiceStub(),
-      new RevisionService(prisma),
+      new RevisionService(),
     );
   });
 

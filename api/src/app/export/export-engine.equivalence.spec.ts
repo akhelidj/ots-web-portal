@@ -35,8 +35,8 @@ import {
 // Self-contained: inlines its own deriveReportDate/deriveActors so it shares no
 // helper with the engine path. Do NOT refactor these to call shared machinery —
 // their whole value is being an INDEPENDENT oracle. Frozen as of the legacy-export
-// retirement; the "undefined"/"[object Object]" quirks (KNOWN-ISSUES #13/#14) are
-// preserved deliberately.
+// retirement; it still carries the old "undefined"/"[object Object]" output for
+// name-less entries, which the engine no longer produces.
 // ============================================================================
 
 interface LegacyHeader {
@@ -336,7 +336,7 @@ describe('Layer A — global (header) token equivalence: engine == frozen golden
     expect(engine['{{methods}}']).toBe('MPI, UT');
   });
 
-  // KNOWN-ISSUES #13/#14 fixed: malformed entries no longer leak \"undefined\"/\"[object Object]\".
+  // Malformed entries no longer leak \"undefined\"/\"[object Object]\".
   it('G1b malformed equipment/method entries degrade gracefully', () => {
     const { engine } = g(
       makeHeader({

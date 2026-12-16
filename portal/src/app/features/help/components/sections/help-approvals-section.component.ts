@@ -1,62 +1,52 @@
 import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { AppRole } from '@portal/core/constants/app.constants';
+import { HelpCardComponent } from '@portal/features/help/components/help-card/help-card.component';
 
 @Component({
   selector: 'app-help-approvals-section',
   standalone: true,
+  imports: [HelpCardComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
-    <section
-      class="rounded-2xl border border-neutral-200 bg-white p-6 sm:p-8 shadow-sm"
-    >
-      <p class="text-xs uppercase tracking-[0.1em] text-neutral-500">
-        Approvals
-      </p>
-      <h2 class="mt-2 text-xl tracking-tight text-neutral-900">
-        Batch review and approval workflow
-      </h2>
-      <ul class="mt-4 space-y-2 text-sm text-neutral-700">
-        @if (role === 'INSPECTOR' || role === 'ADMIN') {
-          <li>
-            <strong>Submission:</strong> Select inspected serials in the Pipes
-            tab and submit them as a batch. Only inspected, not yet submitted
-            serials can be selected.
-          </li>
-          <li>
-            <strong>Returned items:</strong> A returned serial comes back to you
-            with the reviewer's notes; fix it and submit it again.
-          </li>
-        }
+    <app-help-card eyebrow="Approvals" title="Submitting and approving">
+      <ul class="space-y-2">
+        <li>
+          <strong>Submit:</strong> tick the pipes that are ready and submit them
+          as a batch, all at once or a few at a time.
+        </li>
+        <li>
+          <strong>Required:</strong> every required field and the decision must
+          be filled, otherwise submission and approval are refused.
+        </li>
+        <li>
+          <strong>Locked:</strong> a submitted pipe cannot be changed unless it
+          is returned.
+        </li>
         @if (role === 'SUPERVISOR' || role === 'ADMIN') {
           <li>
-            <strong>Review:</strong> The Approvals tab lists submitted batches
-            (marked as coming from the parent or a child report). Tick the
-            serials you want and choose Approve or Return.
+            <strong>Review:</strong> in the Approvals tab, approve or return all
+            or part of a batch. A return needs a reason.
           </li>
           <li>
-            <strong>Returning:</strong> A return needs a reason. It is stored as
-            a return note on each serial.
+            <strong>Your signature:</strong> approving applies your saved
+            signature. Without one, approval is refused.
           </li>
           <li>
-            <strong>Automatic approval:</strong> When every serial of the report
-            has been approved and every batch is approved, the report becomes
-            Approved on its own and appears in Activity. A child report is
-            approved the same way when all of its serials are.
-          </li>
-          <li>
-            <strong>Your signature:</strong> Approving applies your account
-            signature to any supervisor-signed field of the template. If a
-            required one has no registered signature, the approval is refused
-            until you register it in Settings.
+            <strong>Publish to client:</strong> approves a report whose pipes
+            are all approved but which is not yet Approved.
           </li>
         }
         <li>
-          <strong>Traceability:</strong> Returns and status changes are
-          recorded; use the History icon on a serial for its return notes and
-          the Activity tab for the report.
+          <strong>Automatic approval:</strong> when every pipe and batch is
+          approved, the report becomes Approved.
+        </li>
+        <li>
+          <strong>Names on the document:</strong> Inspected by is the last
+          person who worked on the report while it was In Inspection. Approved
+          by is the person who approved it.
         </li>
       </ul>
-    </section>
+    </app-help-card>
   `,
 })
 export class HelpApprovalsSectionComponent {

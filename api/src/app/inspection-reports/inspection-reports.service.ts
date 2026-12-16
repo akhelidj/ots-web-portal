@@ -90,10 +90,8 @@ export class InspectionReportsService {
       orderBy: { updatedAt: 'desc' },
     });
 
-    // Phase B3: attach each report's template definitionJson (from the Template
-    // row it pins) so the portal can drive the inspection form from it offline.
-    // definitionJson is NULL on every Template today, so every report carries
-    // null here until cutover — the portal falls back to its hardcoded schema.
+    // Attach the definition of each report's pinned template, so the portal can build the form
+    // offline.
     if (reports.length === 0) {
       return reports;
     }
@@ -127,13 +125,8 @@ export class InspectionReportsService {
   }
 
   /**
-   * The consumption picker's source: every template a report can be created against —
-   * ACTIVE AND defined (`definitionJson != null`) AND admin-APPROVED, newest version per
-   * templateKey. The "available = uploaded AND defined AND validated" rule is enforced as
-   * a server-side WHERE, not a client filter, so an undefined, deprecated, or
-   * not-yet-validated template can never be offered. Returns
-   * a MINIMAL shape only — never fileBlob, never the definitionJson contents (they are
-   * not even selected). Tenant-wide; no role/customer scoping (none exists on Template).
+   * Templates a report can be created from: `ACTIVE`, defined and `APPROVED`, newest version per
+   * key. Filtered in the query, and the definition contents are not selected.
    */
   async getAvailableTemplates(tenantId: string) {
     const templates = await this.prisma.template.findMany({
@@ -152,7 +145,7 @@ export class InspectionReportsService {
       select: {
         templateKey: true,
         templateVersion: true,
-        // Deliberately NO fileBlob and NO definitionJson — minimal, non-leaking shape.
+        // No file key and no definition contents.
       },
     });
 
@@ -379,10 +372,7 @@ export class InspectionReportsService {
       }
     }
 
-    // 2. Resolve template binding by the CHOSEN templateKey (multi-template — the
-    // consumption picker). The caller (portal picker) supplies the key of a defined+
-    // active template; we bind the report to the newest ACTIVE version of that key.
-    // No longer hardcoded to DRILL_PIPE_REPORT.
+    // 2. Bind to the newest ACTIVE version of the chosen templateKey.
     const templateKey = data.templateKey?.trim();
     if (!templateKey) {
       throw new BadRequestException(
@@ -412,14 +402,7 @@ export class InspectionReportsService {
       );
     }
 
-    // Phase D guard — "undefined = not usable": a template whose definitionJson is
-    // NULL has no validated field/export/gate definition and MUST NOT be a report
-    // target (a report bound to it would drive nothing). Now that createReport honors
-    // the caller's templateKey (the consumption picker), this guard is genuinely
-    // load-bearing defense-in-depth: the picker only offers defined templates, but a
-    // caller could name an undefined key directly — this rejects it. The picker's
-    // available-templates filter (ACTIVE AND definitionJson != null) is the primary
-    // gate; this is the backstop.
+    // A template without a definition cannot back a report, even if its key is named directly.
     if (template.definitionJson == null) {
       throw new BadRequestException(
         `Template ${template.templateKey}@${template.templateVersion} has no definition yet and cannot be used to create reports.`,
@@ -535,11 +518,7 @@ export class InspectionReportsService {
 
       if (data.poNumber !== undefined) updateData.poNumber = data.poNumber;
 
-      // Phase D step 3 — the generic, definition-keyed header store is the ONLY
-      // header-write path (the named columns and their per-column mapping were
-      // retired). The header edit form sends a single `headerData` map
-      // (fieldKey -> value); MERGE it onto the existing map so partial writes (e.g.
-      // the standalone global-comment editor) don't clobber other fields.
+      // Header values are one `headerData` map, merged so partial writes keep the other fields.
       if (data.headerData !== undefined && data.headerData !== null) {
         const incoming = { ...(data.headerData as Record<string, unknown>) };
         for (const k of roledKeys) delete incoming[k];
@@ -616,14 +595,9 @@ export class InspectionReportsService {
   }
 
   /**
-   * The header field keys the save has to treat specially, read from the report's bound
-   * template definition:
-   *  - `roled`: bound to a system ROLE. Their values are always derived at export (from the
-   *    transition-log-backed computed token), so they are stripped from any incoming
-   *    `headerData` — never stored from user input.
-   *  - `lists`: `object-list` fields, whose batch numbers must come from the inventory.
-   * Both are empty when the template has no definition or no such fields (every existing
-   * template without them), so those header saves are byte-for-byte unchanged.
+   * Header keys the save treats specially, from the report's template definition:
+   * - `roled`: filled by the system, so stripped from incoming `headerData`.
+   * - `lists`: `object-list` fields, whose batch numbers must come from the inventory.
    */
   private async headerFieldKeys(
     tenantId: string,

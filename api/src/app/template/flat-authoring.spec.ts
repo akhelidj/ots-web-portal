@@ -3,7 +3,7 @@
  *
  * Proves the relaxed authoring layer:
  *   - a header-only ops description BUILDS a `regions: []` definition, with item fields
- *     placed as global `source: 'record'` entries (fork #2);
+ *     placed as global `source: 'record'` entries;
  *   - it PASSES all seven validator checks (incl. the engine dry-run through the flat
  *     resolver);
  *   - it ties into step 1's proven engine: the built definition runs through `engineMap`
@@ -33,9 +33,9 @@ import { InspectionData, Snapshot } from '../common/inspection-data.types';
 const META = { templateKey: 'CASING_FLAT', templateVersion: 1 };
 
 /**
- * Header-only description: the six mandatory header ROLE fields, a plain header metadata
+ * Header-only description: the mandatory header ROLE fields, a plain header metadata
  * field, a plain record (item) field, and the item `serialNumber` role — NO region. Every
- * one of the seven system roles is mapped, so the definition clears the mandatory-role gate
+ * one of the system roles is mapped, so the definition clears the mandatory-role gate
  * (check 4c). The roled header fields resolve from computed tokens; the plain `{{siteName}}`
  * header and `{{casingWeight}}` item field are the ones that prove `source: 'record'` (fork
  * #2). The `serialNumber`-roled `{{sn}}` field has NO export entry for a flat template
@@ -153,7 +153,7 @@ function flatDto(): DefineTemplateDto {
   };
 }
 
-// Every REFERENCED token (the six computed header roles + the two plain source:'record'
+// Every REFERENCED token (the computed header roles + the two plain source:'record'
 // fields). `{{sn}}` is deliberately absent — a flat serialNumber field emits no export
 // entry, so it is never referenced and its token is not required in the sheet.
 const FLAT_TOKENS: ReadonlySet<string> = new Set([
@@ -268,7 +268,7 @@ describe('Flat authoring — ties into step-1 engine', () => {
     const buffer = await flatWorkbookBuffer();
     const before = maxRowOf(await canon(buffer));
 
-    // Both PLAIN fields live in the record's inspectionData now (step 3b): the flat header
+    // Both PLAIN fields live in the record's inspectionData now: the flat header
     // field `siteName` and the record field `casingWeight` both resolve source:'record'.
     const snapshot = recordSnapshot({
       siteName: 'SITE-9',

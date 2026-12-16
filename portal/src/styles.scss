@@ -88,7 +88,7 @@
   --duration-medium: 440ms; /* 350–550ms — panels, disclosures */
   --duration-slow: 720ms; /* 600–900ms — page/route level */
 
-  /* Type — one typeface app-wide: Manrope. All three slots resolve to it (the
+  /* Type — one typeface app-wide: Geist. All three slots resolve to it (the
      heading/condensed distinction is retired; call sites keep their names but
      render identically). Vars agree with the Tailwind font families in tailwind.config.js. */
   --font-sans: 'Geist', 'Source Sans 3', sans-serif;
@@ -362,9 +362,9 @@ html[data-theme] h4 {
     @apply font-sans;
   }
 
-  /* Headings = Manrope (font-heading), medium weight, tight tracking + compact
+  /* Headings = Geist (font-heading), medium weight, tight tracking + compact
      leading per the brand brief — deliberately not bold. h4 keeps semibold so small
-     subheads stay legible. h5 is an uppercase metadata eyebrow → Barlow Condensed. */
+     subheads stay legible. h5 is an uppercase metadata eyebrow → Geist. */
   h1 {
     @apply font-heading text-2xl sm:text-3xl font-medium tracking-tight leading-tight text-neutral-900;
   }
@@ -444,7 +444,7 @@ html[data-theme] h4 {
     @apply text-sm text-neutral-500;
   }
 
-  /* Large "important values" — KPI numbers, counts, headline figures. Manrope
+  /* Large "important values" — KPI numbers, counts, headline figures. Geist
      (font-heading) medium, tight tracking, compact leading, tabular figures.
      Deliberately not bold, per the brand brief. Size/color set by the call site. */
   .stat-value {
@@ -460,7 +460,7 @@ html[data-theme] h4 {
     @apply relative bg-white border border-neutral-200 rounded-xl shadow-sm overflow-x-auto overflow-y-hidden;
   }
 
-  /* Technical metadata labels → Barlow Condensed (font-condensed), uppercase.
+  /* Technical metadata labels → Geist (font-condensed), uppercase.
      Weight held at semibold since only 500/600 are loaded. */
   .field-label {
     @apply block font-condensed text-xs font-semibold uppercase tracking-[0.08em] text-neutral-500 mb-1.5;

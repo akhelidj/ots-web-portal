@@ -14,13 +14,8 @@ import {
 } from './mappings/computed-token-helpers';
 
 /**
- * Definition-driven export engine (Phase B2).
- *
- * Produces the same global + per-row token maps as the legacy drill-pipe mapper,
- * but derived entirely from a template's `definitionJson.export` map and
- * `definitionJson.transforms`, then handed to the SAME shared OOXML machinery
- * (`expandRegionAndSubstitute`). Proven byte-for-byte equivalent to
- * `legacyGlobalTokens` / `legacyRowTokens` by export-engine.equivalence.spec.ts.
+ * Definition-driven export engine: builds the global and per-row token maps from a template's
+ * `export` and `transforms`, for the OOXML expansion in `expandRegionAndSubstitute`.
  */
 
 export interface ExportEntry {
@@ -38,7 +33,7 @@ export interface ExportEntry {
   /**
    * Row/record-metadata source. `'rowSerial'` → the serial number (sn.serial);
    * `'record'` → a flat template's record field, read from the record serial's
-   * inspectionData by `field` (fork #2).
+   * inspectionData by `field`.
    */
   source?: string;
   /** named transform from definition.transforms */
@@ -91,7 +86,7 @@ export const signatureMarker = (slot: string): string =>
 /** Slot of a picture typed into an `image` field, keyed by the picture's id. */
 export const imageSlot = (imageId: string): string => `image:${imageId}`;
 
-/** Engine-side computed resolvers (bespoke; share derivation with legacy). */
+/** Values the engine computes itself. */
 const COMPUTED: Record<string, (snapshot: Snapshot) => unknown> = {
   inspectorSignature: () => signatureMarker('inspectorSignature'),
   supervisorSignature: () => signatureMarker('supervisorSignature'),
@@ -146,9 +141,8 @@ export function walkPath(obj: unknown, path: string): unknown {
 }
 
 /**
- * Apply a declared transform to a raw value. Each kind reproduces the exact
- * legacy expression it generalizes — including the deliberately preserved
- * `"undefined"` / `"[object Object]"` quirks (see KNOWN-ISSUES #13, #14).
+ * Apply a declared transform to a raw value. Name-less list entries are skipped or
+ * reduced to their number, never printed as "undefined" or "[object Object]".
  */
 function applyTransform(
   def: ExportDefinition,
@@ -233,11 +227,11 @@ function resolveValue(
   } else if (entry.source === 'rowSerial') {
     raw = serial?.serial;
   } else if (entry.source === 'record') {
-    // FLAT templates (fork #2): a record field's value lives in the single record
+    // FLAT templates: a record field's value lives in the single record
     // serial's inspectionData, read by its dotted key — the same value store the
     // region row path reads, but placed at a FIXED cell (global), not a cloned row.
     // The record serial is threaded in as `serial` by engineFlatTokens. See
-    // docs/architecture/template-definition.md.
+    // docs/architecture/templates.md.
     raw = walkPath(serial?.inspectionData, entry.field ?? '');
   } else if (entry.coalesce) {
     raw = entry.coalesce.map((p) => walkPath(scope, p)).find((v) => Boolean(v));
@@ -282,7 +276,7 @@ export function engineGlobalTokens(
  * Resolve the token map for a FLAT (region-less) definition. Identical to
  * engineGlobalTokens EXCEPT the single record serial is threaded through, so
  * `source: 'record'` entries resolve their value from the record's inspectionData
- * (fork #2). Header/computed/const/rowSerial entries resolve exactly as before —
+ *. Header/computed/const/rowSerial entries resolve exactly as before —
  * passing the record as `serial` does not affect a `field` walk over `snapshot.header`
  * — so this subsumes engineGlobalTokens for any definition with no record entries.
  * The whole map is written to fixed cells (no row cloning) by the flat engineMap path.
@@ -305,16 +299,7 @@ export function engineFlatTokens(
   return out;
 }
 
-/**
- * The definition's repeating region, or `null` when there is none.
- *
- * A single-region (drill-pipe) definition carries exactly one region, so `[0]` is
- * present and every existing caller behaves exactly as before. A FLAT (region-less)
- * definition — Phase D flat templates — carries `regions: []`; this returns `null`
- * and the row readers below become no-ops, while `engineMap` takes a dedicated
- * header-only path. Returning `null` (instead of the former throw) is what makes the
- * engine general rather than drill-pipe-shaped; see docs/architecture/template-definition.md.
- */
+/** The definition's repeating region, or `null` for a flat (one page, header only) template. */
 function optionalRegion(
   def: ExportDefinition,
 ): ExportDefinition['regions'][number] | null {
@@ -345,10 +330,7 @@ export function engineRowTokens(
   return out;
 }
 
-/**
- * Definition-driven mapper — same shape as `mapDrillPipeReportV1`, but every
- * hardcoded token/transform/marker comes from `def`. Drives the shared machinery.
- */
+/** Maps a snapshot to the workbook using the definition. */
 export async function engineMap(
   def: ExportDefinition,
   workbook: ExcelJS.Workbook,
@@ -358,17 +340,8 @@ export async function engineMap(
   const region = optionalRegion(def);
 
   if (!region) {
-    // FLAT (region-less) export. There is no repeating row to clone, so resolve only
-    // the global/header token map and drive the SAME shared machinery with an EMPTY
-    // chunk. `expandRegionAndSubstitute` already guards its row-cloning behind
-    // `templateRowNumber !== -1 && chunk.length > 0` (xlsx-token-engine.ts), so an
-    // empty chunk skips the byte-emitting regex row-clone path entirely and only the
-    // global substitution (step 6) runs — no new lines in that fragile code. Passing
-    // an empty `rowTokenKeys` ALSO makes step-4 row inference match nothing, so
-    // `templateRowNumber` stays -1 regardless of the chunk — the skip is unconditional
-    // on both counts. See docs/architecture/template-definition.md. The single record
-    // serial (flat = one serial) is threaded into engineFlatTokens so `source: 'record'`
-    // fields resolve from its inspectionData (fork #2); header/computed tokens as usual.
+    // Flat template: only global tokens. The empty chunk and empty row keys skip row cloning.
+    // The single record serial is passed so `source: 'record'` fields resolve.
     await expandRegionAndSubstitute(workbook, [], {
       rowTokenKeys: [],
       globalTokens: engineFlatTokens(def, snapshot, chunk[0]),

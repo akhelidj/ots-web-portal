@@ -23,7 +23,7 @@
  * before any DB read and is exercised here too.
  *
  * Two assertions pin behavior that closed real gaps (REWORK asymmetry — see
- * docs/adr/0007-rework-asymmetry.md):
+ * docs/adr/0010-follow-up-reports.md):
  *   - the 'REWORK'-via-emiResult bypass is now rejected (child guard-gap closed);
  *   - an invalid emiResult is now rejected up-front with BadRequestException in-service
  *     (previously an opaque Prisma query-time error).
@@ -194,7 +194,7 @@ describe('ChildReportsService.updateChildReportSerialNumber [integration]', () =
 
   describe('the emiResult -> disposition guard (child path rejects REWORK)', () => {
     it("a body.emiResult of 'REWORK' is REJECTED — the child guard-gap is closed", async () => {
-      // See docs/adr/0007-rework-asymmetry.md. Previously the top-level guard only
+      // See docs/adr/0010-follow-up-reports.md. Previously the top-level guard only
       // inspected payload.disposition, so REWORK smuggled through
       // inspectionData.body.emiResult bypassed it and was written to the column. The
       // membership check now resolves the emiResult-derived value and re-applies the

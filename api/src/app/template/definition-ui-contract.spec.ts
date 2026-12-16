@@ -1,5 +1,5 @@
 /**
- * Phase D step 2b — the describe-screen ⇄ gate contract (deliverable 1 gate proof).
+ * the describe-screen ⇄ gate contract (deliverable 1 gate proof).
  *
  * The portal describe screen assembles a DefineTemplateDto and submits it to the 2a gate.
  * This proves the EXACT body the UI emits is ACCEPTED by the real write-time gate, and

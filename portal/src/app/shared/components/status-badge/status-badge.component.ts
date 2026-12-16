@@ -21,10 +21,10 @@ export class StatusBadgeComponent {
   label = input.required<string>();
   severity = input<BadgeSeverity>('neutral');
   /**
-   * Label typeface. Defaults to `'condensed'` (Barlow Condensed) so every
+   * Label typeface. Defaults to `'condensed'` (Geist) so every
    * existing call site — including the ops-shared header-field "System" badge —
    * renders exactly as before. The customer document surfaces opt into `'sans'`
-   * (IBM Plex) so their status labels match that surface's IBM-Plex label
+   * (Geist) so their status labels match that surface's Geist label
    * treatment without changing the badge anywhere else.
    */
   font = input<'condensed' | 'sans'>('condensed');

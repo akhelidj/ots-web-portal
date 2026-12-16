@@ -18,14 +18,6 @@ export interface ObjectListRow {
 }
 
 /**
- * The row's control keys, as the single source of truth for the form-control names the
- * primitive template binds (`formControlName="name"` / `"number"`). Referenced by the
- * row builder so a rename here surfaces at the builder rather than silently diverging
- * from the template.
- */
-export const OBJECT_LIST_ROW_KEYS = ['name', 'number'] as const;
-
-/**
  * Coerce an arbitrary seed value (from stored data or a form control) into a row,
  * defaulting each key to `''` — matching the former inline `rec['name'] ?? ''` shape
  * the edit form seeded and emitted.

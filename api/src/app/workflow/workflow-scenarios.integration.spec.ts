@@ -147,12 +147,8 @@ describe('workflow scenarios, checked at the export [integration]', () => {
   beforeAll(async () => {
     prisma = new PrismaService();
     await prisma.onModuleInit();
-    const revisions = new RevisionService(prisma);
-    exportService = new ExportService(
-      prisma,
-      revisions,
-      memoryStorage(objects),
-    );
+    const revisions = new RevisionService();
+    exportService = new ExportService(prisma, memoryStorage(objects));
     workflow = new InspectionReportWorkflowService(prisma, revisions);
     reports = new InspectionReportsService(
       prisma,

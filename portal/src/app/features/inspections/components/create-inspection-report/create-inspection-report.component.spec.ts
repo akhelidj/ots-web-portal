@@ -1,5 +1,5 @@
 /**
- * Phase D flat step 5 — the consumption picker on the create-report screen, DOM-level.
+ * the consumption picker on the create-report screen, DOM-level.
  *
  * Report creation is no longer locked to DRILL_PIPE_REPORT: the screen fetches the
  * defined-only template list from GET /inspection-reports/available-templates and offers

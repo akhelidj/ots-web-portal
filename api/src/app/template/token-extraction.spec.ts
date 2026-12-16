@@ -1,5 +1,5 @@
 /**
- * Phase D step 1 — token extraction + `.xls` normalization proof (unit; no DB).
+ * token extraction + `.xls` normalization proof (unit; no DB).
  *
  * De-risks the Excel layer in isolation before any authoring UX stands on it:
  *   1. Extract tokens from the REAL drill-pipe fixture and assert the exact known

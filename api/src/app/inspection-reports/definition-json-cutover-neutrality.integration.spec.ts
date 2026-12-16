@@ -11,7 +11,7 @@
  *               required-key contract is owned by approval-gate.integration.spec.ts (exact
  *               VALIDATION_FAILED body) and re-exercised by the mutation guard below.
  *   2. EXPORT — export.service.ts (definition → engineMap). Oracle: the chunk-boundary
- *               mechanism (11 serials → .zip of 2 parts), via the ADR-0005 structural
+ *               mechanism (11 serials → .zip of 2 parts), via the structural
  *               canonicalization (ExcelJS → address-keyed cell grid; docProps / ZIP
  *               timestamps excluded by decoding). Per-cell/token/ordering correctness is
  *               owned by export.integration.spec.ts + the Layer-A unit spec.
@@ -53,7 +53,7 @@ import { ChildReportsService } from '../child-reports/child-reports.service';
 import { ReworkRulesInterpreter } from '../child-reports/rework-rules.interpreter';
 // Portal delivery-side consumer (the engine under test), imported directly — it is pure
 // TS (zero Angular imports), so swc/jest transpiles it like any other .ts file. The
-// hardcoded DRILL_PIPE_V1_SCHEMA is NOT imported across the app boundary; the oracle is a
+// The oracle is a
 // self-contained golden materialized locally below (GOLDEN_FORM_SCHEMA).
 // eslint-disable-next-line @nx/enforce-module-boundaries -- deliberate cross-app oracle (see above)
 import { definitionToFormSchema } from '../../../../portal/src/app/core/schemas/definition-to-form-schema';
@@ -115,17 +115,13 @@ describe('engine-path gate/export/form/rework correctness + mutation guard [inte
   beforeAll(async () => {
     prisma = new PrismaService();
     await prisma.onModuleInit();
-    const revisionService = new RevisionService(prisma);
-    exportService = new ExportService(
-      prisma,
-      revisionService,
-      new LocalAttachmentStorage(),
-    );
+    const revisionService = new RevisionService();
+    exportService = new ExportService(prisma, new LocalAttachmentStorage());
     workflow = new InspectionReportWorkflowService(prisma, revisionService);
     reportsService = new InspectionReportsService(
       prisma,
       makeFilesServiceStub(),
-      new RevisionService(prisma),
+      new RevisionService(),
     );
     childReports = new ChildReportsService(
       prisma,
@@ -274,7 +270,7 @@ describe('engine-path gate/export/form/rework correctness + mutation guard [inte
   }
 
   /** Decode one workbook to { name, maxRow, address→text cells, merges }. Never reads
-   *  docProps timestamps or ZIP metadata, so ADR-0005 volatiles are excluded here. */
+   *  docProps timestamps or ZIP metadata, so volatile bits are excluded here. */
   async function canon(buffer: Buffer) {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(buffer as unknown as ArrayBuffer);

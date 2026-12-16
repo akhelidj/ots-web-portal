@@ -69,12 +69,8 @@ describe('supervisorSignature role in the export [integration]', () => {
   beforeAll(async () => {
     prisma = new PrismaService();
     await prisma.onModuleInit();
-    const revisionService = new RevisionService(prisma);
-    exportService = new ExportService(
-      prisma,
-      revisionService,
-      memoryStorage(objects),
-    );
+    const revisionService = new RevisionService();
+    exportService = new ExportService(prisma, memoryStorage(objects));
     workflow = new InspectionReportWorkflowService(prisma, revisionService);
     reports = new InspectionReportsService(
       prisma,

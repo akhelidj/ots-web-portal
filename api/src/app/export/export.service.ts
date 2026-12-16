@@ -11,7 +11,6 @@ import {
   PreconditionFailedException,
 } from '@nestjs/common';
 import * as crypto from 'crypto';
-import { RevisionService } from '../revision/revision.service';
 import {
   ATTACHMENT_STORAGE,
   AttachmentStorage,
@@ -61,7 +60,6 @@ export class ExportService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly revisionService: RevisionService,
     @Inject(ATTACHMENT_STORAGE)
     private readonly storage: AttachmentStorage,
     // Optional so the xlsx-only constructions in tests keep working; PDF needs it.
@@ -155,10 +153,7 @@ export class ExportService {
         throw new NotFoundException('Inspection report not found');
       }
       snapshot = {
-        // Phase D step 2 — header assembled generically (definition-keyed
-        // `headerData` overlaid on the legacy named-column bridge) via the SAME
-        // shared assembler the revision snapshot uses, so the rev-0 live rebuild
-        // and the persisted snapshot stay identical. See assembleSnapshotHeader.
+        // Same header assembler as the revision snapshot, so live and snapshot exports agree.
         header: assembleSnapshotHeader(liveReport),
         template: {
           key: liveReport.templateKey,
@@ -351,18 +346,11 @@ export class ExportService {
       );
     }
 
-    // The template's structured definition drives export. The legacy hardcoded
-    // mapDrillPipeReportV1 fallback was retired once every template carried a
-    // definition (the engine mapper is proven equivalent to it, then made sole
-    // authority — see export-engine.equivalence.spec.ts). The template row is
-    // already loaded above — no extra query.
+    // The template's definition drives the export.
     const definition =
       (template.definitionJson as unknown as ExportDefinition | null) ?? null;
 
-    // A missing definition is a template-misconfiguration, not a user-input
-    // failure — surface it as a server-side precondition, NOT a BadRequest
-    // (which would wrongly blame the caller's request). Defensive-only:
-    // unreachable for correctly-seeded templates post-cutover.
+    // A missing definition is a server-side misconfiguration, not a bad request.
     if (!definition) {
       throw new PreconditionFailedException(
         `Template ${report.templateKey}@${report.templateVersion} has no export definition`,
@@ -680,14 +668,7 @@ export class ExportService {
     const files: { buffer: Buffer; filename: string }[] = [];
     const N = serialNumbers.length;
 
-    // FLAT (region-less) definition — Phase D flat templates. There is no repeating
-    // region, so the output is one fixed-layout, header-only file: no chunking, and no
-    // zero-serial early return (a flat report is "one serial's worth of header data",
-    // so it always yields exactly one file). Region definitions carry regions.length
-    // === 1 and never enter this branch, so the region path below is byte-unchanged.
-    // Nothing can author regions: [] yet (the builder always emits one region and the
-    // validator rejects any other count), so this is unreachable in production this
-    // step — engine mechanism only. See docs/architecture/template-definition.md.
+    // Flat template: one header-only file, no chunking.
     if (!definition.regions || definition.regions.length === 0) {
       const workbook = new ExcelJS.Workbook();
       await workbook.xlsx.load(

@@ -127,15 +127,6 @@ export class AdminTemplatesComponent {
     }
   }
 
-  public async refreshTemplates() {
-    this.formError = '';
-    try {
-      await this.templatesService.fetchAll();
-    } catch {
-      this.formError = 'Failed to load templates. Are you online?';
-    }
-  }
-
   public onFileSelected(event: Event) {
     const el = event.target as HTMLInputElement;
     if (el.files && el.files.length > 0) {

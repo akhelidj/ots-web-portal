@@ -1,6 +1,5 @@
 import { currentFieldSignatures, signatureFieldsOf } from './signature-fields';
 import {
-  fieldKeyOfSlot,
   fieldSignatureSlot,
   isFieldSignatureSlot,
   INSPECTOR_SIGNATURE_SLOT,
@@ -12,7 +11,6 @@ describe('signature slots', () => {
     const slot = fieldSignatureSlot('customerSig');
     expect(slot).toBe('field:customerSig');
     expect(isFieldSignatureSlot(slot)).toBe(true);
-    expect(fieldKeyOfSlot(slot)).toBe('customerSig');
   });
 
   it('never mistakes the inspector slot for a field slot', () => {

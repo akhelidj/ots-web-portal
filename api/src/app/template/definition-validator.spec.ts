@@ -1,5 +1,5 @@
 /**
- * Phase D step 2a — write-time validation gate (unit; no DB).
+ * write-time validation gate (unit; no DB).
  *
  * Proves each of the seven checks refuses a bad candidate, that a valid ops-built
  * definition round-trips the REAL engine readers without throwing (engine-valid),
@@ -41,8 +41,8 @@ const TOKENS: ReadonlySet<string> = new Set([
 const META = { templateKey: 'PUMP_REPORT', templateVersion: 1 };
 
 /**
- * The canonical VALID ops description — now fully roled. Every one of the seven system roles
- * is mapped: the six header roles (customer/reportNumber/poNumber/inspector/supervisor/
+ * The canonical VALID ops description — now fully roled. Every one of the system roles
+ * is mapped: the header roles (customer/reportNumber/poNumber/inspector/supervisor/
  * inspectionDate) each on their own header field, and the item role `serialNumber` on the
  * serial's own token. Roles are MANDATORY to save (validator check 4c), so a valid fixture
  * must assign them all — a definition missing any is rejected (proven below). No explicit
@@ -329,7 +329,7 @@ describe('validateDefinition — write-time gate [unit]', () => {
 });
 
 /**
- * Slice A — the rework trigger is ops-authorable, and check 8 (rework-rules) is the
+ * the rework trigger is ops-authorable, and check 8 (rework-rules) is the
  * write-time gate that keeps a malformed rule off a live report. Generic over templates:
  * the trigger field is an ordinary described item field, never a named special-case.
  */
@@ -456,12 +456,12 @@ describe('validateDefinition — rework rule (slice A) [unit]', () => {
 });
 
 /**
- * ADR-0017 — the follow-up report trigger is a CONDITION LIST (the statistics grammar), so
+ * ADR-0010 — the follow-up report trigger is a CONDITION LIST (the statistics grammar), so
  * "when this serial matches ..." can combine several tests, compare two fields, test the
  * disposition, etc. The builder emits it, the interpreter parses it, and the SAME condition
  * validator that guards statistics refuses a bad one at write time.
  */
-describe('validateDefinition — follow-up report conditions (ADR-0017) [unit]', () => {
+describe('validateDefinition — follow-up report conditions (ADR-0010) [unit]', () => {
   function condDto(
     over: Partial<NonNullable<DefineTemplateDto['reworkRule']>> = {},
   ): DefineTemplateDto {
@@ -557,7 +557,7 @@ describe('validateDefinition — follow-up report conditions (ADR-0017) [unit]',
  * Field ROLES — a header field bound to a system-derived value via the engine's existing
  * computed tokens. The builder maps the role onto the computed name (no new computed
  * names); the validator enforces header-scope, a known role, role uniqueness, and — now —
- * that every one of the seven system roles is present (check 4c). `validDto` is fully roled,
+ * that every one of the system roles is present (check 4c). `validDto` is fully roled,
  * so these exercise the mapping/scope/uniqueness rules against clones of it.
  */
 describe('validateDefinition — field roles [unit]', () => {

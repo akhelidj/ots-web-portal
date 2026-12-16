@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
 import {
   InspectionData,
@@ -12,8 +11,6 @@ import { isFieldSignatureSlot } from '../signatures/signature-slots';
 
 @Injectable()
 export class RevisionService {
-  constructor(private readonly prisma: PrismaService) {}
-
   /**
    * Creates an immutable snapshot for an InspectionReport.
    * Handles atomic revision number increment and row creation.
@@ -74,10 +71,7 @@ export class RevisionService {
       );
     }
 
-    // Load the pinned template's definition so each serial's disposition resolves through
-    // the SAME shared resolver the gate/export/display use — never a hardcoded field. The
-    // prior `final.disposition || disposition` read was phantom on real data, so every
-    // historical snapshot recorded disposition: null; new snapshots record the true value.
+    // Disposition is resolved through the pinned template's definition, as in the approval gate.
     const template = await tx.template.findUnique({
       where: {
         tenantId_templateKey_templateVersion: {
@@ -122,10 +116,7 @@ export class RevisionService {
     // Explicitly selecting fields to ensure deterministic shape.
     // Excluding raw file bytes, large helper columns, etc.
     const snapshotData = {
-      // Phase D step 2 — header assembled generically (definition-keyed `headerData`
-      // overlaid on the legacy named-column bridge) via the shared assembler, so
-      // this and the export-time live rebuild can never drift. See
-      // assembleSnapshotHeader.
+      // Same header assembler as the live export, so the two cannot drift.
       header: assembleSnapshotHeader(report),
       template: {
         key: report.templateKey,
@@ -270,37 +261,5 @@ export class RevisionService {
       where: { id: childReportId },
       data: { revisionNumber: nextRevision },
     });
-  }
-
-  /**
-   * PLACEHOLDER: For future Admin Mutation endpoints.
-   * This method allows creating a revision for an arbitrary manual update.
-   * Call this INSIDE a transaction that performs the actual mutation.
-   */
-  async createMutationRevision(
-    tx: Prisma.TransactionClient,
-    entityType: 'InspectionReport' | 'ChildReport',
-    entityId: string,
-    reason: string,
-    userId: string,
-    tenantId: string,
-  ) {
-    if (entityType === 'InspectionReport') {
-      await this.createInspectionReportSnapshot(
-        tx,
-        entityId,
-        reason,
-        userId,
-        tenantId,
-      );
-    } else {
-      await this.createChildReportSnapshot(
-        tx,
-        entityId,
-        reason,
-        userId,
-        tenantId,
-      );
-    }
   }
 }

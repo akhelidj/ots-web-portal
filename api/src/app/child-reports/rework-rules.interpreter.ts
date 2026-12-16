@@ -1,39 +1,12 @@
 /**
- * REWORK rules interpreter — STEP 2 of the definition-driven REWORK rules consumer.
- * Contract: docs/adr/0010-rework-rules-consumer.md + docs/architecture/rework-rules-consumer.md.
+ * Follow-up report rules (docs/adr/0010-follow-up-reports.md): reads `definition.rules` and
+ * creates, updates or deletes the child report for the matching parent serials.
  *
- * WHAT THIS IS:
- * A standalone, definition-driven consumer that reads `definition.rules` and reproduces
- * `ChildReportsService.syncReworkChildReport` (child-reports.service.ts:24-151) EXACTLY —
- * the imperative method it mirrors stays live as the equivalence baseline and is NOT
- * modified here. This unit is deliberately NOT wired into any live call path; it exists to
- * be judged by the equivalence harness (rework-rules-consumer.equivalence.integration.spec.ts)
- * before the hardcoded path is retired.
+ * The action `upsertChildReport` owns the mechanics; a rule declares only `when`, `childType`,
+ * `membership` and `reportNumberSuffix`. `then.forbidChildDisposition` is not read: the child
+ * side always rejects REWORK, in child-reports.service.ts.
  *
- * ASYMMETRY (ADR-0007): this interpreter drives the PARENT-side trigger only — a parent
- * serial whose `body.emiResult` equals the rule value is ACCEPTED and creates the child. It
- * does NOT touch the child-side REWORK rejection guard (a separate method at
- * child-reports.service.ts:264/306); that guard is unchanged and remains authoritative.
- *
- * FIXED SEMANTICS OWNED BY THE ACTION NAME (ADR-0010, sub-decision 1): the reconciliation
- * mechanics (draft-delete vs non-draft-empty, blank-create vs preserve-existing, version-bump
- * timing) are intrinsic to `upsertChildReport` and reproduced from the method verbatim; the
- * definition declares only what varies and this parser CONSUMES: the `when` predicate,
- * `childType`, `membership`, `reportNumberSuffix`.
- *
- * RESERVED / UNCONSUMED: `then.forbidChildDisposition` (present in the hand-authored
- * drill-pipe definition) is NOT read here — `parseUpsertRule` ignores it. The child-side
- * REWORK-rejection it gestures at is enforced STRUCTURALLY and unconditionally in
- * child-reports.service.ts (updateChildReportSerialNumber), independent of any rule. It is
- * parked as a reserved authoring token for a future slice that wires the child guard to the
- * definition; until then it is deliberately NOT offered to authors (the ops describe flow
- * emits only the consumed fields), so no author can write a knob that does nothing.
- *
- * FAIL LOUD (ADR-0010, sub-decision 2): unknown `action`, unknown `op`, malformed/absent
- * `when.field` or `when.value`, unknown `childType`, unknown `membership`, or an otherwise
- * malformed rule throws — no fallback to the legacy method. Rule selection: zero
- * `upsertChildReport` rules is a valid no-op (this tool type has no rework children); two or
- * more fail loud (multi-rule semantics are deferred — design open question 1).
+ * Anything unknown or malformed throws. Zero rules is a no-op; two or more throw.
  */
 import {
   Injectable,
@@ -60,7 +33,7 @@ const KNOWN_MEMBERSHIP = new Set(['allItemsMatching']);
  *  - `eq` — the original `{ field, op: 'eq', value }`, compared with strict `===` (kept
  *    byte-for-byte so every stored definition behaves exactly as before);
  *  - `conditions` — `{ combinator, conditions[] }`, the SAME condition language the template's
- *    statistics use (ADR-0015, ADR-0017), evaluated by the shared `serialMatches`.
+ *    statistics use (ADR-0015, ADR-0010), evaluated by the shared `serialMatches`.
  */
 export type ParsedWhen =
   | { kind: 'eq'; field: string; op: 'eq'; value: unknown }
@@ -79,14 +52,7 @@ export interface ParsedUpsertRule {
   reportNumberSuffix: string;
 }
 
-/**
- * Resolve a dotted path (e.g. `body.emiResult`) against a JSON value, leniently: a missing
- * intermediate resolves to `undefined` rather than throwing. This mirrors the method's
- * optional chaining (`data.body?.emiResult`) exactly, so a serial that simply lacks the
- * field is a NON-match, not an error. (Structural validity of the path string — non-empty —
- * is enforced at parse time; this standalone unit has no field registry to validate against,
- * so "unresolvable when.field" here means a malformed rule, not an absent per-serial value.)
- */
+/** Reads a dotted path such as `body.emiResult`; a missing level is `undefined`, so a non-match. */
 function resolvePath(obj: unknown, path: string): unknown {
   let cur: unknown = obj;
   for (const segment of path.split('.')) {
@@ -133,7 +99,7 @@ function parseUpsertRule(raw: unknown): ParsedUpsertRule {
   }
   const whenObj = when as Record<string, unknown>;
 
-  // Condition-list trigger (ADR-0017). Structural checks only here; which fields/values are
+  // Condition-list trigger (ADR-0010). Structural checks only here; which fields/values are
   // valid for the template is the write-time validator's job.
   if (whenObj.conditions !== undefined) {
     if (whenObj.combinator !== 'and' && whenObj.combinator !== 'or') {
@@ -265,10 +231,8 @@ export class ReworkRulesInterpreter {
   constructor(private prisma: PrismaService) {}
 
   /**
-   * Definition-driven analogue of ChildReportsService.syncReworkChildReport. Given the
-   * `definition.rules` array, executes the sole `upsertChildReport` rule against the report's
-   * serials, reproducing the method's DB effects exactly. Returns the mapped child (or null
-   * on the no-op / delete branches), matching the method's return contract.
+   * Executes the sole `upsertChildReport` rule against the report's serials. Returns the child
+   * report, or null when there is nothing to do or an empty draft was deleted.
    */
   async syncFromRules(
     tenantId: string,
@@ -283,7 +247,6 @@ export class ReworkRulesInterpreter {
       where: { id: inspectionReportId, tenantId },
       include: {
         serialNumbers: true,
-        // Parameterized by the rule's childType (the method hardcodes REWORK).
         childReports: { where: { type: rule.childType } },
       },
     });
@@ -393,9 +356,7 @@ export class ReworkRulesInterpreter {
         });
       }
 
-      // Version bumps whenever the child pre-existed — unconditionally, on every re-sync,
-      // regardless of whether membership changed. This is the documented non-idempotency the
-      // harness surfaced; it is reproduced deliberately, not "improved".
+      // An existing child gets a version bump on every re-sync, even if membership did not change.
       if (existingChild) {
         await tx.childReport.update({
           where: { id: crId },
@@ -413,15 +374,7 @@ export class ReworkRulesInterpreter {
     return this.mapChildReportResponse(result);
   }
 
-  /**
-   * Response mapping — reproduced from ChildReportsService.mapChildReportResponse so this
-   * consumer returns the same shape as the method it replaced. This duplication is
-   * INTENTIONAL and does NOT converge automatically now that the imperative rework body is
-   * retired: the service still keeps its own mapChildReportResponse alive for 4 other callers
-   * (getChildReports, getChildReportById, updateChildReport, updateChildReportSerialNumber).
-   * Collapsing the two copies onto one shared helper is a SEPARATE extract-to-shared-helper
-   * refactor, deliberately out of scope for this retirement.
-   */
+  /** Same response shape as ChildReportsService.mapChildReportResponse. */
   private mapChildReportResponse(
     cr: Prisma.ChildReportGetPayload<{
       include: {

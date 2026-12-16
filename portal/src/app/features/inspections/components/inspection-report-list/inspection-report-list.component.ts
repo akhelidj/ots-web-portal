@@ -20,7 +20,6 @@ import { InspectionReportsService } from '@portal/features/inspections/services/
 import { ReportDeleteFlowService } from '@portal/features/inspections/services/report-delete-flow.service';
 import { ToastService } from '@portal/shared/toast/toast.service';
 import { CustomerLocalRepo } from '@portal/core/offline/repos/customer-local.repo';
-import { SyncOrchestratorService } from '@portal/core/offline/services/sync-orchestrator.service';
 import { FormsModule } from '@angular/forms';
 import {
   LocalChildReport,
@@ -36,11 +35,7 @@ import { SerialNumberLocalRepo } from '@portal/core/offline/repos/serial-number-
 import { ChildReportLocalRepo } from '@portal/core/offline/repos/child-report-local.repo';
 import { SessionService } from '@portal/core/auth/services/session.service';
 import { UserPreferencesService } from '@portal/core/services/user-preferences.service';
-import {
-  APP_ROLES,
-  REPORT_STATUSES,
-} from '@portal/core/constants/app.constants';
-import { BadgeSeverity } from '@portal/shared/components/status-badge/status-badge.component';
+import { APP_ROLES } from '@portal/core/constants/app.constants';
 
 @Component({
   selector: 'app-inspection-report-list',
@@ -58,7 +53,6 @@ import { BadgeSeverity } from '@portal/shared/components/status-badge/status-bad
 export class InspectionReportListComponent implements OnInit, OnDestroy {
   private irService = inject(InspectionReportsService);
   private customerRepo = inject(CustomerLocalRepo);
-  public syncOrchestrator = inject(SyncOrchestratorService);
   private validationService = inject(ReportValidationService);
   private snRepo = inject(SerialNumberLocalRepo);
   private childReportRepo = inject(ChildReportLocalRepo);
@@ -319,25 +313,6 @@ export class InspectionReportListComponent implements OnInit, OnDestroy {
       return profile.customer.name;
     }
     return 'Unknown customer';
-  }
-
-  /**
-   * Status → badge severity for the customer document list. Mirrors the detail
-   * view's `reportStatusSeverity` so a status reads the same colour on the list
-   * as on the report it opens.
-   */
-  statusSeverity(status: string): BadgeSeverity {
-    switch (status) {
-      case REPORT_STATUSES.APPROVED:
-      case REPORT_STATUSES.CLOSED:
-        return 'success';
-      case REPORT_STATUSES.ON_HOLD:
-        return 'warning';
-      case REPORT_STATUSES.PENDING_APPROVAL:
-        return 'info';
-      default:
-        return 'neutral';
-    }
   }
 
   /**

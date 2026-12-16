@@ -99,7 +99,6 @@ export class ChildReportsController {
     return this.childReportsService.updateChildReport(
       req.user.tenantId,
       id,
-      req.user.userId,
       {
         status: body['status'] as ChildReportStatus,
         notes: body['notes'] as string,

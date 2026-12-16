@@ -89,13 +89,13 @@ describe('export gate for signature fields [integration]', () => {
     prisma = new PrismaService();
     await prisma.onModuleInit();
     const storage = memoryStorage();
-    const revisionService = new RevisionService(prisma);
-    exportService = new ExportService(prisma, revisionService, storage);
+    const revisionService = new RevisionService();
+    exportService = new ExportService(prisma, storage);
     workflow = new InspectionReportWorkflowService(prisma, revisionService);
     reports = new InspectionReportsService(
       prisma,
       makeFilesServiceStub(),
-      new RevisionService(prisma),
+      new RevisionService(),
     );
     signatures = new SignaturesService(prisma, storage);
   });
