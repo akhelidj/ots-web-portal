@@ -18,7 +18,7 @@ It tracks a tubular inspection report from reception to the signed document deli
 | Enter inspection results                         |   ✓   |     ✓      |          |     ✓     |                     |
 | Submit pipes for approval                        |   ✓   |     ✓      |          |     ✓     |                     |
 | Approve, return, release a hold, close, reopen   |   ✓   |     ✓      |          |           |                     |
-| Export                                           |   ✓   |     ✓      |          |           |          ✓          |
+| Export                                           |   ✓   |     ✓      |    ✓     |     ✓     |    Approved only    |
 | Attach files                                     |   ✓   |     ✓      |    ✓     |     ✓     |      View only      |
 | Sign                                             |   ✓   |     ✓      |          |     ✓     | Customer field only |
 | Upload and define a template                     |   ✓   |     ✓      |          |           |                     |
@@ -39,17 +39,17 @@ On reports, the Supervisor has the same powers as the Admin.
 
 ## 4. Report lifecycle
 
-| Status               | Meaning                                         | Who moves it forward           |
-| -------------------- | ----------------------------------------------- | ------------------------------ |
-| Draft                | Just created.                                   | Receiver                       |
-| Received             | Material received.                              | Receiver                       |
-| Ready for Cleaning   | Waiting for cleaning.                           | Receiver                       |
-| Ready for Inspection | Waiting for the inspector.                      | Inspector ("Start Inspection") |
-| In Inspection        | Results are entered.                            | Inspector (submits pipes)      |
-| Pending Approval     | Under review.                                   | Supervisor                     |
-| Approved             | Locked. Customer signature and export possible. |                                |
-| Closed               | Finished or stopped. Locked.                    |                                |
-| On Hold              | Suspended.                                      | Supervisor ("Release Hold")    |
+| Status               | Meaning                               | Who moves it forward           |
+| -------------------- | ------------------------------------- | ------------------------------ |
+| Draft                | Just created.                         | Receiver                       |
+| Received             | Material received.                    | Receiver                       |
+| Ready for Cleaning   | Waiting for cleaning.                 | Receiver                       |
+| Ready for Inspection | Waiting for the inspector.            | Inspector ("Start Inspection") |
+| In Inspection        | Results are entered.                  | Inspector (submits pipes)      |
+| Pending Approval     | Under review.                         | Supervisor                     |
+| Approved             | Locked. Customer can sign and export. |                                |
+| Closed               | Finished or stopped. Locked.          |                                |
+| On Hold              | Suspended.                            | Supervisor ("Release Hold")    |
 
 The Admin can do every step.
 
@@ -122,23 +122,24 @@ The Admin can do every step.
 
 ## 11. Signatures
 
-| Signer     | How it works                                                                                                             |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Inspector  | Saved once in their account. Without it, the Inspector cannot change anything. Applied when they submit.                 |
-| Supervisor | Account signature, applied on approval. Approval is refused until the approver has saved one.                            |
-| Customer   | Only if the template asks for it. Signed on each report once Approved or Closed, from the report or "Signature pending". |
+| Signer     | How it works                                                                                                                |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Inspector  | Saved once in their account. Without it, the Inspector cannot change anything. Applied when they submit.                    |
+| Supervisor | Account signature, applied on approval. Approval is refused until the approver has saved one.                               |
+| Customer   | Only if the template asks for it, and optional. On each report once Approved or Closed, from the report or "Ready to sign". |
 
 - A saved signature stays on the report even if the account signature changes later.
-- **A missing customer signature blocks the export.** This is the most common reason the Export button is unavailable.
+- When the customer signs, the report file shows the signature, the signer's name and the sign date. Unsigned, those cells stay empty and nothing is blocked.
 - Signing needs a connection.
 
 ## 12. Export
 
 - PDF or Excel, in the layout of the template's Excel file. The blank template can also be downloaded.
-- Available when the report is Approved or Closed, with a connection.
-- Main report approved: it can be exported even if the rework is not finished. It includes all pipes, rework pipes last.
-- Main report and rework both approved: the two files come in one zip.
-- Rework approved first: only the rework file is produced, without the parent signatures.
+- **Staff** can export at any stage. **Customers** can export once the report is Approved or Closed. Both need a connection.
+- A file of an unfinished report has "DRAFT" in its name. It shows only what has been done so far: no approver before approval, and no earlier sign-off after a reopening. A rework that is still open carries no sign-off.
+- The main report includes all pipes, rework pipes last.
+- With a rework report, the two files come in one zip. A customer gets each file only once it is approved.
+- Customer export when only the rework is approved: the rework file alone, without the parent signatures.
 - Scrap and Hold follow-ups have no file of their own: their pipes are in the main report.
 - Attached files are added to the zip.
 - Some templates split into several files (the drill pipe template: 10 pipes per file), or produce one file per pipe.
@@ -161,6 +162,7 @@ The Admin can do every step.
 - Each tag is a report field or a pipe field, with a label, a type and "required".
 - Types: text, number, yes/no, choice list, date, picture. Report fields only: list of tools, customer signature, statistic.
 - Ten system fields must be placed before saving: customer, report number, PO, inspector, supervisor, inspection date, inspector and supervisor signature, and their two signature dates.
+- A template with a customer signature needs two more tags: the customer's name and the sign date. To add them to an existing template, put the tags in the Excel file and upload a new version. Reports already created keep their version.
 - Exactly one pipe field is the serial number.
 - Pipe tags must be on one Excel row, which is repeated for each pipe.
 
@@ -188,7 +190,7 @@ The Admin can do every step.
 
 - List of the company's reports with total, open and closed counts, search by PO or serial number, and sorting.
 - A report shows overview and progress, specifications, findings, pipes, rework, documents and history (without staff names).
-- "Signature pending" lists the reports waiting for their signature.
+- "Ready to sign" lists the approved reports they have not signed. Signing is optional.
 - Read-only apart from signing. Light or dark display.
 - Keyboard: left and right arrows change view; with a pipe open, up and down change pipe and Esc closes it.
 
@@ -233,26 +235,26 @@ Prefer "Deactivate" or "Deprecate" when possible.
 
 ## 22. Before reporting a problem
 
-| What you see                            | Check                                                                      |
-| --------------------------------------- | -------------------------------------------------------------------------- |
-| Export unavailable                      | Is the report Approved or Closed? Has the customer signed? Are you online? |
-| Report cannot be edited                 | It is Approved or Closed: reopen it.                                       |
-| Specs cannot be edited                  | Is the report In Inspection?                                               |
-| Pipe is read-only                       | It is submitted or approved: the supervisor must return it.                |
-| Cannot add or remove pipes              | Has the inspection already started?                                        |
-| Inspector cannot save anything          | Has the inspector saved a signature?                                       |
-| Approval refused                        | Are all required fields filled? Has the approver saved a signature?        |
-| Template missing when creating a report | Is it active, defined and approved? Are you online?                        |
-| Unexpected statistic                    | Check the template rule: AND or OR, pipes or fields?                       |
-| No follow-up report                     | Does the template have a follow-up rule, and do the results match it?      |
-| Change not visible to others            | Is it still waiting to sync, or in "Sync conflicts"?                       |
+| What you see                            | Check                                                                 |
+| --------------------------------------- | --------------------------------------------------------------------- |
+| Export unavailable                      | Are you online? For a customer: is the report Approved or Closed?     |
+| Report cannot be edited                 | It is Approved or Closed: reopen it.                                  |
+| Specs cannot be edited                  | Is the report In Inspection?                                          |
+| Pipe is read-only                       | It is submitted or approved: the supervisor must return it.           |
+| Cannot add or remove pipes              | Has the inspection already started?                                   |
+| Inspector cannot save anything          | Has the inspector saved a signature?                                  |
+| Approval refused                        | Are all required fields filled? Has the approver saved a signature?   |
+| Template missing when creating a report | Is it active, defined and approved? Are you online?                   |
+| Unexpected statistic                    | Check the template rule: AND or OR, pipes or fields?                  |
+| No follow-up report                     | Does the template have a follow-up rule, and do the results match it? |
+| Change not visible to others            | Is it still waiting to sync, or in "Sync conflicts"?                  |
 
 ## 23. Making a request
 
-| Type        | Definition                                                              | Example                                             | Handling                             |
-| ----------- | ----------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------ |
-| Bug         | The application does not do what this guide describes.                  | Export stays blocked although everything is signed. | Fixed within the delivered scope.    |
-| New feature | Adding or improving a function.                                         | Send an email when a report is approved.            | Quoted and accepted before any work. |
-| Rule change | The application follows the intended rule and you want a different one. | Allow export without the customer signature.        | Quoted and accepted before any work. |
+| Type        | Definition                                                              | Example                                         | Handling                             |
+| ----------- | ----------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------ |
+| Bug         | The application does not do what this guide describes.                  | The customer signed but the file shows no name. | Fixed within the delivered scope.    |
+| New feature | Adding or improving a function.                                         | Send an email when a report is approved.        | Quoted and accepted before any work. |
+| Rule change | The application follows the intended rule and you want a different one. | Let customers export before approval.           | Quoted and accepted before any work. |
 
 For every request, give: the report number, the role used, what you did, what you expected (with the guide section), what happened, and a screenshot.

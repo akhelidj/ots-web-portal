@@ -199,6 +199,15 @@ export async function expandRegionAndSubstitute(
   // 3. Parse shared strings — this is where the actual token text lives
   const { blocks: ssBlocks, plain: ssPlain } = parseSharedStrings(ssXml);
 
+  // No serials yet: the row tokens have nothing to show, so their cells are left empty.
+  if (chunk.length === 0) {
+    for (const token of rowTokenKeys) {
+      if (!token) continue;
+      sheetXml = sheetXml.split(token).join('');
+      ssXml = ssXml.split(token).join('');
+    }
+  }
+
   // 4. Find the clone-template row by inferring it from the row-scope tokens: it is the
   // worksheet row whose cells reference any `rowTokenKeys` member. A template that
   // repeats per item keeps every row token on one physical row, so exactly one row
@@ -241,7 +250,7 @@ export async function expandRegionAndSubstitute(
   // each row-scope token occurs once and resolves in place, precisely like a
   // header/global token. A "header + one serial" template — which need not, and often
   // does not, declare itself single-item — is therefore valid and must export, however
-  // its per-item fields are arranged. (Zero items: nothing to place.)
+  // its per-item fields are arranged. (Zero items: already blanked above.)
   if (rowsWithTokens.size > 1 && chunk.length > 1) {
     const detail = [...rowsWithTokens.entries()]
       .sort((a, b) => a[0] - b[0])
@@ -257,9 +266,7 @@ export async function expandRegionAndSubstitute(
   if (rowsWithTokens.size > 1) {
     // Single-item stacked layout: no cloning. Resolve each row-scope token in place
     // for the one item, exactly as globals are resolved in step 6 below. We never set
-    // `templateRowNumber`, so the clone path (step 5) is skipped entirely. An empty
-    // chunk leaves the tokens untouched — mirroring the single-row path, whose own
-    // clone step is gated behind `chunk.length > 0`.
+    // `templateRowNumber`, so the clone path (step 5) is skipped entirely.
     const only = chunk[0];
     if (only) {
       const rowTokens = rowTokensFor(only);

@@ -63,6 +63,11 @@ function setup(
   opts: { status?: InspectionReportStatus; alreadySigned?: number } = {},
 ) {
   const tx = {
+    user: {
+      findUnique: jest
+        .fn()
+        .mockResolvedValue({ name: 'Jane Roe', email: 'jane@example.test' }),
+    },
     inspectionReport: {
       findUnique: jest.fn().mockResolvedValue({
         status: opts.status ?? 'APPROVED',
@@ -123,6 +128,7 @@ describe('SignaturesService — customer signature fields', () => {
         inspectionReportId: 'r1',
         slot: 'field:custSig',
         signedById: 'u1',
+        signerName: 'Jane Roe',
         revisionNumber: 1,
       });
     });
@@ -202,7 +208,7 @@ describe('SignaturesService — customer signature fields', () => {
           reportNumber: 'RPT-1',
           poNumber: 'PO-1',
           status: 'APPROVED',
-          fields: [{ key: 'custSig', label: 'Customer', required: true }],
+          fields: [{ key: 'custSig', label: 'Customer', required: false }],
         },
       ]);
     });

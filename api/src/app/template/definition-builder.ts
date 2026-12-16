@@ -99,14 +99,20 @@ export function buildDefinition(
     key: strip(f.token),
     label: f.label,
     type: f.type,
-    // A customer signature is always required: the customer signs every report.
+    // Signing is the customer's choice, so a customer signature is never required.
     required:
-      f.type === 'signature' && f.signer === 'CUSTOMER' ? true : f.required,
+      f.type === 'signature' && f.signer === 'CUSTOMER' ? false : f.required,
     scope: f.scope,
     ...(f.role ? { role: f.role } : {}),
     ...(f.section ? { section: f.section } : {}),
     ...(f.options ? { options: f.options } : {}),
     ...(f.type === 'signature' && f.signer ? { signer: f.signer } : {}),
+    ...(f.type === 'signature' && f.signerNameToken
+      ? { signerNameToken: f.signerNameToken }
+      : {}),
+    ...(f.type === 'signature' && f.signDateToken
+      ? { signDateToken: f.signDateToken }
+      : {}),
     // The equipment an object-list token stands for; carried only when set so every
     // existing definition stays byte-identical.
     ...(f.type === 'object-list' && typeof f.tool === 'string' && f.tool.trim()
@@ -142,48 +148,56 @@ export function buildDefinition(
       token: c.token,
       computed: c.computed,
     })),
-    ...headerFields.map((f) => {
-      // A signature field is never a data value: its token marks where the signer's
-      // picture lands, so it binds to the field's signature slot instead of a `field`.
-      if (f.type === 'signature') {
-        return {
-          token: f.token,
-          signature: fieldSignatureSlot(strip(f.token)),
-        };
-      }
-      // A statistic is computed from the serials, never read from a stored value.
-      if (f.type === 'statistic') {
-        return { token: f.token, statistic: strip(f.token) };
-      }
-      // A picture field: the stored value is a picture id, which the export swaps for the
-      // image itself.
-      if (f.type === 'image') {
-        return {
-          token: f.token,
-          field: strip(f.token),
-          image: true,
-          ...(dto.region ? {} : { source: 'record' }),
-        };
-      }
-      // Only the HEADER roles map to a computed token. `ROLE_TO_COMPUTED` is keyed by
-      // HeaderFieldRole, so an item role (serialNumber) mistakenly on a header field
-      // looks up `undefined` and falls through to a plain `field` — the validator then
-      // rejects that misplacement (role-item-scope), so it never actually writes.
-      const computed = f.role
-        ? ROLE_TO_COMPUTED[f.role as HeaderFieldRole]
-        : undefined;
-      return computed
-        ? { token: f.token, computed }
-        : {
+    ...headerFields.flatMap(
+      (f): CandidateExportEntry | CandidateExportEntry[] => {
+        // A signature field is never a data value: its token marks where the signer's
+        // picture lands, so it binds to the field's signature slot instead of a `field`.
+        if (f.type === 'signature') {
+          const slot = fieldSignatureSlot(strip(f.token));
+          return [
+            { token: f.token, signature: slot },
+            ...(f.signerNameToken
+              ? [{ token: f.signerNameToken, signerName: slot }]
+              : []),
+            ...(f.signDateToken
+              ? [{ token: f.signDateToken, signDate: slot }]
+              : []),
+          ];
+        }
+        // A statistic is computed from the serials, never read from a stored value.
+        if (f.type === 'statistic') {
+          return { token: f.token, statistic: strip(f.token) };
+        }
+        // A picture field: the stored value is a picture id, which the export swaps for the
+        // image itself.
+        if (f.type === 'image') {
+          return {
             token: f.token,
             field: strip(f.token),
-            // A repeated `{ name, number }` list exports as one joined string.
-            ...(f.type === 'object-list'
-              ? { transform: OBJECT_LIST_TRANSFORM }
-              : {}),
+            image: true,
             ...(dto.region ? {} : { source: 'record' }),
           };
-    }),
+        }
+        // Only the HEADER roles map to a computed token. `ROLE_TO_COMPUTED` is keyed by
+        // HeaderFieldRole, so an item role (serialNumber) mistakenly on a header field
+        // looks up `undefined` and falls through to a plain `field` — the validator then
+        // rejects that misplacement (role-item-scope), so it never actually writes.
+        const computed = f.role
+          ? ROLE_TO_COMPUTED[f.role as HeaderFieldRole]
+          : undefined;
+        return computed
+          ? { token: f.token, computed }
+          : {
+              token: f.token,
+              field: strip(f.token),
+              // A repeated `{ name, number }` list exports as one joined string.
+              ...(f.type === 'object-list'
+                ? { transform: OBJECT_LIST_TRANSFORM }
+                : {}),
+              ...(dto.region ? {} : { source: 'record' }),
+            };
+      },
+    ),
     ...(dto.region
       ? []
       : itemFields.map((f) => ({

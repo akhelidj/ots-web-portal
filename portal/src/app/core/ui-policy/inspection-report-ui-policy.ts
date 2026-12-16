@@ -181,27 +181,30 @@ export function getInspectionReportUiState(
     }
   }
 
-  // Target Export visibility via Roles
+  // Export: staff at any stage, a customer only once the report is Approved or Closed.
+  const isCustomer = ctx.role === APP_ROLES.CUSTOMER;
   if (
-    [APP_ROLES.CUSTOMER, APP_ROLES.ADMIN, APP_ROLES.SUPERVISOR].some(
-      (r) => r === ctx.role,
-    )
+    isCustomer ||
+    [
+      APP_ROLES.ADMIN,
+      APP_ROLES.SUPERVISOR,
+      APP_ROLES.INSPECTOR,
+      APP_ROLES.RECEIVER,
+    ].some((r) => r === ctx.role)
   ) {
-    const isApprovedOrClosed =
+    const isReady =
+      !isCustomer ||
       ctx.reportStatus === REPORT_STATUSES.APPROVED ||
       ctx.reportStatus === REPORT_STATUSES.CLOSED;
-    const isExportEnabled = isApprovedOrClosed && !ctx.isOffline;
-    const disabledReason = !isApprovedOrClosed
+    const disabledReason = !isReady
       ? 'Only available when Approved or Closed.'
       : ctx.isOffline
         ? 'Export requires internet connection.'
         : undefined;
 
-    const key =
-      ctx.role === APP_ROLES.CUSTOMER ? 'CUSTOMER_EXPORT' : 'ADMIN_EXPORT';
-    state.actions[key] = {
+    state.actions[isCustomer ? 'CUSTOMER_EXPORT' : 'ADMIN_EXPORT'] = {
       visible: true,
-      enabled: isExportEnabled,
+      enabled: isReady && !ctx.isOffline,
       disabledReason: disabledReason,
     };
   }

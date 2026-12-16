@@ -5,7 +5,8 @@
 Account signatures (Inspector, Supervisor, Admin) are new immutable PNG files on every change.
 Submission freezes a pointer to the inspector's, approval to the approver's. An Inspector
 without one cannot change anything, and an approver without one cannot approve. Customers sign
-per report and revision, once it is Approved or Closed; a missing signature blocks export.
+per report and revision, once it is Approved or Closed. Signing is optional; the signer's name
+is stored with the signature.
 
 ## Why
 

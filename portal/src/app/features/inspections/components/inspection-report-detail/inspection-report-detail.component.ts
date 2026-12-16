@@ -620,6 +620,9 @@ export class InspectionReportDetailComponent
 
   /** Required signature fields still unsigned on a report that is approved/closed. */
   private get pendingRequiredSignatures(): ReportSignatureField[] {
+    // Only a customer's export waits for one (a required supervisor signature of an older
+    // template); staff can always download.
+    if (!this.isCustomer()) return [];
     const status = this.report()?.status;
     if (status !== 'APPROVED' && status !== 'CLOSED') return [];
     return (this.signatureStates()?.fields ?? []).filter(

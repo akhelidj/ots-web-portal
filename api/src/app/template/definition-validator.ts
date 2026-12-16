@@ -259,6 +259,45 @@ export function validateDefinition(
     }
   }
 
+  // 4e1 — a customer signature comes with two tags of its own, filled when the customer
+  // signs: the signer's name and the signing date. No field or other signature may use them.
+  const keyOf = (token: string): string =>
+    token.replace(/^\{\{\s*/, '').replace(/\s*\}\}$/, '');
+  const serialKeys = Object.values(candidate.export.regions)
+    .flat()
+    .map((e) => keyOf(e.token));
+  const taken = new Set([...candidate.fields.map((f) => f.key), ...serialKeys]);
+  for (const f of candidate.fields) {
+    const tokens = [f.signerNameToken, f.signDateToken];
+    if (f.type !== 'signature') {
+      if (tokens.some((t) => t !== undefined)) {
+        return {
+          ok: false,
+          check: 'signature-details-type',
+          reason: `Field "${f.key}" names signer tags but is not a signature field.`,
+        };
+      }
+      continue;
+    }
+    for (const token of tokens) {
+      if (typeof token !== 'string' || token.trim() === '') {
+        return {
+          ok: false,
+          check: 'signature-details-required',
+          reason: `Customer signature "${f.label}" needs a tag for the customer's name and a tag for the sign date.`,
+        };
+      }
+      if (taken.has(keyOf(token))) {
+        return {
+          ok: false,
+          check: 'signature-details-unique',
+          reason: `Tag "${token}" is used more than once. The customer's name and sign date each need a tag of their own.`,
+        };
+      }
+      taken.add(keyOf(token));
+    }
+  }
+
   // 4e2 — a bound equipment name (`tool`) belongs on an `object-list` field only, and must
   // be a non-empty string. Binding is optional on the server: stored definitions without one
   // keep working; the wizard is what asks every list of tools for its equipment.

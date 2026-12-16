@@ -337,7 +337,7 @@ describe('template signature fields [integration]', () => {
 
     await approve(tenant.id, report.id, supervisor);
     expect(await signatures.listPendingForCustomer(actor(bob))).toMatchObject([
-      { reportId: report.id, fields: [{ key: 'custSig', required: true }] },
+      { reportId: report.id, fields: [{ key: 'custSig', required: false }] },
     ]);
 
     const after = await signatures.signCustomerField(

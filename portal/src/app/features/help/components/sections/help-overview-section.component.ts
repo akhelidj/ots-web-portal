@@ -48,9 +48,9 @@ import { HelpCardComponent } from '@portal/features/help/components/help-card/he
         }
         @if (role === 'CUSTOMER') {
           <li>
-            <strong>You:</strong> follow your company's reports, sign when asked
-            and export once a report is approved. Apart from signing, everything
-            is read-only.
+            <strong>You:</strong> follow your company's reports, export once a
+            report is approved and sign it if you wish. Apart from signing,
+            everything is read-only.
           </li>
         }
         @if (role !== 'CUSTOMER') {

@@ -25,9 +25,9 @@ export type OpsFieldType =
 /**
  * A `signature` field is not a form input: it marks WHERE a signature picture lands in the
  * workbook and WHO provides it. `CUSTOMER` — drawn per report by a user of the report's
- * customer once the report is APPROVED (cleared on reopen). `SUPERVISOR` — the approving
- * supervisor's account signature, frozen automatically at approval. Header scope only, no
- * role. `required` means export is blocked until it is signed; otherwise the cell stays blank.
+ * customer once the report is APPROVED (cleared on reopen); always optional. `SUPERVISOR`
+ * (legacy) — the approving supervisor's account signature, frozen automatically at approval.
+ * Header scope only, no role. A `required` supervisor signature blocks the customer's export.
  */
 export type { SignatureSigner } from '../signatures/signature-slots';
 
@@ -115,6 +115,12 @@ export interface OpsTokenField {
   options?: string[];
   /** Who signs — required iff `type === 'signature'`, forbidden otherwise. */
   signer?: SignatureSigner;
+  /**
+   * The two tokens the system fills when the customer signs: who signed, and when. Required
+   * on a customer signature field, forbidden otherwise. They are not fields of their own.
+   */
+  signerNameToken?: string;
+  signDateToken?: string;
   /**
    * The inventory equipment this token stands for, by NAME — only for `type === 'object-list'`
    * (ADR-0014). A report then offers a dropdown of that equipment's batch/serial numbers (plus
@@ -229,6 +235,10 @@ export interface CandidateExportEntry {
   whenEmpty?: string;
   /** Signature slot whose picture goes here (a template `signature` field). */
   signature?: string;
+  /** Signature slot whose signer's name goes here. */
+  signerName?: string;
+  /** Signature slot whose signing date goes here. */
+  signDate?: string;
   /** Key of the `statistic` field whose computed value goes here (ADR-0015). */
   statistic?: string;
   /** The value read by `field` is a picture id: the export puts the picture in this cell. */
@@ -264,6 +274,8 @@ export interface CandidateDefinition {
     section?: string;
     options?: string[];
     signer?: SignatureSigner;
+    signerNameToken?: string;
+    signDateToken?: string;
     /** Equipment name an `object-list` token is bound to (see OpsTokenField.tool). */
     tool?: string;
   }[];

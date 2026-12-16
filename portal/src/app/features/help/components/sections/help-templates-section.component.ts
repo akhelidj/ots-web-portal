@@ -62,6 +62,10 @@ import { HelpCardComponent } from '@portal/features/help/components/help-card/he
           supervisor signature, and their two signature dates.
         </li>
         <li>
+          <strong>Customer signature:</strong> optional for the customer. It
+          needs two more tags, the customer's name and the sign date.
+        </li>
+        <li>
           <strong>Pipe fields:</strong> exactly one is the serial number. All
           pipe tags must be on one Excel row, which is repeated for each pipe.
         </li>

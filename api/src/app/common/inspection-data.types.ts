@@ -123,6 +123,8 @@ export interface Snapshot {
     customerName?: string;
     /** When the inspector's signature was frozen (for a report approved through batches, which never log PENDING_APPROVAL). */
     inspectorSignedAt?: string;
+    /** Who signed each template signature field and when, keyed by slot. */
+    fieldSignatures?: Record<string, { name: string; signedAt: string }>;
   };
   template: {
     key: string;
