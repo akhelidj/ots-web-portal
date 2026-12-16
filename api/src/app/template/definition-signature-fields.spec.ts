@@ -26,6 +26,8 @@ const TOKENS: ReadonlySet<string> = new Set([
   '{{inspSigDate}}',
   '{{supSigDate}}',
   '{{custSig}}',
+  '{{custName}}',
+  '{{custDate}}',
   '{{emi}}',
 ]);
 
@@ -37,6 +39,8 @@ function dto(extra: Partial<OpsTokenField>[] = []): DefineTemplateDto {
     required: true,
     scope: 'header',
     signer: 'CUSTOMER',
+    signerNameToken: '{{custName}}',
+    signDateToken: '{{custDate}}',
   };
   return {
     displayName: 'Pump Inspection',
@@ -156,10 +160,23 @@ describe('signature fields — builder', () => {
     expect(stored).toMatchObject({
       type: 'signature',
       signer: 'CUSTOMER',
-      required: true,
+      required: false,
     });
     const entry = c.export.global.find((e) => e.token === '{{custSig}}');
     expect(entry).toEqual({ token: '{{custSig}}', signature: 'field:custSig' });
+  });
+
+  it('binds the name and date tags to the same signature', () => {
+    const c = buildDefinition(META, dto());
+    expect(c.export.global.find((e) => e.token === '{{custName}}')).toEqual({
+      token: '{{custName}}',
+      signerName: 'field:custSig',
+    });
+    expect(c.export.global.find((e) => e.token === '{{custDate}}')).toEqual({
+      token: '{{custDate}}',
+      signDate: 'field:custSig',
+    });
+    expect(c.fields.map((f) => f.key)).not.toContain('custName');
   });
 
   it('does not add a signer to non-signature fields', () => {
@@ -175,6 +192,39 @@ describe('signature fields — validator', () => {
     expect(validateDefinition(buildDefinition(META, dto()), TOKENS)).toEqual({
       ok: true,
     });
+  });
+
+  it.each(['signerNameToken', 'signDateToken'] as const)(
+    'rejects a customer signature without its %s',
+    (slot) => {
+      const c = clone(buildDefinition(META, dto()));
+      delete c.fields.find((f) => f.key === 'custSig')![slot];
+      expect(validateDefinition(c, TOKENS)).toMatchObject({
+        ok: false,
+        check: 'signature-details-required',
+      });
+    },
+  );
+
+  it.each([
+    ['the other slot', '{{custName}}'],
+    ['another field', '{{poNumber}}'],
+    ['the serial number', '{{sn}}'],
+    ['the signature itself', '{{custSig}}'],
+  ])('rejects a date tag already used by %s', (_, token) => {
+    const c = clone(buildDefinition(META, dto()));
+    c.fields.find((f) => f.key === 'custSig')!.signDateToken = token;
+    expect(validateDefinition(c, TOKENS)).toMatchObject({
+      ok: false,
+      check: 'signature-details-unique',
+    });
+  });
+
+  it('rejects a tag the workbook does not have', () => {
+    const tokens = new Set([...TOKENS].filter((t) => t !== '{{custDate}}'));
+    expect(
+      validateDefinition(buildDefinition(META, dto()), tokens),
+    ).toMatchObject({ ok: false, check: 'tokens-exist' });
   });
 
   it('rejects a SUPERVISOR signer (the supervisor signature is a system role, signer-known)', () => {

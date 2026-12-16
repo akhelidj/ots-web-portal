@@ -49,7 +49,7 @@ describe('signatureFieldsOf', () => {
         key: 'a',
         label: 'Customer',
         signer: 'CUSTOMER',
-        required: true,
+        required: false,
         slot: 'field:a',
       },
       {

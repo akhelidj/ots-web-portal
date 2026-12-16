@@ -113,6 +113,9 @@ export interface OpsTokenField {
   options?: string[];
   /** Only for `type: 'signature'` — who signs it. */
   signer?: SignatureSigner;
+  /** The tags filled with the customer signer's name and the sign date. */
+  signerNameToken?: string;
+  signDateToken?: string;
   /** Only for `type: 'object-list'` — the inventory equipment (by name) this token stands for. */
   tool?: string;
 }
@@ -173,6 +176,8 @@ export interface StoredDefinitionField {
   section?: string;
   options?: string[];
   signer?: SignatureSigner;
+  signerNameToken?: string;
+  signDateToken?: string;
   tool?: string;
 }
 

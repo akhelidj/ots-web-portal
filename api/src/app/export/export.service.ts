@@ -54,6 +54,24 @@ import {
   signatureFieldsOf,
 } from '../signatures/signature-fields';
 
+/** When the report was last sent back from APPROVED or CLOSED, or null if it never was. */
+function lastReopenedAt(
+  logs: readonly {
+    fromStatus: string | null;
+    toStatus: string | null;
+    timestamp: Date;
+  }[],
+): Date | null {
+  const reopened = logs.filter(
+    (l) =>
+      l.toStatus === 'IN_INSPECTION' &&
+      (l.fromStatus === 'APPROVED' || l.fromStatus === 'CLOSED'),
+  );
+  return reopened.length > 0
+    ? (reopened[reopened.length - 1]?.timestamp ?? null)
+    : null;
+}
+
 @Injectable()
 export class ExportService {
   private readonly logger = new Logger(ExportService.name);
@@ -111,15 +129,20 @@ export class ExportService {
       (cr) => cr.type === ChildReportType.REWORK,
     );
     const isChildApproved =
-      childReport &&
+      !!childReport &&
       (childReport.status === ChildReportStatus.APPROVED ||
         childReport.status === ChildReportStatus.CLOSED);
 
-    if (!isParentApproved && !isChildApproved) {
+    // A customer gets approved work only. Staff can download at any stage: what is not
+    // approved yet is marked DRAFT and carries no sign-off it has not received.
+    const isCustomer = user.role === UserRole.CUSTOMER;
+    if (isCustomer && !isParentApproved && !isChildApproved) {
       throw new ForbiddenException(
         `Export is only allowed when either the Parent or Child report is ${InspectionReportStatus.APPROVED} or ${InspectionReportStatus.CLOSED}`,
       );
     }
+    const includeParent = !isCustomer || isParentApproved;
+    const includeChild = isCustomer ? isChildApproved : !!childReport;
 
     // 2. Resolve Revision
     let revisionNumber = requestedRevision;
@@ -133,9 +156,11 @@ export class ExportService {
 
     // The default export (no revision asked for) is the report AS THE APP SHOWS IT NOW —
     // built from live data — so what is exported can never lag behind what the user sees
-    // (inspector, serials, header, signatures). Export is only allowed while the report is
-    // APPROVED/CLOSED, so live data is the approved state. A snapshot is used only when a
-    // specific historical revision is requested.
+    // (inspector, serials, header, signatures). A snapshot is used only when a specific
+    // historical revision is requested.
+    // An older revision is history, not a draft of the current report.
+    const isDraft =
+      !isParentApproved && revisionNumber === report.revisionNumber;
     if (requestedRevision === undefined || revisionNumber === 0) {
       // Build an equivalent snapshot on-the-fly from live data so export still works.
       const liveReport = await this.prisma.inspectionReport.findUnique({
@@ -222,16 +247,19 @@ export class ExportService {
         },
       });
 
-    const latestApprovedBatch =
-      await this.prisma.inspectionApprovalBatch.findFirst({
-        where: {
-          inspectionReportId: reportId,
-          status: 'APPROVED',
-          reviewedByUserId: { not: null },
-        },
-        orderBy: { reviewedAt: 'desc' },
-        select: { reviewedByUserId: true },
-      });
+    // A draft names no approver from a batch: a partly approved or reopened report is not
+    // signed off.
+    const latestApprovedBatch = isDraft
+      ? null
+      : await this.prisma.inspectionApprovalBatch.findFirst({
+          where: {
+            inspectionReportId: reportId,
+            status: 'APPROVED',
+            reviewedByUserId: { not: null },
+          },
+          orderBy: { reviewedAt: 'desc' },
+          select: { reviewedByUserId: true },
+        });
 
     // Inspector = whoever last acted on the inspection (see resolveInspector); a report
     // with no recorded inspection action falls back to who first started it.
@@ -292,7 +320,18 @@ export class ExportService {
       orderBy: { signedAt: 'desc' },
       select: { signedAt: true },
     });
-    if (inspectorSignature) {
+    // A reopened report that is not approved again has not been signed this round: drop the
+    // inspector's earlier signature and date.
+    const reopenedAt = isDraft ? lastReopenedAt(liveTransitionLogs) : null;
+    const inspectorSigned =
+      !reopenedAt ||
+      (!!inspectorSignature && inspectorSignature.signedAt > reopenedAt);
+    if (reopenedAt) {
+      snapshot.transitionLogs = (snapshot.transitionLogs ?? []).filter(
+        (l) => !!l.timestamp && new Date(l.timestamp) >= reopenedAt,
+      );
+    }
+    if (inspectorSignature && inspectorSigned) {
       snapshot.header.inspectorSignedAt =
         inspectorSignature.signedAt.toISOString();
     }
@@ -373,6 +412,11 @@ export class ExportService {
       }
     }
 
+    // Only the CURRENT revision of an approved report adopts a missing approver signature or
+    // is gated on a required one: an older revision may have been reopened before anyone
+    // signed it, and must stay exportable with whatever was signed on it.
+    const approvedNow =
+      isParentApproved && revisionNumber === report.revisionNumber;
     const signatureImages = await this.loadSignatureImages(
       user.tenantId,
       reportId,
@@ -380,26 +424,21 @@ export class ExportService {
       definition,
       {
         revisionNumber,
-        // Only the report's CURRENT revision is gated on its required signatures: an older
-        // revision may legitimately have been reopened before anyone signed it, and must
-        // stay exportable with whatever was signed on it. A child-only export (parent not
-        // approved) has no parent signatures to wait for.
-        enforceRequired:
-          isParentApproved && revisionNumber === report.revisionNumber,
+        adoptApprover: approvedNow,
+        enforceRequired: approvedNow && isCustomer,
       },
     );
-    Object.assign(
-      signatureImages,
-      await this.loadFieldPictures(
-        user.tenantId,
-        reportId,
-        snapshot,
-        definition,
-        isChildApproved && childReport
-          ? childReport.serialNumbers.map((c) => c.inspectionData)
-          : [],
-      ),
+    if (!inspectorSigned) delete signatureImages[INSPECTOR_SIGNATURE_SLOT];
+    const pictures = await this.loadFieldPictures(
+      user.tenantId,
+      reportId,
+      snapshot,
+      definition,
+      includeChild && childReport
+        ? childReport.serialNumbers.map((c) => c.inspectionData)
+        : [],
     );
+    Object.assign(signatureImages, pictures);
 
     const allFiles: { buffer: Buffer; filename: string }[] = [];
     const poStr =
@@ -410,16 +449,20 @@ export class ExportService {
     // Revision 0 (never snapshotted) carries no suffix; reopened revisions keep `_<n>` so
     // their files stay distinguishable.
     const revSuffix = revisionNumber > 0 ? `_${revisionNumber}` : '';
-    const baseParentFilename = `OTS_${poStr}_${reportNum}${revSuffix}`;
+    const parentDraft = isDraft ? '_DRAFT' : '';
+    // A rework still in progress is a draft even when its parent is approved.
+    const childIsDraft = !!childReport && !isChildApproved;
+    const childDraft = childIsDraft ? '_DRAFT' : '';
+    const baseParentFilename = `OTS_${poStr}_${reportNum}${revSuffix}${parentDraft}`;
     // The child's own number (parent + the rule's suffix). A rule with no suffix would give
     // the child the parent's bare number — fall back to `_<type>` so the files stay distinct.
     const childNum =
       childReport?.reportNumber && childReport.reportNumber !== reportNum
         ? childReport.reportNumber
         : `${reportNum}_${(childReport?.type ?? 'REWORK').toLowerCase()}`;
-    const baseChildFilename = `OTS_${poStr}_${childNum}${revSuffix}`;
+    const baseChildFilename = `OTS_${poStr}_${childNum}${revSuffix}${childDraft}`;
 
-    if (isParentApproved) {
+    if (includeParent) {
       const parentSerials = [...(snapshot.serialNumbers || [])];
 
       // Order Parent export deterministic: non-REWORK first, REWORK last, original ID/Sequence order preserved
@@ -447,7 +490,7 @@ export class ExportService {
       allFiles.push(...parentFiles);
     }
 
-    if (isChildApproved && childReport) {
+    if (includeChild && childReport) {
       // Map child serials to the structure expected by applyMapping
       const childSerials = childReport.serialNumbers.map((crsn) => {
         const sn = crsn.serialNumber;
@@ -467,7 +510,16 @@ export class ExportService {
         header: {
           ...snapshot.header,
           reportNumber: childNum,
+          // An unapproved rework sheet shows none of the parent's sign-off.
+          ...(childIsDraft
+            ? {
+                approvedByName: 'N/A',
+                inspectorSignedAt: undefined,
+                fieldSignatures: undefined,
+              }
+            : {}),
         },
+        ...(childIsDraft ? { transitionLogs: [] } : {}),
       };
 
       const childFiles = await this.generateExcelFiles(
@@ -476,7 +528,7 @@ export class ExportService {
         childSerials,
         baseChildFilename,
         definition,
-        signatureImages,
+        childIsDraft ? pictures : signatureImages,
       );
       allFiles.push(...childFiles);
     }
@@ -534,7 +586,9 @@ export class ExportService {
     const zipBuffer = await zip.generateAsync({ type: 'nodebuffer' });
     return {
       buffer: zipBuffer as unknown as Buffer,
-      filename: `OTS_${poStr}_${reportNum}${revSuffix}.zip`,
+      filename: `OTS_${poStr}_${reportNum}${revSuffix}${
+        allFiles.some((f) => f.filename.includes('_DRAFT')) ? '_DRAFT' : ''
+      }.zip`,
       mimetype: 'application/zip',
     };
   }
@@ -747,10 +801,7 @@ export class ExportService {
     const chunkSize =
       definition.regions?.[0]?.chunkSize ?? Number.POSITIVE_INFINITY;
 
-    if (N === 0) {
-      return files;
-    }
-
+    // No serials yet (a report that has just started): one sheet with the header alone.
     if (N <= chunkSize) {
       const workbook = new ExcelJS.Workbook();
       await workbook.xlsx.load(
@@ -841,7 +892,11 @@ export class ExportService {
     reportId: string,
     snapshot: Snapshot,
     definition: ExportDefinition,
-    opts: { revisionNumber: number; enforceRequired: boolean },
+    opts: {
+      revisionNumber: number;
+      adoptApprover: boolean;
+      enforceRequired: boolean;
+    },
   ): Promise<Record<string, SignatureImage>> {
     const images: Record<string, SignatureImage> = {};
     const inspector = await this.loadRoleSignature(
@@ -865,7 +920,13 @@ export class ExportService {
     if (supervisor) images[SUPERVISOR_SIGNATURE_SLOT] = supervisor;
     Object.assign(
       images,
-      await this.loadFieldSignatures(tenantId, reportId, definition, opts),
+      await this.loadFieldSignatures(
+        tenantId,
+        reportId,
+        snapshot,
+        definition,
+        opts,
+      ),
     );
     return images;
   }
@@ -966,16 +1027,21 @@ export class ExportService {
 
   /**
    * The pictures for the template's `signature` fields (customer / supervisor), taken from
-   * the rows current for the exported revision. An unsigned field is left out — its cell is
-   * cleared blank — unless it was defined `required` and this is the report's current
-   * revision, in which case the export is refused with a structured 409 listing what is
-   * still missing, so the UI can tell the user exactly who has to sign.
+   * the rows current for the exported revision, with each signer's name and date put in the
+   * snapshot header for their own cells. An unsigned field is left blank. Only a required
+   * (legacy supervisor) signature missing from a customer's export is refused, with a
+   * structured 409 listing it.
    */
   private async loadFieldSignatures(
     tenantId: string,
     reportId: string,
+    snapshot: Snapshot,
     definition: ExportDefinition,
-    opts: { revisionNumber: number; enforceRequired: boolean },
+    opts: {
+      revisionNumber: number;
+      adoptApprover: boolean;
+      enforceRequired: boolean;
+    },
   ): Promise<Record<string, SignatureImage>> {
     const specs = signatureFieldsOf(
       definition as unknown as SignatureDefinitionView,
@@ -998,7 +1064,7 @@ export class ExportService {
       // signature must reach the export whenever they have one, so a current approved
       // revision still missing it adopts the approver's account signature NOW and keeps
       // it (frozen), so later re-registrations cannot change what this revision exports.
-      if (!row && spec.signer === 'SUPERVISOR' && opts.enforceRequired) {
+      if (!row && spec.signer === 'SUPERVISOR' && opts.adoptApprover) {
         row =
           (await this.freezeApproverSignature(
             tenantId,
@@ -1010,8 +1076,15 @@ export class ExportService {
       const bytes = row
         ? await this.storage.getSignature(row.storageKey)
         : null;
-      if (bytes) {
+      if (bytes && row) {
         images[spec.slot] = { bytes };
+        snapshot.header.fieldSignatures = {
+          ...snapshot.header.fieldSignatures,
+          [spec.slot]: {
+            name: row.signerName ?? (await this.userName(row.signedById)),
+            signedAt: row.signedAt.toISOString(),
+          },
+        };
         continue;
       }
       if (row) {
@@ -1036,6 +1109,14 @@ export class ExportService {
       });
     }
     return images;
+  }
+
+  private async userName(userId: string): Promise<string> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { name: true, email: true },
+    });
+    return user?.name || user?.email || '';
   }
 
   /**

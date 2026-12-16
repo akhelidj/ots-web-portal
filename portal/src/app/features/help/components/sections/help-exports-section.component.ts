@@ -14,16 +14,27 @@ import { HelpCardComponent } from '@portal/features/help/components/help-card/he
           <strong>Formats:</strong> PDF or Excel, in the template layout. The
           blank template can also be downloaded.
         </li>
-        <li>
-          <strong>When:</strong> the report is Approved or Closed and you are
-          online.
-        </li>
-        <li>
-          <strong>Rework:</strong> the main report can be exported even if its
-          rework is not finished, with rework pipes listed last. When both are
-          approved, you get both files in a zip. If only the rework is approved,
-          you get the rework file, without the main report signatures.
-        </li>
+        @if (role === 'CUSTOMER') {
+          <li>
+            <strong>When:</strong> the report is Approved or Closed and you are
+            online.
+          </li>
+          <li>
+            <strong>Rework:</strong> rework pipes are listed last. An approved
+            rework adds its own file, in a zip.
+          </li>
+        } @else {
+          <li>
+            <strong>When:</strong> at any stage, while you are online. The file
+            of an unfinished report has DRAFT in its name and shows only what
+            has been done so far.
+          </li>
+          <li>
+            <strong>Rework:</strong> rework pipes are listed last, and the
+            rework report adds its own file, in a zip. An open rework carries no
+            sign-off.
+          </li>
+        }
         <li>
           <strong>Scrap and Hold:</strong> these follow-ups have no file of
           their own: their pipes are in the main report.

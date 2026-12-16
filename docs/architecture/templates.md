@@ -32,15 +32,21 @@ definition shows an empty form.
 
 ## Export
 
-`api/src/app/export/`. Allowed when the report or its rework child is `APPROVED` or `CLOSED`.
+`api/src/app/export/`. Staff can export at any status; a customer only when the report or its
+rework child is `APPROVED` or `CLOSED`, and gets only the approved parts.
+
+- **Drafts:** what is not approved is named `_DRAFT` and shows no sign-off it has not received
+  (no batch approver, nothing from before a reopen, none on an open rework).
 
 - **Data:** the default export uses the current data. A snapshot is used only with `?revision=`.
 - **Steps:** build token values, repeat the serial row, split into files, place signatures and
   pictures, zip when there are several files or attachments.
 - **Order:** other serials first, `REWORK` last, then by serial number.
 - **Names:** `OTS_<PO>_<reportNumber>_<revision>`, with `_rework`, `_partKofN` or `_<SERIAL>`.
-- **Signatures:** a missing required customer signature refuses the current revision
-  (`409 SIGNATURE_PENDING`).
+- **Signatures:** a customer signature is optional. A definition gives it two more tags
+  (`signerNameToken`, `signDateToken`) for the signer's name and the date; all three stay blank
+  while unsigned. Only a required supervisor signature from an older definition refuses a
+  customer's export (`409 SIGNATURE_PENDING`).
 - **Determinism:** tests compare structure and content, not bytes. Files embed timestamps, so
   two exports of the same report are not identical.
 - **Workbook rule:** all serial tokens must be on one row, otherwise the export is a `400`.

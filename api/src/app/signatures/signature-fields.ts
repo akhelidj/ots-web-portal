@@ -11,7 +11,7 @@ export interface SignatureFieldSpec {
   key: string;
   label: string;
   signer: SignatureSigner;
-  /** Export is blocked until a `required` field is signed. */
+  /** A customer's export is blocked until a `required` field is signed. */
   required: boolean;
   /** `ReportSignature.slot` for this field. */
   slot: string;
@@ -54,9 +54,8 @@ export function signatureFieldsOf(
       key: f.key,
       label: f.label ?? f.key,
       signer: f.signer,
-      // A customer signature is always required (the field's presence is the opt-in); only
-      // a supervisor signature can be optional. No field → no customer signature anywhere.
-      required: f.signer === 'CUSTOMER' ? true : f.required === true,
+      // Signing is the customer's choice, whatever an older definition stored.
+      required: f.signer === 'SUPERVISOR' && f.required === true,
       slot: fieldSignatureSlot(f.key),
     });
   }

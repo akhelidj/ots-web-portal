@@ -95,6 +95,9 @@ model ReportSignature {
   inspectionReportId String
   slot               String
   signedById         String
+  // A customer signer's name when they signed, so renaming or deleting the account does not
+  // change what a signed report prints. Null on frozen account signatures and older rows.
+  signerName         String?
   storageKey         String
   hash               String
   signedAt           DateTime         @default(now())

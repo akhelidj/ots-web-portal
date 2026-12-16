@@ -29,22 +29,24 @@ import { HelpCardComponent } from '@portal/features/help/components/help-card/he
           </li>
           <li>
             <strong>Customer:</strong> if the template asks for it, the customer
-            signs each report once it is Approved or Closed.
+            can sign each report once it is Approved or Closed. Signing is
+            optional.
           </li>
         }
         @if (role === 'CUSTOMER') {
           <li>
-            <strong>Signing:</strong> once a report is Approved or Closed, sign
-            it from the report or from Signature pending on your list. The
-            signature applies to that report only.
+            <strong>Signing:</strong> optional. Once a report is Approved or
+            Closed, sign it from the report or from Ready to sign on your list.
+            The signature applies to that report only.
           </li>
         }
         <li>
-          <strong>Export:</strong> a missing required signature blocks the
-          export. This is the most common reason the Export button is
-          unavailable.
+          <strong>In the file:</strong> a signed report shows the customer's
+          signature, name and sign date. Unsigned, those cells stay empty.
         </li>
-        <li><strong>Reopened report:</strong> the customer signs again.</li>
+        <li>
+          <strong>Reopened report:</strong> the customer signature is cleared.
+        </li>
         <li><strong>Online:</strong> signing needs a connection.</li>
       </ul>
     </app-help-card>

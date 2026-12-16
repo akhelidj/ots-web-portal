@@ -23,7 +23,7 @@ interface SigningTarget {
 }
 
 /**
- * "Signature pending" — approved reports of the customer's organization that still need a
+ * "Ready to sign": approved reports of the customer's organization that still need a
  * customer signature. Each unsigned field has its own Sign action: the customer draws it per
  * report (it is never saved to an account) and it is recorded against the report's current
  * revision. Renders nothing when nothing is pending or the list cannot be loaded (offline).

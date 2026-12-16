@@ -64,6 +64,14 @@ import type {
  * State set after an async call is held in signals (the app is zoneless).
  */
 
+/** The two tags a customer signature fills, as named on its card. */
+export type SignatureTagSlot = 'signerNameToken' | 'signDateToken';
+export const SIGNATURE_TAG_SLOTS: { slot: SignatureTagSlot; label: string }[] =
+  [
+    { slot: 'signerNameToken', label: "Customer's name" },
+    { slot: 'signDateToken', label: 'Sign date' },
+  ];
+
 /** The repeating region's id — an internal constant (the API ignores `region.id`). */
 const REGION_ID = 'serials';
 
@@ -132,6 +140,10 @@ export interface DescribeRow {
   role: FieldRole | '';
   /** Who signs a `signature` field ('' until chosen; meaningless for any other type). */
   signer: SignatureSigner | '';
+  /** The tags the system fills when the customer signs: their name and the sign date
+   *  (signature rows only; '' until chosen). */
+  signerNameToken: string;
+  signDateToken: string;
   /** The inventory equipment (by name) a "List of tools" token stands for ('' until chosen;
    *  meaningless for any other type). A report offers that equipment's numbers plus N/A. */
   tool: string;
@@ -220,6 +232,7 @@ export class TemplateDefineComponent implements OnInit {
   private injector = inject(Injector);
   private readonly host = inject(ElementRef<HTMLElement>);
 
+  public readonly signatureTagSlots = SIGNATURE_TAG_SLOTS;
   public readonly fieldTypes = FIELD_TYPES;
   public readonly headerFieldTypes = HEADER_FIELD_TYPES;
   public readonly childReportTypes = CHILD_REPORT_TYPES;
@@ -352,7 +365,9 @@ export class TemplateDefineComponent implements OnInit {
       case 'header':
         return this.headerStepValid()
           ? ''
-          : 'Give every ticked metadata field a label.';
+          : this.headerRows().some((r) => this.needsSignatureTags(r))
+            ? "Choose the customer's name and sign date tags."
+            : 'Give every ticked metadata field a label.';
       case 'serial':
         if (this.serialRows().length === 0) {
           return 'Include at least one serial field.';
@@ -489,6 +504,8 @@ export class TemplateDefineComponent implements OnInit {
         optionsText: Array.isArray(f.options) ? f.options.join(', ') : '',
         role: f.role ?? '',
         signer: f.signer ?? '',
+        signerNameToken: f.signerNameToken ?? '',
+        signDateToken: f.signDateToken ?? '',
         tool: f.tool ?? '',
       };
     });
@@ -530,6 +547,11 @@ export class TemplateDefineComponent implements OnInit {
         : '';
       row.role = field.role ?? '';
       row.signer = field.signer ?? '';
+      // A tag that left the workbook is chosen again.
+      const inSheet = (token = '') =>
+        rows.some((r) => r.token === token) ? token : '';
+      row.signerNameToken = inSheet(field.signerNameToken);
+      row.signDateToken = inSheet(field.signDateToken);
       row.tool = field.tool ?? '';
       if (field.role === 'serialNumber') this.markerTouched = true;
     }
@@ -675,6 +697,8 @@ export class TemplateDefineComponent implements OnInit {
         optionsText: '',
         role: '',
         signer: '',
+        signerNameToken: '',
+        signDateToken: '',
         tool: '',
       });
     }
@@ -715,17 +739,100 @@ export class TemplateDefineComponent implements OnInit {
 
   /** Tokens claimed as HEADER fields. */
   public headerRows(): DescribeRow[] {
-    return this.rows().filter((r) => r.header);
+    return this.rows().filter((r) => r.header && !this.signatureOwning(r));
   }
 
   /** Tokens not claimed by Header — the Serial step's grid iterates this. */
   public serialCandidateRows(): DescribeRow[] {
-    return this.rows().filter((r) => !r.header);
+    return this.rows().filter((r) => !r.header && !this.signatureOwning(r));
   }
 
   /** The included SERIAL (item) fields — what buildDto emits and validity checks. */
   public serialRows(): DescribeRow[] {
-    return this.rows().filter((r) => !r.header && r.serial);
+    return this.serialCandidateRows().filter((r) => r.serial);
+  }
+
+  // ---------------------------------------------------------------------------
+  // A customer signature's name and sign date tags. They are not fields: the signature row
+  // holds them, and a held tag leaves both the report and serial lists.
+  // ---------------------------------------------------------------------------
+
+  /** The customer signature row whose name or date tag this row is, if any. */
+  public signatureOwning(row: DescribeRow): DescribeRow | undefined {
+    return this.rows().find(
+      (s) =>
+        s !== row &&
+        s.header &&
+        this.isCustomerSignature(s) &&
+        (s.signerNameToken === row.token || s.signDateToken === row.token),
+    );
+  }
+
+  /** "Customer's name for Signature" — shown on a held tag's card. */
+  public signatureTagLabel(row: DescribeRow): string {
+    const owner = this.signatureOwning(row);
+    if (!owner) return '';
+    const what = owner.signerNameToken === row.token ? 'name' : 'sign date';
+    return `Customer's ${what} for ${owner.label.trim() || owner.token}`;
+  }
+
+  /** The tags one slot may take: free ones, plus the one it already holds. */
+  public signatureTagOptions(
+    signature: DescribeRow,
+    slot: SignatureTagSlot,
+  ): DescribeRow[] {
+    return this.rows().filter(
+      (r) =>
+        r.token === signature[slot] ||
+        (r !== signature &&
+          r.type !== 'signature' &&
+          r.role === '' &&
+          !this.signatureOwning(r)),
+    );
+  }
+
+  public onSignatureTagChange(
+    signature: DescribeRow,
+    slot: SignatureTagSlot,
+    token: string,
+  ): void {
+    this.releaseSignatureTag(signature, slot);
+    const row = this.rows().find((r) => r.token === token);
+    if (row) {
+      Object.assign(row, {
+        header: false,
+        serial: false,
+        type: 'text',
+        required: false,
+        tool: '',
+      });
+      signature[slot] = token;
+    }
+    this.clearSubmitFeedback();
+  }
+
+  /** Give a held tag back to the serial list. */
+  private releaseSignatureTag(
+    signature: DescribeRow,
+    slot: SignatureTagSlot,
+  ): void {
+    const row = this.rows().find((r) => r.token === signature[slot]);
+    if (row) row.serial = true;
+    signature[slot] = '';
+  }
+
+  private releaseSignatureTags(signature: DescribeRow): void {
+    for (const { slot } of SIGNATURE_TAG_SLOTS) {
+      this.releaseSignatureTag(signature, slot);
+    }
+  }
+
+  /** A customer signature still missing its name or date tag. */
+  public needsSignatureTags(row: DescribeRow): boolean {
+    return (
+      this.isCustomerSignature(row) &&
+      (!row.signerNameToken || !row.signDateToken)
+    );
   }
 
   /** The serial row carrying the `serialNumber` role — its token is `region.marker`. */
@@ -751,6 +858,7 @@ export class TemplateDefineComponent implements OnInit {
       row.serial = false;
       if (row.role === 'serialNumber') row.role = '';
     } else {
+      this.releaseSignatureTags(row);
       row.serial = true;
       // Leaving Header: a header role no longer applies, nor does a signature (header-only).
       if (row.role && row.role !== 'serialNumber') row.role = '';
@@ -766,12 +874,13 @@ export class TemplateDefineComponent implements OnInit {
 
   /** Type select handler (header step): a `signature` field is always the customer's
    *  signature (the supervisor's is the `supervisorSignature` system role), so choosing it
-   *  fixes the signer and forces required; leaving `signature` drops both. */
+   *  fixes the signer. Signing is optional, so it is never required. */
   public onTypeChange(row: DescribeRow): void {
     row.signer = row.type === 'signature' ? 'CUSTOMER' : '';
     // The equipment only means something on a list of tools.
     if (row.type !== 'object-list') row.tool = '';
-    if (row.type === 'signature') row.required = true;
+    if (row.type === 'signature') row.required = false;
+    else this.releaseSignatureTags(row);
     // A statistic is computed: never required, never a system role.
     if (row.type === 'statistic') {
       row.required = false;
@@ -780,7 +889,7 @@ export class TemplateDefineComponent implements OnInit {
     this.clearSubmitFeedback();
   }
 
-  /** A signature the customer signs — implicitly required, so its Required toggle is hidden. */
+  /** A signature the customer signs — always optional, so it has no Required toggle. */
   public isCustomerSignature(row: DescribeRow): boolean {
     return row.type === 'signature' && row.signer === 'CUSTOMER';
   }
@@ -806,6 +915,7 @@ export class TemplateDefineComponent implements OnInit {
       this.markerTouched = true;
     }
     if (row.role) {
+      this.releaseSignatureTags(row);
       for (const other of this.rows()) {
         if (other !== row && other.role === row.role) other.role = '';
       }
@@ -916,7 +1026,8 @@ export class TemplateDefineComponent implements OnInit {
   /** Every included header field needs a label. Missing roles only block Save, not navigation. */
   public headerStepValid(): boolean {
     return this.headerRows().every(
-      (r) => !!r.label.trim() && !this.needsTool(r),
+      (r) =>
+        !!r.label.trim() && !this.needsTool(r) && !this.needsSignatureTags(r),
     );
   }
 
@@ -1188,7 +1299,7 @@ export class TemplateDefineComponent implements OnInit {
       token: row.token,
       label: row.label.trim(),
       type: row.type,
-      required: this.isCustomerSignature(row) ? true : row.required,
+      required: this.isCustomerSignature(row) ? false : row.required,
       scope,
     };
     if (row.role) {
@@ -1196,6 +1307,8 @@ export class TemplateDefineComponent implements OnInit {
     }
     if (scope === 'header' && row.type === 'signature' && row.signer) {
       field.signer = row.signer;
+      field.signerNameToken = row.signerNameToken;
+      field.signDateToken = row.signDateToken;
     }
     if (scope === 'header' && row.type === 'object-list' && row.tool?.trim()) {
       field.tool = row.tool.trim();
@@ -1283,7 +1396,7 @@ export class TemplateDefineComponent implements OnInit {
       this.submitError.set(
         this.headerRows().some((r) => !r.label.trim())
           ? 'Every included metadata field needs a label.'
-          : 'Choose who signs every signature field.',
+          : "Every customer signature needs a tag for the customer's name and one for the sign date.",
       );
       this.scrollWizardToTop();
       return;

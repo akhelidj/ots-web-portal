@@ -294,6 +294,10 @@ export class SignaturesService {
         })
       : [];
     const nameOf = new Map(signers.map((u) => [u.id, u.name || u.email]));
+    const fieldSigner = (row: {
+      signerName: string | null;
+      signedById: string;
+    }) => row.signerName ?? nameOf.get(row.signedById) ?? null;
 
     return {
       reportId: report.id,
@@ -308,7 +312,7 @@ export class SignaturesService {
           required: s.required,
           signed: !!row,
           signedAt: row?.signedAt ?? null,
-          signedByName: row ? (nameOf.get(row.signedById) ?? null) : null,
+          signedByName: row ? fieldSigner(row) : null,
         };
       }),
       inspector: inspectorRow
@@ -445,8 +449,13 @@ export class SignaturesService {
             message: 'This signature has already been provided.',
           });
         }
+        const signer = await tx.user.findUnique({
+          where: { id: user.id },
+          select: { name: true, email: true },
+        });
         await tx.reportSignature.create({
           data: {
+            signerName: signer?.name || signer?.email || null,
             tenantId: user.tenantId,
             inspectionReportId: report.id,
             slot: spec.slot,

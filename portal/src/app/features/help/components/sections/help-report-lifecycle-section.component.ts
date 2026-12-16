@@ -52,7 +52,7 @@ import { HelpCardComponent } from '@portal/features/help/components/help-card/he
             <tr class="border-t border-neutral-200 align-top">
               <td class="py-2 pr-4">Approved</td>
               <td class="py-2 pr-4">
-                Locked. Customer signature and export possible.
+                Locked. The customer can sign and export.
               </td>
               <td class="py-2 pr-4"></td>
             </tr>
