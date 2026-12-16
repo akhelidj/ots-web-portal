@@ -143,7 +143,7 @@ function conditionContext(candidate: CandidateDefinition) {
 /**
  * Check one condition list (combinator + conditions) against the template's serial fields.
  * The ONE condition grammar shared by statistics (ADR-0015) and the follow-up report
- * trigger (ADR-0017). `label` prefixes every message; `check` names the failing check.
+ * trigger (ADR-0010). `label` prefixes every message; `check` names the failing check.
  */
 export function validateConditions(
   candidate: CandidateDefinition,

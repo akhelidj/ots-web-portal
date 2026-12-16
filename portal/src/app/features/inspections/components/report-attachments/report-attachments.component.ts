@@ -74,10 +74,6 @@ export class ReportAttachmentsComponent implements OnDestroy {
     );
   });
 
-  private readonly emitCount = effect(() =>
-    this.countChange.emit(this.attachments().length),
-  );
-
   // All post-await state lives in signals — the app is zoneless, so a plain
   // field set in a catch() would not repaint.
   public readonly uploading = signal(false);

@@ -1,5 +1,5 @@
 /**
- * Phase D flat step 3 — decisive DOM proof that a FLAT (region-less) definition renders
+ * decisive DOM proof that a FLAT (region-less) definition renders
  * its fields as real form controls, and NEVER falls through to the empty-state.
  *
  * Why DOM, not just the adapter's return value: the zoneless conversion earlier showed a

@@ -9,19 +9,6 @@ export class TransitionLogLocalRepo {
   private STORE_NAME = 'transitionLogs';
 
   private changesSubj = new BehaviorSubject<void>(undefined);
-  public readonly changes$ = this.changesSubj.asObservable();
-
-  public async getById(id: string): Promise<LocalTransitionLog | undefined> {
-    const db = await this.db.getDb();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(this.STORE_NAME, 'readonly');
-      const store = tx.objectStore(this.STORE_NAME);
-      const req = store.get(id);
-
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-  }
 
   public async list(): Promise<LocalTransitionLog[]> {
     const db = await this.db.getDb();

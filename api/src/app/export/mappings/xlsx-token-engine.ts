@@ -3,28 +3,11 @@ import * as ExcelJS from 'exceljs';
 import { Snapshot } from '../../common/inspection-data.types';
 
 /**
- * Template-agnostic OOXML row-expansion + token-substitution machinery.
- *
- * This is the low-level mechanism formerly inlined in
- * `drill-pipe-report.v1.mapping.ts`, moved here VERBATIM (Phase B2) so both the
- * legacy drill-pipe mapper and the definition-driven engine mapper drive the
- * exact same code. Nothing here knows about drill pipe: the per-row token keys
- * (which also locate the repeating row), the global token map, and the per-serial
- * token map are all parameters. Behavior is byte-preserving relative to the pre-B2
- * mapper (pinned by export.integration.spec.ts + the B2 equivalence specs).
+ * Template-agnostic OOXML row expansion and token substitution. The token keys and maps are all
+ * parameters; nothing here knows about a particular template.
  */
 
-/**
- * Collapse inner whitespace inside `{{ token }}` placeholders to the canonical
- * no-space form `{{token}}`, so template cells authored with spaces (Excel users
- * naturally type `{{ inspector }}`) match the definition's tokens, which are stored
- * space-free (`{{inspector}}`). Mirrors the whitespace-insensitivity every real
- * template engine (Mustache/Handlebars/Jinja) gives `{{ x }}` vs `{{x}}`.
- *
- * `[^{}]*?` never crosses a brace, so only genuine placeholders are touched. A token
- * that already has no inner spaces is returned unchanged — so a drill-pipe template
- * (space-free tokens) is byte-identical through this pass and the export golden holds.
- */
+/** Turns `{{ token }}` into `{{token}}`, so cells typed with spaces still match the definition. */
 export function canonicalizeTokens(xml: string): string {
   return xml.replace(/\{\{\s*([^{}]*?)\s*\}\}/g, '{{$1}}');
 }
@@ -185,10 +168,8 @@ export interface RegionSubstitution {
 }
 
 /**
- * Expand the repeating row once per item and substitute both per-row and global
- * tokens, in place, on `workbook`. The repeating row is inferred from `rowTokenKeys`
- * (step 4). This is steps 2–8 of the original `mapDrillPipeReportV1`, verbatim except
- * for that inference, parameterized by `opts`.
+ * Clones the repeating row once per item and substitutes row and global tokens in `workbook`.
+ * The repeating row is the one that references `rowTokenKeys` (step 4).
  */
 export async function expandRegionAndSubstitute(
   workbook: ExcelJS.Workbook,
@@ -211,11 +192,7 @@ export async function expandRegionAndSubstitute(
 
   if (!sheetXml) throw new Error('Could not read worksheet XML from template');
 
-  // Normalize `{{ token }}` → `{{token}}` up front so every downstream match — row
-  // detection (step 4, `text.includes(tok)`), row substitution (step 5), and the global
-  // replace (step 6) — compares against the definition's space-free tokens. Templates
-  // whose tokens already have no inner spaces (e.g. drill pipe) are unchanged by this,
-  // keeping the export golden byte-identical.
+  // Normalise `{{ token }}` to `{{token}}` before any matching.
   sheetXml = canonicalizeTokens(sheetXml);
   ssXml = canonicalizeTokens(ssXml);
 

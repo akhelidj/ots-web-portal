@@ -1,5 +1,5 @@
 /**
- * Phase D step 2 — decisive DOM proof that the Specs tab's header EDIT is GENERIC:
+ * decisive DOM proof that the Specs tab's header EDIT is GENERIC:
  * fields AND their editors come from the template definition (dispatched by field
  * TYPE, never field name), and Save emits ONE definition-keyed header map that the
  * parent persists to the record's generic `headerData` store.

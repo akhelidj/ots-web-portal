@@ -84,7 +84,7 @@ describe('template signature fields [integration]', () => {
     await prisma.onModuleInit();
     workflow = new InspectionReportWorkflowService(
       prisma,
-      new RevisionService(prisma),
+      new RevisionService(),
     );
     signatures = new SignaturesService(prisma, memoryStorage());
   });

@@ -7,7 +7,7 @@ import {
 /**
  * Shared shape of the `inspectionData` JSON column on `SerialNumber` and
  * `ChildReportSerialNumber`. This is the on-the-wire contract the Angular client
- * produces (see portal `drill-pipe-v1.schema.ts`) — the backend duplicates it
+ * produces (see portal `form-schema.types.ts`) — the backend duplicates it
  * here rather than sharing a DTO package (repo convention: no shared DTOs).
  *
  * Every section is independently optional: the column is `Json?`, and every
@@ -39,16 +39,11 @@ export interface InspectionData {
     isPremium?: boolean;
     isC2?: boolean;
     isScrap?: boolean;
-    // orphan: read by workflow gate (inspection-report-workflow.service:351),
-    // revision snapshot (revision.service:111,204), and export live-build
-    // (export.service:141) — never written by the client (absent from
-    // drill-pipe-v1.schema.ts and scripts/seed.ts; only test/seed-helpers emit it).
+    // No client writes this.
     disposition?: string;
-    // orphan: read only by the export mapping (drill-pipe-report.v1.mapping:374),
-    // never written by any producer.
+    // No client writes this.
     condition_notes?: string;
-    // orphan: read only by the export mapping (drill-pipe-report.v1.mapping:374)
-    // as a fallback ahead of top-level `remarks`; never written here.
+    // No client writes this.
     remarks?: string;
   };
 
@@ -83,10 +78,7 @@ export interface InspectionData {
   /** Free-text remarks — the authoritative location (client schema key `remarks`). */
   remarks?: string;
 
-  // orphan: legacy fallback, read at workflow gate
-  // (inspection-report-workflow.service:351), revision snapshot
-  // (revision.service:112,205), and export live-build (export.service:142) —
-  // never written by any producer.
+  // Legacy field: no client writes it.
   disposition?: string;
 }
 
@@ -102,17 +94,14 @@ export interface SnapshotTransitionLog {
 }
 
 /**
- * Immutable revision snapshot for an `InspectionReport`. Built identically in
- * revision.service:76-118 (persisted to `snapshotJson`) and rebuilt on-the-fly
- * for revision 0 in export.service:107-148. The `serialNumbers[].inspectionData`
- * leaf is embedded verbatim from the live column, so it reuses `InspectionData`.
- * The optional `inspectedByName`/`approvedByName`/`customerName`/`users` are
- * injected at read time by the export path, not persisted.
+ * Immutable revision snapshot of an `InspectionReport` (`snapshotJson`). The export builds the
+ * same shape from live data. `inspectionData` is embedded as stored; user and customer names are
+ * added at export time and not persisted.
  */
 export interface Snapshot {
   header: {
     /**
-     * Phase D step 3 — the header is GENERIC. Header-scope field values live in a
+     * the header is GENERIC. Header-scope field values live in a
      * definition-keyed `headerData` map assembled into the header (see
      * `assembleSnapshotHeader`), so the header carries whatever field keys a template
      * declares — drill-pipe's `grade`/`connection`/`equipmentUsed`/… or a
@@ -173,11 +162,7 @@ export interface Snapshot {
   users?: { id: string; name: string | null; email: string }[];
 }
 
-/**
- * Immutable revision snapshot for a `ChildReport` (revision.service:189-211).
- * Deliberately thinner than `Snapshot`: it carries NO `inspectionData` — its
- * serial rows are link-table references plus the computed disposition only.
- */
+/** Immutable revision snapshot of a `ChildReport`: serial links and dispositions, no `inspectionData`. */
 export interface ChildSnapshot {
   header: {
     id: string;

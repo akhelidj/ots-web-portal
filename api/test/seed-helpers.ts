@@ -264,12 +264,8 @@ export async function seedRealDrillPipeTemplate(
 }
 
 /**
- * Mirror of DRILL_PIPE_REQUIRED_KEYS in
- * api/src/app/workflow/inspection-report-workflow.service.ts (that const is not
- * exported). These are the inspectionData keys the IN_INSPECTION → PENDING_APPROVAL
- * gate requires present (non-null / non-empty) for a DRILL_PIPE_REPORT serial.
- * Kept deliberately in sync: if the service's required-key list changes, this must
- * follow, or the approval gate can no longer be crossed by seedApprovableSerial.
+ * The required item keys of the committed drill pipe definition. Keep in step with it, or
+ * `seedApprovableSerial` can no longer cross the approval gate.
  */
 const DRILL_PIPE_REQUIRED_KEYS = [
   'box.minTongSpace',

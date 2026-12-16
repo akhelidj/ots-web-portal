@@ -4,7 +4,7 @@ import {
   SectionSchema,
   FieldInputType,
   FieldRole,
-} from './drill-pipe-v1.schema';
+} from './form-schema.types';
 import { serialMatches } from '@portal/core/statistics/statistic-rules';
 import type {
   StatisticCondition,
@@ -27,13 +27,7 @@ export interface SystemRoleValue {
 /** Derived values for the roled header fields present in a definition, keyed by role. */
 export type SystemRoleValues = Partial<Record<FieldRole, SystemRoleValue>>;
 
-/**
- * Phase B3 — portal-side view of the (backend-authored) template definition, as
- * delivered embedded in the GET /inspection-reports payload
- * (Template.definitionJson). Only the slice the inspection FORM needs is typed
- * here: fields (item-scope), their section grouping, and section titles/order.
- * The definition also carries transforms/regions/export/rules that the form ignores.
- */
+/** The part of a template definition the portal reads. */
 export interface DefinitionField {
   key: string;
   label: string;
@@ -58,13 +52,7 @@ export interface DefinitionSection {
   title: string;
 }
 
-/**
- * The repeating region, as carried in the backend definition. Only its PRESENCE
- * matters to the form adapter: `regions.length === 1` is a region (drill-pipe-shaped)
- * template, `regions.length === 0` is a FLAT (region-less) template. The adapter reads
- * only `.length` — this is the EXPLICIT flat/region discriminator (never inferred from
- * an empty field/section set). See docs/architecture/template-definition.md.
- */
+/** Only presence matters: no region means a flat template. */
 export interface DefinitionRegion {
   id: string;
   marker?: string;
@@ -74,11 +62,7 @@ export interface TemplateFormDefinition {
   templateKey: string;
   templateVersion: number;
   sections?: DefinitionSection[];
-  /**
-   * Present in the backend definitionJson. Drives the flat/region mode switch in
-   * `definitionToFormSchema`. Optional/absent is treated as a region template (the
-   * conservative default — never flips a legacy definition to the flat path).
-   */
+  /** Absent is treated as a region template. */
   regions?: DefinitionRegion[];
   fields: DefinitionField[];
   /** Template rules — only the `upsertChildReport` (rework trigger) rule is read here. */
@@ -137,7 +121,7 @@ export function resolveDisposition(
  * The rework-trigger rule's flag for a serial: returns the rule's child type label
  * (e.g. `'Rework'`) when the serial matches the template's `upsertChildReport` rule —
  * the same match the server uses to put it in the child report — else `null`. The trigger
- * is either the original strict `field === value`, or a condition list (ADR-0017) judged by
+ * is either the original strict `field === value`, or a condition list (ADR-0010) judged by
  * the shared statistics evaluator. A serial that matches neither is `null`.
  */
 export function serialReworkLabel(
@@ -182,39 +166,17 @@ export function dispositionRequired(
 export interface DefinitionToFormSchemaOptions {
   /**
    * `'header'` → emit the HEADER-scope slice (the Specs tab). Absent/`'item'` → the
-   * original item/flat behavior (the serial-drawer form), byte-identical to before.
+   * original item/flat behavior (the serial-drawer form), unchanged.
    */
   scope?: 'item' | 'header';
 }
 
 /**
- * Adapt a template definition into the FormSchema the reactive form already consumes.
- * ONE adapter, scope-parameterized — the header slice folded in so item, flat, and
- * header modes share the identical grouping/label/option machinery (they differed only
- * in field selection and whether section-less leftovers are kept).
- *
- * Proven to reproduce DRILL_PIPE_V1_SCHEMA exactly for drill pipe
- * (definition-to-form-schema.spec.ts) and the flat golden (flat-form-schema.spec.ts) on
- * the default (no-options) call, so every existing single-arg caller is unchanged.
- *
- * FIELD SELECTION:
- *   - HEADER mode (`scope: 'header'`): the header-scope fields — the Specs tab.
- *   - FLAT template (`regions.length === 0`, explicit discriminator, never emptiness
- *     inference): the whole definition IS one record's form, so EVERY field renders.
- *   - REGION template (default, e.g. drill pipe): item-scope fields only (header fields
- *     live elsewhere — report metadata). The drill-pipe golden pins this.
- *   - Absent/oldshape `regions` → region template (conservative default; never flips a
- *     legacy definition into the flat, render-everything path).
- *
- * In all modes: fields group by `section` (ordered by the definition's `sections`);
- * within a section fields keep definition array order; type → inputType, required →
- * required, options carried only when present.
- *
- * LEFTOVER (section-less / undeclared) groups are appended — after the declared ones, in
- * first-seen order — only where they must NOT be dropped: HEADER mode (header fields are
- * section-less) and FLAT mode (a section-less field in a flat template). The region
- * default drops them, staying byte-identical to the drill-pipe golden (whose item fields
- * are all sectioned).
+ * Turns a definition into the FormSchema the reactive form consumes.
+ * - `scope: 'header'`: the header fields.
+ * - Default, flat template (`regions.length === 0`): every field.
+ * - Default, region template: item fields only.
+ * Fields are grouped by `section`; fields without a section are kept (region templates included).
  */
 export function definitionToFormSchema(
   definition: TemplateFormDefinition,
@@ -279,13 +241,7 @@ export function definitionToFormSchema(
   );
 
   const declaredKeys = orderedSectionKeys.filter((key) => bySection.has(key));
-  // Append section-less (undeclared) groups in EVERY mode. A user-authored template can
-  // carry item fields with no `section` (the define wizard does not force one) and an
-  // empty `sections` array; dropping those leftovers silently produced an inspection form
-  // with zero fields ("can't inspect"). Appending them keeps every field renderable. This
-  // does NOT change the drill-pipe golden or the region spec: drill pipe sections every
-  // item field (no leftovers), and the region spec's only section-less field is header
-  // scope, already removed by the item-scope filter above before section grouping.
+  // Fields without a declared section are still rendered.
   const leftoverKeys = [...bySection.keys()].filter(
     (key) => !orderedSectionKeys.includes(key),
   );

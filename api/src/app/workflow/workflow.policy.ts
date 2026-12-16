@@ -4,14 +4,6 @@ import {
   UserRole,
 } from '@prisma/client';
 
-export type allowedTransitionMap = {
-  [key in UserRole]?: {
-    [key in InspectionReportStatus | ChildReportStatus]?: (
-      InspectionReportStatus | ChildReportStatus
-    )[];
-  };
-};
-
 // ----------------------------------------------------------------------
 // 1. Authoritative InspectionReport Matrix
 // ----------------------------------------------------------------------

@@ -7,8 +7,7 @@
  *
  * WHY THIS EXISTS: the create-template-binding spec covers report→template
  * binding, NOT template upload/validation. This pins the current upload/validate
- * behavior. (The template module's file-upload param is untyped; see
- * docs/KNOWN-ISSUES.md #8.)
+ * behavior.
  *
  * These are BASELINE assertions of intended behavior — not a known bug. They
  * describe what the code does today:

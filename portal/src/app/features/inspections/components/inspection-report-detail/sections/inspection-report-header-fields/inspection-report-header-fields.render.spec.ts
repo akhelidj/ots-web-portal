@@ -1,5 +1,5 @@
 /**
- * Phase D — decisive DOM proof that the Specs tab's header-scope fields render from the
+ * decisive DOM proof that the Specs tab's header-scope fields render from the
  * template DEFINITION, not the retired hardcoded drill-pipe markup.
  *
  * DECISIVE DISCRIMINATOR: the definition labels a field "Nominal WT" / "Nominal OD". The

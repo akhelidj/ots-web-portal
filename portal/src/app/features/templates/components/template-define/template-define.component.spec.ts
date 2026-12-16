@@ -1,5 +1,5 @@
 /**
- * The Define-Template wizard (Detect → Header → Serial → Review) — assembly + submit.
+ * The Define-Template wizard (Detect → Metadata → Serial → Follow-up → Review) — assembly + submit.
  *
  * Proves the component, given the REAL fixture's tokens, ASSEMBLES a DefineTemplateDto
  * whose shape the server gate accepts, and SURFACES a server rejection verbatim (rendering

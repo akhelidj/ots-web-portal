@@ -22,7 +22,6 @@ import { SessionService } from '@portal/core/auth/services/session.service';
 import { SyncOrchestratorService } from '@portal/core/offline/services/sync-orchestrator.service';
 import { NavigationService } from '@portal/core/navigation/services/navigation.service';
 import { AppRoutes } from '@portal/core/navigation/constants/routes.constants';
-import { environment } from '@app-env/environment';
 import { AuthRequiredComponent } from '@portal/shared/components/auth-required/auth-required.component';
 import { APP_ROLES } from '@portal/core/constants/app.constants';
 import { SignatureService } from '@portal/core/auth/services/signature.service';
@@ -126,8 +125,6 @@ export class ShellComponent {
       second ? `${first.charAt(0)}${second.charAt(0)}` : first.slice(0, 2)
     ).toUpperCase();
   });
-
-  public isDevMode = !environment.production;
   public mobileMenuOpen = signal(false);
   public accountMenuOpen = signal(false);
   @ViewChild('accountMenu') private accountMenuRef?: ElementRef<HTMLElement>;
@@ -266,36 +263,9 @@ export class ShellComponent {
     void this.router.navigate(['/login']);
   }
 
-  public async clearSyncErrors() {
-    await this.outbox.clearConflicts();
-    await this.orchestrator.syncNow();
-  }
-
   public async onSyncNow() {
     if (!this.canSyncNow()) return;
     await this.orchestrator.syncNow();
-  }
-
-  public async simulateOfflineMutation() {
-    if (!this.isDevMode) return;
-
-    await this.outbox.enqueue({
-      id: crypto.randomUUID(),
-      idempotencyKey: crypto.randomUUID(),
-      createdAt: new Date().toISOString(),
-      entityType: 'System',
-      entityId: 'dev-ping',
-      operation: 'ping',
-      payload: {},
-      status: 'PENDING',
-      attemptCount: 0,
-      lastError: null,
-    });
-
-    // Auto-trigger sync orchestrator if online so we see it resolve
-    if (this.connectivity.isOnline()) {
-      await this.orchestrator.syncNow();
-    }
   }
 
   public formatLastSynced(isoStr: string | null): string {

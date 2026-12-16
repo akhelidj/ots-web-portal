@@ -1,11 +1,6 @@
 /**
- * Integration test — Phase B3 delivery: GET /inspection-reports embeds each
- * report's template definitionJson (joined from the Template it pins).
- *
- * Pins two facts: (1) with no definition on the template (every row today) each
- * report carries definitionJson === null → the portal falls back to its hardcoded
- * schema; (2) once a definition is attached to the Template, the same report now
- * carries it. Runs against the dedicated test Postgres.
+ * GET /inspection-reports embeds each report's template definitionJson (null when the template
+ * has none), and carries it once the template gets one. Runs against the test Postgres.
  */
 import { RevisionService } from '../revision/revision.service';
 import { UserRole } from '@prisma/client';
@@ -35,7 +30,7 @@ describe('getReports embeds template definitionJson [integration]', () => {
     service = new InspectionReportsService(
       prisma,
       makeFilesServiceStub(),
-      new RevisionService(prisma),
+      new RevisionService(),
     );
   });
 
@@ -83,7 +78,7 @@ describe('getReports embeds template definitionJson [integration]', () => {
     ).toEqual(definition);
   });
 
-  // Phase D step 2 — the generic header store must survive the list-endpoint
+  // the generic header store must survive the list-endpoint
   // projection, or a full re-pull → IndexedDB hydrate would drop the header overlay
   // (the portal pull stores each returned report verbatim). getReports uses an
   // unrestricted findMany (no `select`) + `{ ...r, definitionJson }`, so the whole

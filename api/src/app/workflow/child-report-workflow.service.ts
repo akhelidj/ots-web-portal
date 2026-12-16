@@ -101,8 +101,6 @@ export class ChildReportWorkflowService {
     }
 
     // 4. Preconditions
-    // (Attachments moved to InspectionReport and are optional — the former
-    // PENDING_APPROVAL -> APPROVED attachment requirement was removed.)
 
     // 5. Governance / Logic
 
@@ -113,10 +111,6 @@ export class ChildReportWorkflowService {
 
     // 6. Execute Transaction
     return await this.prisma.$transaction(async (tx) => {
-      // Snapshot preparation removed. Logic in Service.
-
-      // removed inline logic
-
       // Update Entity
       const updatedReport = await tx.childReport.update({
         where: { id: reportId },
@@ -125,17 +119,8 @@ export class ChildReportWorkflowService {
         },
       });
 
-      // Create Snapshot if needed
-      // Create Snapshot if needed (Rev 1 or Reopen Rev n+1)
       if (isFirstApproval) {
-        // Check handled by RevisionService internally? No, we need to call it if condition met.
-        // RevisionService handles the "if exists" check if we want, OR we check here.
-        // The service method `createChildReportSnapshot` increments.
-        // If we are approving for the first time, revisionNumber should be 0 -> 1.
-        // If we are Reopening, it's a mutation of an approved report?
-        // Reopen = APPROVED -> IN_INSPECTION.
-        // Requirement: "Admin post-approval mutation requires reason and creates Revision n+1"
-        // Like parent report, we will treat Reopen as a mutation.
+        // Snapshot on first approval and on every reopen.
 
         await this.revisionService.createChildReportSnapshot(
           tx,

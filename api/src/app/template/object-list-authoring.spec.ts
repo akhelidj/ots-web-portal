@@ -22,7 +22,7 @@ import { InspectionData, Snapshot } from '../common/inspection-data.types';
 
 const META = { templateKey: 'TOOLS_FLAT', templateVersion: 1 };
 
-/** The eleven mandatory system roles (a definition cannot be saved without them). */
+/** The mandatory system roles (a definition cannot be saved without them). */
 const ROLE_FIELDS: DefineTemplateDto['fields'] = [
   ['customer', 'customer'],
   ['reportNumber', 'reportNumber'],

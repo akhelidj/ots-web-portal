@@ -1,5 +1,5 @@
 /**
- * The Define-Template page in READ-ONLY recap mode (#6) — DOM-level, driven the way the app
+ * The Define-Template page in READ-ONLY recap mode — DOM-level, driven the way the app
  * loads it (through the real zoneless scheduler: autoDetectChanges + whenStable, no manual
  * detectChanges).
  *

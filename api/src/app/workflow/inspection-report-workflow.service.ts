@@ -14,8 +14,6 @@ import {
   UserRole,
   InspectionReport,
   Prisma,
-  TemplateApprovalStatus,
-  TemplateStatus,
 } from '@prisma/client';
 import {
   INSPECTION_REPORT_TRANSITIONS,
@@ -38,64 +36,6 @@ import {
 
 @Injectable()
 export class InspectionReportWorkflowService {
-  async create(
-    user: { id: string; tenantId: string; role: UserRole },
-    dto: { templateKey: string; poNumber: string; customerId?: string },
-  ): Promise<InspectionReport> {
-    const { templateKey, poNumber, customerId } = dto;
-    const { tenantId, id: userId } = user;
-
-    const template = await this.prisma.template.findFirst({
-      where: {
-        tenantId,
-        templateKey,
-        status: TemplateStatus.ACTIVE,
-        // The admin validation gate, same rule as the live create path: a supervisor's
-        // PENDING_APPROVAL (or REJECTED) upload may never back a report. Kept in step here
-        // so this unwired multi-template seam doesn't reintroduce the hole when it lands.
-        approvalStatus: TemplateApprovalStatus.APPROVED,
-      },
-    });
-
-    if (!template) {
-      throw new BadRequestException(
-        `No ACTIVE, APPROVED template found for key: ${templateKey}`,
-      );
-    }
-
-    try {
-      return await this.prisma.$transaction(async (tx) => {
-        const report = await tx.inspectionReport.create({
-          data: {
-            tenantId,
-            poNumber,
-            customerId,
-            templateKey: template.templateKey,
-            templateVersion: template.templateVersion,
-            templateHash: template.hash,
-            status: InspectionReportStatus.DRAFT,
-          },
-        });
-
-        await recordAudit(tx, {
-          action: 'CREATE',
-          entity: 'InspectionReport',
-          entityId: report.id,
-          tenantId,
-          userId,
-          reason: `Created with template ${templateKey} v${template.templateVersion}`,
-          inspectionReportId: report.id,
-        });
-
-        return report;
-      });
-    } catch (error: unknown) {
-      console.error('Error creating InspectionReport:', error);
-      const message = error instanceof Error ? error.message : String(error);
-      throw new BadRequestException(`Failed to create report: ${message}`);
-    }
-  }
-
   constructor(
     private prisma: PrismaService,
     private revisionService: RevisionService,
@@ -276,12 +216,7 @@ export class InspectionReportWorkflowService {
     const allowedTransitions =
       INSPECTION_REPORT_TRANSITIONS[user.role]?.[currentStatus] || [];
 
-    // Explicit check for ON_HOLD restoration which might not be in the static map if dynamic
-    // The policy map says ON_HOLD -> [CLOSED], but we need to allow restoring to previous.
-    // However, the prompt says "Must store the current active status as previousActiveStatus".
-    // And "When leaving ON_HOLD... Restore to previousActiveStatus".
-    // So the 'toStatus' for ON_HOLD -> Restore is dynamic.
-    // The map in Policy should probably allow the variable target, but for now we enforce the logic here.
+    // ON_HOLD can return to the status it was held from, which the static policy map cannot express.
 
     const isRestoringFromHold =
       currentStatus === InspectionReportStatus.ON_HOLD &&
@@ -302,15 +237,7 @@ export class InspectionReportWorkflowService {
           'Only Supervisor or Admin can restore from ON_HOLD',
         );
       }
-      // We need to fetch the last transition log to find previousActiveStatus,
-      // OR we should have stored it on the entity?
-      // The prompt says "Must store the current active status as previousActiveStatus".
-      // It implies storing it somewhere. The schema has `InspectionReportTransitionLog.previousActiveStatus`.
-      // But to restore, we need to know what it was.
-      // Let's check the schema again.
-      // `InspectionReportTransitionLog` has `previousActiveStatus`.
-      // The `InspectionReport` model DOES NOT have `previousActiveStatus`.
-      // So we must look up the last transition to ON_HOLD to find it.
+      // The status before the hold is on the last ON_HOLD transition log.
 
       const lastHoldLog =
         await this.prisma.inspectionReportTransitionLog.findFirst({
@@ -347,10 +274,7 @@ export class InspectionReportWorkflowService {
         where: { tenantId: user.tenantId, inspectionReportId: reportId },
       });
 
-      // The template's structured definition drives the gate. One read-only query,
-      // only on approval requests. The legacy hardcoded fallback was retired once
-      // every template carried a definition (the engine gate is proven equivalent
-      // to it, then made sole authority).
+      // The template's definition drives the gate.
       const template = await this.prisma.template.findUnique({
         where: {
           tenantId_templateKey_templateVersion: {
@@ -390,11 +314,6 @@ export class InspectionReportWorkflowService {
     await assertApproverCanSign(this.prisma, approvalSigning, user.id);
 
     // 5. Governance / Logic Calculation
-
-    // 8) Revision Number Computation Must Be Inside Transaction
-    // Moving revisionNumber and shouldSnapshot logic to inside transaction or preparing flags here.
-    // actually we can keep flags here but calculation inside.
-    // Moving revisionNumber and shouldSnapshot logic to inside transaction or preparing flags here.
     const isFirstApproval =
       toStatus === InspectionReportStatus.APPROVED &&
       report.revisionNumber === 0;
@@ -408,27 +327,11 @@ export class InspectionReportWorkflowService {
 
     // 6. Execute Transaction
     return await this.prisma.$transaction(async (tx) => {
-      // 8) Revision Number Computation Inside Transaction
-      // Revision Logic handed off to Service
-
-      // For Reopen, we use atomic increment in the update below
-
-      // 6) Revision Reason Deterministic
-      // Reason handling in service path
-
       // Update Entity Atomically
       const updateData: Prisma.InspectionReportUpdateManyMutationInput = {
         status: toStatus,
         version: report.version + 1,
       };
-
-      if (isFirstApproval) {
-        // RevisionService handles the update of revisionNumber to 1
-      } else if (isReopen) {
-        // RevisionService handles the increment
-      } else {
-        // No change to revision number
-      }
 
       const updateResult = await tx.inspectionReport.updateMany({
         where: {
@@ -450,9 +353,6 @@ export class InspectionReportWorkflowService {
         where: { id: reportId },
         include: { childReports: true, serialNumbers: true },
       });
-
-      // Capture the actual new revision number from the DB (crucial for atomic increment result)
-      // remove capture of nextRevisionNumber as it is handled by service
 
       // Create Transition Log first so it is included in the snapshot
       await tx.inspectionReportTransitionLog.create({

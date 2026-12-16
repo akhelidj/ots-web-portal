@@ -12,7 +12,7 @@ import {
   setJsonValue,
 } from './serial-grid';
 
-describe('serial grid helpers (ADR-0016)', () => {
+describe('serial grid helpers', () => {
   describe('json access', () => {
     it('reads and writes dotted keys without mutating the input', () => {
       const base = { box: { od: 1 }, remarks: 'x' };

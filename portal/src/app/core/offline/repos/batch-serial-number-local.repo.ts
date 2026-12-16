@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
 import { DbService } from '@portal/core/offline/services/db.service';
 import { LocalBatchSerialNumber } from '@portal/core/offline/models/types';
 
@@ -9,9 +9,6 @@ import { LocalBatchSerialNumber } from '@portal/core/offline/models/types';
 export class BatchSerialNumberLocalRepo {
   private dbService = inject(DbService);
   private changesSubject = new BehaviorSubject<void>(undefined);
-
-  public readonly changes$: Observable<void> =
-    this.changesSubject.asObservable();
   private readonly STORE_NAME = 'inspection_approval_batch_members';
 
   async listByBatchId(batchId: string): Promise<LocalBatchSerialNumber[]> {

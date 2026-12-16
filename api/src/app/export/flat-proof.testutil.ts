@@ -3,7 +3,7 @@
  * (flat-region-baseline.spec.ts + flat-export.spec.ts).
  *
  * Everything here is deterministic and machine-independent so a frozen canon can
- * be committed and re-asserted across runs (ADR-0005: structural, not byte/hash —
+ * be committed and re-asserted across runs (structural, not byte/hash —
  * canon() reads only cell text / structure, never docProps or ZIP timestamps).
  * Volatiles are neutralized at the source: the snapshot header sets a FIXED
  * reportNumber and leaves updatedAt/createdAt undefined so {{reportDate}} derives

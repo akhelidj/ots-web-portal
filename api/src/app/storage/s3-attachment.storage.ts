@@ -36,14 +36,8 @@ export interface S3StorageOptions {
 }
 
 /**
- * S3 attachment backend (phase 1). Objects are keyed hierarchically by the
- * identifiers in scope at upload — `<prefix>tenant/customer/report/attachmentId`
- * — all confirmed available at `addAttachment`. Because the key is deterministic
- * from {@link StorageObjectRef}, download/delete rebuild the same key from the
- * attachment's own row without persisting a separate key column.
- *
- * The download endpoint streams bytes back through the API (phase 1 keeps the
- * JWT-auth'd client contract untouched); presigned URLs are a later optimization.
+ * S3 backend. Keys are `<prefix>tenant/customer/report/attachmentId`, rebuilt from the
+ * attachment row, so no key column is stored. Downloads stream through the API.
  */
 export class S3AttachmentStorage implements AttachmentStorage {
   private readonly logger = new Logger(S3AttachmentStorage.name);

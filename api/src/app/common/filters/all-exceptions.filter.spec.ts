@@ -8,12 +8,7 @@
  * is stubbed, the rest of '@nestjs/core' is the real module so AppModule still
  * loads. The filter is then exercised directly with a mock ArgumentsHost.
  *
- * NOTE on case (b2): the filter reads `.message` (not `.getResponse()`), so a
- * structured HttpException body (code / missingDispositionSerials /
- * missingRequiredFields) is flattened away over the wire in production. That is a
- * known gap documented in docs/KNOWN-ISSUES.md (#5, global-filter flattening); it is
- * pinned here as current fact and is deliberately not fixed here — a separate change
- * owns that fix.
+ * Case (b2): the structured fields of an HttpException body reach the client.
  */
 jest.mock('@nestjs/core', () => ({
   ...jest.requireActual('@nestjs/core'),

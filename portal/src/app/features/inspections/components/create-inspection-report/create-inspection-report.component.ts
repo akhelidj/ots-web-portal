@@ -6,7 +6,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterModule, ActivatedRoute } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
 import {
   AvailableTemplate,
   InspectionReportsService,
@@ -25,7 +25,6 @@ export class CreateInspectionReportComponent {
   private irService = inject(InspectionReportsService);
   private customerRepo = inject(CustomerLocalRepo);
   private router = inject(Router);
-  private route = inject(ActivatedRoute);
 
   public customers = signal<LocalCustomer[]>([]);
 

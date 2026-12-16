@@ -1,5 +1,5 @@
 /**
- * Phase D step 2 — regression guard for the keystroke bug in the generic header
+ * regression guard for the keystroke bug in the generic header
  * edit form.
  *
  * THE BUG: `reportHeaderView` (the overlaid header the edit form binds to via

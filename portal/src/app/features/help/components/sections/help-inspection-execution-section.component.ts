@@ -1,66 +1,64 @@
 import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
 import { AppRole } from '@portal/core/constants/app.constants';
+import { HelpCardComponent } from '@portal/features/help/components/help-card/help-card.component';
 
 @Component({
   selector: 'app-help-inspection-execution-section',
   standalone: true,
+  imports: [HelpCardComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
-    <section
-      class="rounded-2xl border border-neutral-200 bg-white p-6 sm:p-8 shadow-sm"
-    >
-      <p class="text-xs uppercase tracking-[0.1em] text-neutral-500">
-        Inspection
-      </p>
-      <h2 class="mt-2 text-xl tracking-tight text-neutral-900">
-        Serial execution during inspection
-      </h2>
-      <ul class="mt-4 space-y-2 text-sm text-neutral-700">
+    <app-help-card eyebrow="Inspection" title="Inspecting pipes">
+      <ul class="space-y-2">
         @if (role === 'INSPECTOR') {
           <li>
-            <strong>Signature first:</strong> Register your signature before
-            working on reports (see Signatures). Until then the workspace is
-            blocked by a "Signature required" prompt.
+            <strong>Signature first:</strong> save your signature before
+            anything else. Until then you cannot change any report.
           </li>
         }
         <li>
-          <strong>Data entry:</strong> In the Pipes tab, fill the table like a
-          spreadsheet: click a cell and type, Enter moves down, Tab moves right.
-          Select several cells and press Ctrl+D to repeat the top value down or
-          Ctrl+R to repeat the first value across (or drag the corner square),
-          paste a block copied from Excel, Delete to clear, Ctrl+Z to undo.
-          Every change saves as you go, even offline. "Inspect" still opens one
-          serial's full form. The fields come from the report's template;
-          required ones must be filled before the report can reach Pending
-          Approval. Submitted or approved serials are read-only ("View").
+          <strong>Start:</strong> Start Inspection moves the report to In
+          Inspection.
         </li>
         <li>
-          <strong>Dispositions:</strong> Set each serial's disposition (Pass,
-          Rework, Scrap, Hold) as part of its form. Every serial needs one
-          before the report can be submitted.
+          <strong>Report tabs:</strong> Summary (stage, next step and what is
+          missing, statistics, files), Pipes, Approvals, Specs (report fields of
+          the template) and Activity.
         </li>
         <li>
-          <strong>Rework:</strong> Serials matching the template's rework rule
-          are collected automatically into a child report (see Child Reports);
-          the Rework Status card on the report lists them.
+          <strong>Specs:</strong> use Edit Info while the report is In
+          Inspection. Fields marked System (customer, report number, PO,
+          inspector, supervisor, dates, signatures) are filled for you.
         </li>
         <li>
-          <strong>Batching:</strong> Tick the serials that are ready (or the
-          header checkbox to select all eligible ones), then use the "Submit N
-          for Approval" bar. Serials are reviewed in batches.
+          <strong>Table entry:</strong> in the Pipes tab, type like in a
+          spreadsheet, on the main report and on the rework report. Enter moves
+          down, Tab moves right, F2 edits, Delete clears.
         </li>
         <li>
-          <strong>Locking:</strong> Once submitted, a serial is locked until a
-          supervisor returns it. Returned serials show the supervisor's reason
-          (the History icon on the serial shows the return history).
+          <strong>Table tools:</strong> Ctrl+D repeats down, Ctrl+R repeats
+          across, or drag the corner square. Copy and paste with Excel, Ctrl+Z
+          to undo, full screen button (Esc to leave).
         </li>
         <li>
-          <strong>Comments &amp; documents:</strong> Add overall inspector
-          comments in the Summary tab and attach files to the report while it is
-          still editable.
+          <strong>Values:</strong> invalid pasted values are skipped. Decimals
+          accept a comma, dates use YYYY-MM-DD. Pictures and tool lists are
+          filled in the pipe form.
+        </li>
+        <li>
+          <strong>Pipe form:</strong> Inspect opens one pipe. It saves while you
+          type; Save Inspection checks the required fields.
+        </li>
+        <li>
+          <strong>Decision:</strong> Pass, Rework, Scrap or Hold, when the
+          template has a decision field.
+        </li>
+        <li>
+          <strong>Read-only pipes:</strong> submitted or approved pipes are
+          locked. The history icon shows return notes.
         </li>
       </ul>
-    </section>
+    </app-help-card>
   `,
 })
 export class HelpInspectionExecutionSectionComponent {

@@ -1,5 +1,5 @@
 /**
- * Phase D step 3 — generic header storage round-trip + bridge-deletion mutation guard
+ * generic header storage round-trip + bridge-deletion mutation guard
  * (engine + assembler, no DB).
  *
  * Proves the header axis is GENERIC and that the legacy named-column bridge is GONE: a

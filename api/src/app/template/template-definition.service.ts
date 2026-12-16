@@ -26,26 +26,9 @@ import {
 const MAX_DRAFT_CHARS = 400_000;
 
 /**
- * Phase D — write path for `PUT /templates/:id/definition`, now with durable edit
- * history (option b).
- *
- * Turns an untrusted ops description into a validated `definitionJson`, or refuses it
- * atomically — AND, in the same transaction as the overwrite, appends a
- * TemplateDefinitionRevision capturing the PRIOR definition (the state being replaced),
- * so an edit can never silently destroy the previous definition (the clobber gap).
- *
- * Sequence (`applyDefinition`, shared by define + restore):
- *   1. Load the row (tenant-scoped: NotFound / Forbidden, mirroring deprecate).
- *   2. Re-extract the workbook's tokens — the ground truth to validate against.
- *   3. Validate the candidate (seven checks + rework dry-run). Any failure → 400,
- *      nothing written. A RESTORED definition runs the SAME gate — never trusted blindly.
- *   4. In ONE transaction: re-read the current definition, and if it is non-null append a
- *      revision preserving it (with a token-set signature + a cosmetic-vs-structural
- *      flag), then overwrite `definitionJson`. `Template.definitionJson` stays the
- *      authoritative CURRENT — no consumer read path touches the revision table.
- *
- * First-ever define (prior is NULL) records NO revision: there is no prior state to lose,
- * so every stored revision holds a real, non-null prior definition.
+ * Writes `definitionJson` from a validated description, or refuses it. In the same transaction
+ * the previous definition, if any, is kept as a `TemplateDefinitionRevision`. Restoring a
+ * revision goes through the same validation.
  */
 @Injectable()
 export class TemplateDefinitionService {
@@ -112,7 +95,7 @@ export class TemplateDefinitionService {
   /**
    * Read the template's CURRENT definition (the authoritative `Template.definitionJson`) for
    * the admin define surface. Tenant-scoped (NotFound / Forbidden, mirroring the write path),
-   * and deliberately does NOT load `fileBlob` — this is a light read the Define page hits on
+   * and deliberately does not load the workbook — this is a light read the Define page hits on
    * open to decide defined-vs-undefined and hydrate the read-only recap. `definitionJson` is
    * null for a never-defined template (today's full authoring flow) and the stored
    * CandidateDefinition once defined (the read-only recap source).

@@ -33,7 +33,7 @@ describe('approval batch return [integration]', () => {
     reports = new InspectionReportsService(
       prisma,
       makeFilesServiceStub(),
-      new RevisionService(prisma),
+      new RevisionService(),
     );
   });
   afterAll(async () => {

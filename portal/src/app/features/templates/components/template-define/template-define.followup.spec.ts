@@ -1,5 +1,5 @@
 /**
- * The Define-Template wizard's Follow-up step (ADR-0017), DOM-level.
+ * The Define-Template wizard's Follow-up step (ADR-0010), DOM-level.
  *
  * "Raise a follow-up report automatically?" is its own step and works like a statistic's rule:
  * the serials that raise the report are chosen with the SAME condition editor (field / test /
@@ -22,7 +22,7 @@ const TOKENS: ExtractedToken[] = [
   { token: '{{note}}', cell: 'E2', row: 2 },
 ];
 
-describe('TemplateDefineComponent — Follow-up step (ADR-0017)', () => {
+describe('TemplateDefineComponent — Follow-up step (ADR-0010)', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   async function render(definitionJson: unknown = null) {

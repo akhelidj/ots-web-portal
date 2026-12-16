@@ -39,7 +39,7 @@ export class SyncDispatcherService {
    * The HTTP verbs the dispatcher uses, each carrying the queued item's `Idempotency-Key`. The
    * key is minted once at enqueue and survives every retry, so the API can recognise a
    * repeat of a request that already committed and answer it without executing it twice
-   * (KNOWN-ISSUES #3). Scoped per call: other HTTP traffic never carries a key.
+   *. Scoped per call: other HTTP traffic never carries a key.
    */
   private withIdempotencyKey(key: string | undefined) {
     const options = key ? { headers: { 'Idempotency-Key': key } } : {};

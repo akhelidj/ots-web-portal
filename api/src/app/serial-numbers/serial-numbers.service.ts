@@ -250,10 +250,7 @@ export class SerialNumbersService {
     }
 
     if (payload.inspectionData !== undefined) {
-      // Merge inspection data instead of overriding completely, if we want.
-      // E.g. { ...serialToUpdate.inspectionData as object, ...payload.inspectionData }
-      // But usually PATCH payload is the complete merged state from client for offline first.
-      // So replacing it is correct for our outbox implementation.
+      // The client sends the complete inspection data, so it replaces the stored value.
       dataToUpdate.inspectionData =
         payload.inspectionData as Prisma.InputJsonValue;
 
@@ -298,7 +295,7 @@ export class SerialNumbersService {
 
       // Auto-transition to INSPECTED_DRAFT if meaningful data provided and not currently submitted/approved
       // (Lock check above ensures we aren't submitted or approved)
-      // Actually we should safely check if we were previously NOT_INSPECTED
+
       if (serialToUpdate.approvalStatus === 'NOT_INSPECTED') {
         dataToUpdate.approvalStatus = 'INSPECTED_DRAFT';
       }

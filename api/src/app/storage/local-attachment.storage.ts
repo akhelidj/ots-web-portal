@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import {
@@ -19,7 +19,6 @@ import {
  */
 @Injectable()
 export class LocalAttachmentStorage implements AttachmentStorage {
-  private readonly logger = new Logger(LocalAttachmentStorage.name);
   private readonly attachmentDir = path.join(
     process.cwd(),
     'api',

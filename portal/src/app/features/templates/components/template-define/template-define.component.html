@@ -71,7 +71,7 @@
       <p class="text-sm font-medium">{{ loadError() }}</p>
     </div>
   } @else if (readOnly()) {
-    <!-- READ-ONLY RECAP (#6) — a defined template opens straight here: the saved form as a
+    <!-- READ-ONLY RECAP — a defined template opens straight here: the saved form as a
          quiet document, with NO progress rail, NO editable step body, and NO save/nav. There
          is deliberately no route back into authoring; re-shaping the form means uploading a
          new template. The summary is the SAME digest the authoring Review step shows, fed by
@@ -865,7 +865,7 @@
       }
 
       <!-- FOLLOW-UP REPORT — optional, OFF by default. The trigger is a condition list, the
-           same grammar as a statistic (ADR-0017): which serials get a follow-up report. -->
+           same grammar as a statistic (ADR-0010): which serials get a follow-up report. -->
       @if (activeStep().key === 'followup') {
         <div class="space-y-4" data-testid="followup-step">
           <div class="page-section p-5 sm:p-6 space-y-3">
@@ -1189,7 +1189,7 @@
   </div>
 </ng-template>
 
-<!-- The condition list shared by Statistics and Follow-up report rules (ADR-0015, ADR-0017):
+<!-- The condition list shared by Statistics and Follow-up report rules (ADR-0015, ADR-0010):
      field / test / value-or-other-field, combined with AND / OR. Context: draft, key (test-id
      suffix), lead (heading), empty (text when there are no conditions). -->
 <ng-template

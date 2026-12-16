@@ -13,8 +13,8 @@
  * changes.
  *
  * The abstraction covers two object types behind the single interface / driver
- * switch: inspection-report *attachments* (phase 1) and template *workbooks*
- * (phase 2 — migrated off the Postgres `fileBlob`). Attachment methods derive
+ * switch: inspection-report *attachments*  and template *workbooks*
+ * . Attachment methods derive
  * their object location from a {@link StorageObjectRef} each call; template
  * methods take a precomputed string key (persisted on the `Template` row as
  * `fileKey`, built once at create time via {@link AttachmentStorage.buildTemplateKey}).
@@ -102,7 +102,7 @@ export interface AttachmentStorage {
    */
   reconcile(items: ReconcileItem[]): Promise<void>;
 
-  // -- Template workbooks (phase 2) -----------------------------------------
+  // -- Template workbooks  -----------------------------------------
   //
   // A parallel method set for template objects on the SAME abstraction / driver
   // switch. Unlike attachments, whose location is re-derived from a ref every
