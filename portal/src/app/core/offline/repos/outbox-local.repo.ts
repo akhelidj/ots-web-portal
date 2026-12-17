@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { DbService } from '@portal/core/offline/services/db.service';
-import { OutboxItem } from '@portal/core/offline/models/types';
+import { OutboxItem, OutboxStatus } from '@portal/core/offline/models/types';
 
 @Injectable({
   providedIn: 'root',
@@ -70,26 +70,24 @@ export class OutboxLocalRepo {
     });
   }
 
+  /** Changes waiting for the user's decision: in conflict, or refused by the server. */
   public async getConflictItems(): Promise<OutboxItem[]> {
     const db = await this.dbService.getDb();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(this.STORE_NAME, 'readonly');
-      const index = tx.objectStore(this.STORE_NAME).index('status');
-      const request = index.getAll('CONFLICT');
-      request.onsuccess = () => resolve(request.result || []);
-      request.onerror = () => reject(request.error);
-    });
+    const read = (status: OutboxStatus) =>
+      new Promise<OutboxItem[]>((resolve, reject) => {
+        const tx = db.transaction(this.STORE_NAME, 'readonly');
+        const request = tx
+          .objectStore(this.STORE_NAME)
+          .index('status')
+          .getAll(status);
+        request.onsuccess = () => resolve(request.result || []);
+        request.onerror = () => reject(request.error);
+      });
+    return [...(await read('CONFLICT')), ...(await read('FAILED'))];
   }
 
   public async hasConflictItems(): Promise<boolean> {
-    const db = await this.dbService.getDb();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(this.STORE_NAME, 'readonly');
-      const index = tx.objectStore(this.STORE_NAME).index('status');
-      const request = index.count('CONFLICT');
-      request.onsuccess = () => resolve((request.result || 0) > 0);
-      request.onerror = () => reject(request.error);
-    });
+    return (await this.getConflictItems()).length > 0;
   }
 
   public async hasPendingOperation(
@@ -117,7 +115,9 @@ export class OutboxLocalRepo {
           item.entityId === entityId &&
           item.operation === operation;
         const isQueuedState =
-          item.status === 'PENDING' || item.status === 'CONFLICT';
+          item.status === 'PENDING' ||
+          item.status === 'CONFLICT' ||
+          item.status === 'FAILED';
 
         if (matchesEntity && isQueuedState) {
           resolve(true);
