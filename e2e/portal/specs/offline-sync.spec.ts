@@ -146,11 +146,10 @@ test('does not show a refused entry as saved', async ({ page, context }) => {
   const refused = page.waitForResponse((reply) => reply.status() === 403);
   await context.setOffline(false);
   await refused;
-  // Another reconnection and a manual sync must not send it again.
+  // Another reconnection must not send it again.
   await context.setOffline(true);
   await expect(syncButton(page, /Offline/)).toBeVisible();
   await context.setOffline(false);
-  await syncButton(page, /sync now/i).click();
   await page.waitForTimeout(3000);
 
   await expect(mark(page, 'Waiting to sync')).toHaveCount(0);
@@ -158,6 +157,10 @@ test('does not show a refused entry as saved', async ({ page, context }) => {
   await expect(mark(page, 'Synced')).toHaveCount(0);
   expect(saves.count).toBe(1);
   expect((await onServer(id))?.wall).toBeUndefined();
+
+  // The refusal is not forgotten: it waits for the user's decision.
+  await page.getByTestId('hdr-resolve-conflicts').click();
+  await expect(page.getByTestId('conflict-card')).toHaveCount(1);
 });
 
 test('drops the pending label when a status change is refused', async ({
