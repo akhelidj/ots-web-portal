@@ -5,45 +5,37 @@ import {
   ConflictException,
   BadRequestException,
 } from '@nestjs/common';
-import {
-  Prisma,
-  UserRole,
-  InspectionReportStatus,
-  InspectionApprovalBatchStatus,
-} from '@prisma/client';
+import { Prisma, UserRole, InspectionReportStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { FilesService } from '../files/files.service';
+import { BATCH_INITIAL } from '../common/machines/batch.machine';
 import {
-  BATCH_INITIAL,
-  isBatchOpen,
-  nextBatchStatus,
-} from '../common/machines/batch.machine';
-import {
-  PIPE_APPROVED,
   PIPE_INITIAL,
   pipeCan,
-  pipeStatesAllowing,
   pipeStatusAfter,
 } from '../common/machines/pipe-approval.machine';
 import { RevisionService } from '../revision/revision.service';
+import {
+  approveChildIfComplete,
+  decidePipes,
+  isParentComplete,
+  loadBatchForReview,
+  pipesAwaitingDecision,
+  recordParentApproval,
+  reopenChildAfterReturn,
+  statusAfterDecision,
+} from './approval-batch-steps';
 import { normalizeStatistics } from './report-statistics';
 import { assertBatchNumbersFromInventory } from './equipment-lists';
 import { CreateInspectionReportDto } from './dto/create-inspection-report.dto';
-import {
-  applySupervisorSignatures,
-  approvalSigningFor,
-  assertApproverCanSign,
-} from '../signatures/supervisor-signing';
 import {
   freezeSignatureForReport,
   INSPECTOR_SIGNATURE_SLOT,
 } from '../signatures/freeze-signature';
 import { resolveInspector, resolveInspectorUserId } from './last-inspector';
-import { ensureInspectorSignature } from './inspector-signature';
 import {
   REPORT_APPROVED_BY_BATCHES,
   REPORT_INITIAL,
-  canReviewBatches,
   childStatusAfterBatch,
   isReportFinished,
 } from '../common/machines/report.machine';
@@ -816,263 +808,53 @@ export class InspectionReportsService {
     },
   ) {
     return await this.prisma.$transaction(async (tx) => {
-      const batch = await tx.inspectionApprovalBatch.findFirst({
-        where: { id: batchId, tenantId, inspectionReportId: reportId },
-        include: { serialNumbers: true },
-      });
+      const { batch, report } = await loadBatchForReview(
+        tx,
+        { tenantId, reportId, batchId },
+        data,
+        'approve',
+      );
 
-      if (!batch) throw new NotFoundException('Batch not found');
-      if (!isBatchOpen(batch.status)) {
-        throw new BadRequestException(
-          `Cannot approve batch in status ${batch.status}`,
-        );
-      }
-      if (batch.version !== data.batchVersion)
-        throw new ConflictException(
-          `Batch version mismatch. Expected ${batch.version}, got ${data.batchVersion}`,
-        );
+      const approved = await pipesAwaitingDecision(
+        tx,
+        batch,
+        data.serialNumberIds,
+        'APPROVE',
+      );
+      await decidePipes(tx, batch, approved, 'APPROVE');
 
-      const report = await tx.inspectionReport.findFirst({
-        where: { id: reportId, tenantId },
-      });
-
-      if (!report) throw new NotFoundException('Report not found');
-      if (!canReviewBatches(report.status)) {
-        throw new BadRequestException(
-          `A batch cannot be reviewed while the report is ${report.status}`,
-        );
-      }
-
-      if (report.version !== data.reportVersion)
-        throw new ConflictException(
-          `Report version mismatch. Expected ${report.version}, got ${data.reportVersion}`,
-        );
-
-      // Filter SNs to approve
-      const allBatchSnIds = batch.serialNumbers.map((m) => m.serialNumberId);
-      const targetSnIds = data.serialNumberIds || allBatchSnIds;
-
-      // Validate targetSnIds are members of the batch
-      for (const id of targetSnIds) {
-        if (!allBatchSnIds.includes(id)) {
-          throw new BadRequestException(
-            `Serial number ${id} is not part of batch ${batchId}`,
-          );
-        }
-      }
-
-      // Verify members - filter out those not in SUBMITTED_FOR_APPROVAL
-      const filteredTargetIds: string[] = [];
-      if (batch.childReportId) {
-        const crSns = await tx.childReportSerialNumber.findMany({
-          where: {
-            childReportId: batch.childReportId,
-            serialNumberId: { in: targetSnIds },
-          },
-        });
-        for (const sn of crSns) {
-          if (pipeCan(sn.approvalStatus, 'APPROVE')) {
-            filteredTargetIds.push(sn.serialNumberId);
-          }
-        }
-      } else {
-        const sns = await tx.serialNumber.findMany({
-          where: { id: { in: targetSnIds } },
-        });
-        for (const sn of sns) {
-          if (pipeCan(sn.approvalStatus, 'APPROVE')) {
-            filteredTargetIds.push(sn.id);
-          }
-        }
-      }
-
-      if (filteredTargetIds.length > 0) {
-        // Update SN states
-        if (batch.childReportId) {
-          await tx.childReportSerialNumber.updateMany({
-            where: {
-              childReportId: batch.childReportId,
-              serialNumberId: { in: filteredTargetIds },
-            },
-            data: { approvalStatus: pipeStatusAfter('APPROVE') },
-          });
-        } else {
-          await tx.serialNumber.updateMany({
-            where: { id: { in: filteredTargetIds } },
-            data: { approvalStatus: pipeStatusAfter('APPROVE') },
-          });
-        }
-
-        // Update Junction Table Status
-        await tx.inspectionApprovalBatchSerialNumber.updateMany({
-          where: {
-            inspectionApprovalBatchId: batchId,
-            serialNumberId: { in: filteredTargetIds },
-          },
-          data: { status: 'APPROVED' },
-        });
-      }
-
-      // Check if ALL SNs in this batch are now processed (no longer SUBMITTED_FOR_APPROVAL)
-      let remainingInBatch = 0;
-
-      if (batch.childReportId) {
-        remainingInBatch = await tx.childReportSerialNumber.count({
-          where: {
-            childReportId: batch.childReportId,
-            serialNumberId: { in: allBatchSnIds },
-            approvalStatus: { in: pipeStatesAllowing('APPROVE') },
-          },
-        });
-      } else {
-        remainingInBatch = await tx.serialNumber.count({
-          where: {
-            id: { in: allBatchSnIds },
-            approvalStatus: { in: pipeStatesAllowing('APPROVE') },
-          },
-        });
-      }
-
-      let updatedBatchStatus: InspectionApprovalBatchStatus = batch.status;
-      if (remainingInBatch === 0) {
-        updatedBatchStatus =
-          nextBatchStatus(batch.status, 'FINISH_APPROVING') ?? batch.status;
-      }
-
-      // Update Batch
       const updatedBatch = await tx.inspectionApprovalBatch.update({
         where: { id: batchId },
         data: {
-          status: updatedBatchStatus,
+          status: await statusAfterDecision(tx, batch, 'FINISH_APPROVING'),
           reviewedByUserId: userId,
           reviewedAt: new Date(),
           version: batch.version + 1,
         },
       });
 
-      // A batch still awaiting review blocks approval. A RETURNED batch is history: its returned
-      // serials were corrected and resubmitted in a later batch, and every serial must be APPROVED.
-      const shouldAutoApproveParent = !batch.childReportId
-        ? (await tx.serialNumber.count({
-            where: {
-              inspectionReportId: report.id,
-              approvalStatus: { not: PIPE_APPROVED },
-            },
-          })) === 0 &&
-          (await tx.inspectionApprovalBatch.count({
-            where: {
-              inspectionReportId: report.id,
-              status: BATCH_INITIAL,
-            },
-          })) === 0
-        : false;
-
-      // Update report
+      const parentComplete = await isParentComplete(tx, batch, report.id);
       const updatedReport = await tx.inspectionReport.update({
         where: { id: report.id },
         data: {
           version: report.version + 1,
-          status: shouldAutoApproveParent
-            ? REPORT_APPROVED_BY_BATCHES
-            : undefined,
+          status: parentComplete ? REPORT_APPROVED_BY_BATCHES : undefined,
         },
       });
-
-      // Record the parent's auto-approval as a transition so the Activity tab shows it —
-      // mirrors the child-report log below. Only when the status actually flips to APPROVED
-      // (guard against re-logging an already-approved parent).
-      if (
-        shouldAutoApproveParent &&
-        report.status !== REPORT_APPROVED_BY_BATCHES
-      ) {
-        await tx.inspectionReportTransitionLog.create({
-          data: {
-            inspectionReportId: report.id,
-            fromStatus: report.status,
-            toStatus: REPORT_APPROVED_BY_BATCHES,
-            userId,
-          },
-        });
-
-        // First approval of this report: freeze the immutable revision snapshot exactly as
-        // the direct APPROVED transition does (after the transition log, so the approver is
-        // captured; before the signatures, which are tagged with the revision). Later
-        // approvals follow a reopen, whose own snapshot already advanced the revision.
-        if (report.revisionNumber === 0) {
-          await this.revisionService.createInspectionReportSnapshot(
-            tx,
-            report.id,
-            'Initial approval',
-            userId,
-            tenantId,
-          );
-        }
-
-        // The parent just became APPROVED: apply the approver's account signature to any
-        // SUPERVISOR signature field, exactly as the direct APPROVED transition does. A
-        // required one with no signature to apply rolls the whole approval back.
-        await ensureInspectorSignature(tx, {
-          tenantId,
-          reportId: report.id,
-        });
-        const approvalSigning = await approvalSigningFor(tx, report);
-        await assertApproverCanSign(tx, approvalSigning, userId);
-        await applySupervisorSignatures(tx, {
-          tenantId,
-          reportId: report.id,
+      if (parentComplete) {
+        await recordParentApproval(
+          tx,
+          this.revisionService,
+          report,
           userId,
-          signing: approvalSigning,
-        });
+          tenantId,
+        );
       }
 
-      let updatedChildReport = null;
-      if (batch.childReportId) {
-        const shouldAutoApproveChild =
-          (await tx.childReportSerialNumber.count({
-            where: {
-              childReportId: batch.childReportId,
-              approvalStatus: { not: PIPE_APPROVED },
-            },
-          })) === 0 &&
-          (await tx.inspectionApprovalBatch.count({
-            where: {
-              childReportId: batch.childReportId,
-              status: BATCH_INITIAL,
-            },
-          })) === 0;
+      const childReport = batch.childReportId
+        ? await approveChildIfComplete(tx, batch.childReportId, userId)
+        : null;
 
-        if (shouldAutoApproveChild) {
-          const currentChild = await tx.childReport.findUnique({
-            where: { id: batch.childReportId },
-            select: { status: true },
-          });
-
-          const approvedStatus =
-            currentChild &&
-            childStatusAfterBatch(currentChild.status, 'ALL_APPROVED');
-          updatedChildReport = await tx.childReport.update({
-            where: { id: batch.childReportId },
-            data: { status: approvedStatus ?? undefined },
-          });
-
-          if (currentChild && approvedStatus) {
-            await tx.childReportTransitionLog.create({
-              data: {
-                childReportId: batch.childReportId,
-                fromStatus: currentChild.status,
-                toStatus: approvedStatus,
-                userId,
-              },
-            });
-          }
-        } else {
-          updatedChildReport = await tx.childReport.findUnique({
-            where: { id: batch.childReportId },
-          });
-        }
-      }
-
-      // Audit Log
       await recordAudit(tx, {
         action: 'BATCH_APPROVE',
         entity: 'InspectionApprovalBatch',
@@ -1085,11 +867,7 @@ export class InspectionReportsService {
         inspectionReportId: report.id,
       });
 
-      return {
-        batch: updatedBatch,
-        updatedReport,
-        childReport: updatedChildReport,
-      };
+      return { batch: updatedBatch, updatedReport, childReport };
     });
   }
 
@@ -1112,133 +890,25 @@ export class InspectionReportsService {
     }
 
     return await this.prisma.$transaction(async (tx) => {
-      const batch = await tx.inspectionApprovalBatch.findFirst({
-        where: { id: batchId, tenantId, inspectionReportId: reportId },
-        include: { serialNumbers: true },
-      });
+      const { batch, report } = await loadBatchForReview(
+        tx,
+        { tenantId, reportId, batchId },
+        data,
+        'return',
+      );
 
-      if (!batch) throw new NotFoundException('Batch not found');
-      if (!isBatchOpen(batch.status)) {
-        throw new BadRequestException(
-          `Cannot return batch in status ${batch.status}`,
-        );
-      }
-      if (batch.version !== data.batchVersion)
-        throw new ConflictException(
-          `Batch version mismatch. Expected ${batch.version}, got ${data.batchVersion}`,
-        );
+      const returned = await pipesAwaitingDecision(
+        tx,
+        batch,
+        data.serialNumberIds,
+        'RETURN',
+      );
+      await decidePipes(tx, batch, returned, 'RETURN');
 
-      const report = await tx.inspectionReport.findFirst({
-        where: { id: reportId, tenantId },
-      });
-
-      if (!report) throw new NotFoundException('Report not found');
-      if (!canReviewBatches(report.status)) {
-        throw new BadRequestException(
-          `A batch cannot be reviewed while the report is ${report.status}`,
-        );
-      }
-
-      if (report.version !== data.reportVersion)
-        throw new ConflictException(
-          `Report version mismatch. Expected ${report.version}, got ${data.reportVersion}`,
-        );
-
-      // Filter SNs to return
-      const allBatchSnIds = batch.serialNumbers.map((m) => m.serialNumberId);
-      const targetSnIds = data.serialNumberIds || allBatchSnIds;
-
-      // Validate
-      for (const id of targetSnIds) {
-        if (!allBatchSnIds.includes(id)) {
-          throw new BadRequestException(
-            `Serial number ${id} is not part of batch ${batchId}`,
-          );
-        }
-      }
-
-      // Verify members - filter out those not in SUBMITTED_FOR_APPROVAL
-      const filteredTargetIds: string[] = [];
-      if (batch.childReportId) {
-        const crSns = await tx.childReportSerialNumber.findMany({
-          where: {
-            childReportId: batch.childReportId,
-            serialNumberId: { in: targetSnIds },
-          },
-        });
-        for (const sn of crSns) {
-          if (pipeCan(sn.approvalStatus, 'RETURN')) {
-            filteredTargetIds.push(sn.serialNumberId);
-          }
-        }
-      } else {
-        const sns = await tx.serialNumber.findMany({
-          where: { id: { in: targetSnIds } },
-        });
-        for (const sn of sns) {
-          if (pipeCan(sn.approvalStatus, 'RETURN')) {
-            filteredTargetIds.push(sn.id);
-          }
-        }
-      }
-
-      if (filteredTargetIds.length > 0) {
-        // Revert SNs to INSPECTED_DRAFT
-        if (batch.childReportId) {
-          await tx.childReportSerialNumber.updateMany({
-            where: {
-              childReportId: batch.childReportId,
-              serialNumberId: { in: filteredTargetIds },
-            },
-            data: { approvalStatus: pipeStatusAfter('RETURN') },
-          });
-        } else {
-          await tx.serialNumber.updateMany({
-            where: { id: { in: filteredTargetIds } },
-            data: { approvalStatus: pipeStatusAfter('RETURN') },
-          });
-        }
-
-        // Update Junction Table Status
-        await tx.inspectionApprovalBatchSerialNumber.updateMany({
-          where: {
-            inspectionApprovalBatchId: batchId,
-            serialNumberId: { in: filteredTargetIds },
-          },
-          data: { status: 'RETURNED' },
-        });
-      }
-      // Check if ALL SNs in this batch are now processed
-      let remainingInBatch = 0;
-      if (batch.childReportId) {
-        remainingInBatch = await tx.childReportSerialNumber.count({
-          where: {
-            childReportId: batch.childReportId,
-            serialNumberId: { in: allBatchSnIds },
-            approvalStatus: { in: pipeStatesAllowing('RETURN') },
-          },
-        });
-      } else {
-        remainingInBatch = await tx.serialNumber.count({
-          where: {
-            id: { in: allBatchSnIds },
-            approvalStatus: { in: pipeStatesAllowing('RETURN') },
-          },
-        });
-      }
-      let updatedBatchStatus: InspectionApprovalBatchStatus = batch.status;
-      if (remainingInBatch === 0) {
-        // If everything is processed, we mark it as RETURNED if any were returned.
-        // If we choose RETURNED, it signals to the user that this batch needs attention or is finished with corrections.
-        updatedBatchStatus =
-          nextBatchStatus(batch.status, 'FINISH_RETURNING') ?? batch.status;
-      }
-
-      // Update Batch
       const updatedBatch = await tx.inspectionApprovalBatch.update({
         where: { id: batchId },
         data: {
-          status: updatedBatchStatus,
+          status: await statusAfterDecision(tx, batch, 'FINISH_RETURNING'),
           reviewedByUserId: userId,
           reviewedAt: new Date(),
           version: batch.version + 1,
@@ -1246,40 +916,15 @@ export class InspectionReportsService {
         },
       });
 
-      // A returned child serial must be editable again, which needs the child back in inspection.
-      if (batch.childReportId && filteredTargetIds.length > 0) {
-        const currentChild = await tx.childReport.findUnique({
-          where: { id: batch.childReportId },
-          select: { status: true },
-        });
-        const reopenedStatus =
-          currentChild &&
-          childStatusAfterBatch(currentChild.status, 'SOME_RETURNED');
-        if (currentChild && reopenedStatus) {
-          await tx.childReport.update({
-            where: { id: batch.childReportId },
-            data: { status: reopenedStatus },
-          });
-          await tx.childReportTransitionLog.create({
-            data: {
-              childReportId: batch.childReportId,
-              fromStatus: currentChild.status,
-              toStatus: reopenedStatus,
-              userId,
-            },
-          });
-        }
+      if (batch.childReportId && returned.length > 0) {
+        await reopenChildAfterReturn(tx, batch.childReportId, userId);
       }
 
-      // Update report
       const updatedReport = await tx.inspectionReport.update({
         where: { id: report.id },
-        data: {
-          version: report.version + 1,
-        },
+        data: { version: report.version + 1 },
       });
 
-      // Audit Log
       await recordAudit(tx, {
         action: 'BATCH_RETURN',
         entity: 'InspectionApprovalBatch',
