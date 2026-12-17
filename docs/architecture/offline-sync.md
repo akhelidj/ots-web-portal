@@ -8,6 +8,10 @@ changing it.
 Each change goes to the API when it is reachable. Otherwise it is written to IndexedDB (one
 database per tenant) with a temporary id (`local-ir-…`) and queued in the outbox.
 
+A pipe that has an unsent, refused or conflicted change is always queued, never sent directly:
+its version on the device is not the server's. A change queued behind a conflict is held at
+once, until the conflict is resolved.
+
 ## Drain
 
 `SyncOrchestratorService` runs when the app is online with pending items: drain the outbox,

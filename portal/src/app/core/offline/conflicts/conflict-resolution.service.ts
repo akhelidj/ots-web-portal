@@ -17,7 +17,10 @@ import { SerialNumberLocalRepo } from '@portal/core/offline/repos/serial-number-
 import { CustomerLocalRepo } from '@portal/core/offline/repos/customer-local.repo';
 import { ChildReportLocalRepo } from '@portal/core/offline/repos/child-report-local.repo';
 import { ApprovalBatchLocalRepo } from '@portal/core/offline/repos/approval-batch-local.repo';
-import { OutboxService } from '@portal/core/offline/services/outbox.service';
+import {
+  DEPENDENCY_MARKER,
+  OutboxService,
+} from '@portal/core/offline/services/outbox.service';
 import {
   FieldDifference,
   Side,
@@ -27,7 +30,6 @@ import {
 } from './conflict-merge';
 
 /** The marker `OutboxService` gives items that were only blocked behind a conflicted one. */
-const DEPENDENCY_MARKER = 'Dependency is in CONFLICT';
 
 /** A conflicted queued edit plus the later edits that were blocked behind it. */
 export interface ConflictGroup {

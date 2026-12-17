@@ -4,6 +4,17 @@ import { SyncDispatcherService } from './sync-dispatcher.service';
 import { SessionService } from '@portal/core/auth/services/session.service';
 import { OutboxItem } from '@portal/core/offline/models/types';
 
+/** Why an item is held behind another record's conflict. */
+export const DEPENDENCY_MARKER = 'Dependency is in CONFLICT';
+
+/** A change to a conflicted record, or to something inside a conflicted report. */
+function dependsOn(item: OutboxItem, conflicted: ReadonlySet<string>): boolean {
+  const reportId = item.payload?.['inspectionReportId'] as string | undefined;
+  return (
+    conflicted.has(item.entityId) || (!!reportId && conflicted.has(reportId))
+  );
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -60,6 +71,12 @@ export class OutboxService {
     item.status = 'PENDING';
     item.attemptCount = 0;
 
+    const conflicts = await this.repo.getConflictItems();
+    if (dependsOn(item, new Set(conflicts.map((c) => c.entityId)))) {
+      item.status = 'CONFLICT';
+      item.lastError = DEPENDENCY_MARKER;
+    }
+
     await this.repo.upsert(item);
 
     // Update count immediately after successful DB write
@@ -91,15 +108,9 @@ export class OutboxService {
         const item = await this.repo.getById(initialItem.id);
         if (!item || item.status !== 'PENDING') continue;
 
-        const dependsOnConflicted =
-          skipEntities.has(item.entityId) ||
-          (item.payload &&
-            item.payload['inspectionReportId'] &&
-            skipEntities.has(item.payload['inspectionReportId'] as string));
-
-        if (dependsOnConflicted) {
+        if (dependsOn(item, skipEntities)) {
           item.status = 'CONFLICT';
-          item.lastError = 'Dependency is in CONFLICT';
+          item.lastError = DEPENDENCY_MARKER;
           await this.repo.upsert(item);
           await this.rehydrateCount();
           continue;
