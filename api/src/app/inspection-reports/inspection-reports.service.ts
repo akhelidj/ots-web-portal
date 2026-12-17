@@ -9,12 +9,22 @@ import {
   Prisma,
   UserRole,
   InspectionReportStatus,
-  ChildReportStatus,
-  SerialApprovalStatus,
   InspectionApprovalBatchStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { FilesService } from '../files/files.service';
+import {
+  BATCH_INITIAL,
+  isBatchOpen,
+  nextBatchStatus,
+} from '../common/machines/batch.machine';
+import {
+  PIPE_APPROVED,
+  PIPE_INITIAL,
+  pipeCan,
+  pipeStatesAllowing,
+  pipeStatusAfter,
+} from '../common/machines/pipe-approval.machine';
 import { RevisionService } from '../revision/revision.service';
 import { normalizeStatistics } from './report-statistics';
 import { assertBatchNumbersFromInventory } from './equipment-lists';
@@ -30,6 +40,13 @@ import {
 } from '../signatures/freeze-signature';
 import { resolveInspector, resolveInspectorUserId } from './last-inspector';
 import { ensureInspectorSignature } from './inspector-signature';
+import {
+  REPORT_APPROVED_BY_BATCHES,
+  REPORT_INITIAL,
+  canReviewBatches,
+  childStatusAfterBatch,
+  isReportFinished,
+} from '../common/machines/report.machine';
 /**
  * A human-readable label for a templateKey, derived PURELY from the scalar key —
  * `DRILL_PIPE_REPORT` → `Drill Pipe Report`. The nicer displayName lives inside
@@ -44,12 +61,6 @@ function prettifyTemplateKey(templateKey: string): string {
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
     .join(' ');
 }
-
-/** A batch is reviewed only while the report is being inspected or waits for approval. */
-const BATCH_REVIEW_STATUSES: InspectionReportStatus[] = [
-  InspectionReportStatus.IN_INSPECTION,
-  InspectionReportStatus.PENDING_APPROVAL,
-];
 
 @Injectable()
 export class InspectionReportsService {
@@ -233,10 +244,7 @@ export class InspectionReportsService {
       throw new NotFoundException(`InspectionReport ${id} not found`);
     }
 
-    if (
-      report.status === InspectionReportStatus.APPROVED ||
-      report.status === InspectionReportStatus.CLOSED
-    ) {
+    if (isReportFinished(report.status)) {
       throw new BadRequestException(
         'Cannot add attachment: Inspection Report is locked.',
       );
@@ -301,10 +309,7 @@ export class InspectionReportsService {
     if (!report) {
       throw new NotFoundException(`InspectionReport ${id} not found`);
     }
-    if (
-      report.status === InspectionReportStatus.APPROVED ||
-      report.status === InspectionReportStatus.CLOSED
-    ) {
+    if (isReportFinished(report.status)) {
       throw new BadRequestException(
         'Cannot remove attachment: Inspection Report is locked.',
       );
@@ -432,7 +437,7 @@ export class InspectionReportsService {
         customerId: data.customerId,
         poNumber: data.poNumber,
         reportNumber: generatedReportNumber,
-        status: InspectionReportStatus.DRAFT,
+        status: REPORT_INITIAL,
         templateKey: template.templateKey,
         templateVersion: template.templateVersion,
         templateHash: template.hash,
@@ -484,10 +489,7 @@ export class InspectionReportsService {
       );
     }
 
-    if (
-      existing.status === InspectionReportStatus.APPROVED ||
-      existing.status === InspectionReportStatus.CLOSED
-    ) {
+    if (isReportFinished(existing.status)) {
       throw new BadRequestException(
         'Cannot mutate an Approved or Closed report. Admin revision required.',
       );
@@ -665,7 +667,7 @@ export class InspectionReportsService {
           );
         }
         for (const sn of crSns) {
-          if (sn.approvalStatus !== SerialApprovalStatus.INSPECTED_DRAFT) {
+          if (!pipeCan(sn.approvalStatus, 'SUBMIT')) {
             throw new BadRequestException(
               `Serial number ${sn.serialNumberId} is in status ${sn.approvalStatus} and cannot be submitted`,
             );
@@ -685,7 +687,7 @@ export class InspectionReportsService {
           );
         }
         for (const sn of sns) {
-          if (sn.approvalStatus !== SerialApprovalStatus.INSPECTED_DRAFT) {
+          if (!pipeCan(sn.approvalStatus, 'SUBMIT')) {
             throw new BadRequestException(
               `Serial number ${sn.serial} is in status ${sn.approvalStatus} and cannot be submitted`,
             );
@@ -700,7 +702,7 @@ export class InspectionReportsService {
           inspectionReportId: reportId,
           childReportId: data.childReportId,
           submittedByUserId: userId,
-          status: InspectionApprovalBatchStatus.SUBMITTED,
+          status: BATCH_INITIAL,
           version: 1,
           serialNumbers: {
             create: data.serialNumberIds.map((snId) => ({
@@ -744,12 +746,12 @@ export class InspectionReportsService {
             childReportId: data.childReportId,
             serialNumberId: { in: data.serialNumberIds },
           },
-          data: { approvalStatus: SerialApprovalStatus.SUBMITTED_FOR_APPROVAL },
+          data: { approvalStatus: pipeStatusAfter('SUBMIT') },
         });
       } else {
         await tx.serialNumber.updateMany({
           where: { id: { in: data.serialNumberIds } },
-          data: { approvalStatus: SerialApprovalStatus.SUBMITTED_FOR_APPROVAL },
+          data: { approvalStatus: pipeStatusAfter('SUBMIT') },
         });
       }
 
@@ -759,10 +761,7 @@ export class InspectionReportsService {
           where: {
             childReportId: data.childReportId,
             approvalStatus: {
-              notIn: [
-                SerialApprovalStatus.SUBMITTED_FOR_APPROVAL,
-                SerialApprovalStatus.APPROVED,
-              ],
+              notIn: [pipeStatusAfter('SUBMIT'), pipeStatusAfter('APPROVE')],
             },
           },
         });
@@ -773,19 +772,20 @@ export class InspectionReportsService {
             select: { status: true },
           });
 
-          if (currentChild?.status === ChildReportStatus.IN_INSPECTION) {
+          const submittedStatus =
+            currentChild &&
+            childStatusAfterBatch(currentChild.status, 'ALL_SUBMITTED');
+          if (currentChild && submittedStatus) {
             await tx.childReport.update({
               where: { id: data.childReportId },
-              data: {
-                status: ChildReportStatus.PENDING_APPROVAL,
-              },
+              data: { status: submittedStatus },
             });
 
             await tx.childReportTransitionLog.create({
               data: {
                 childReportId: data.childReportId,
                 fromStatus: currentChild.status,
-                toStatus: ChildReportStatus.PENDING_APPROVAL,
+                toStatus: submittedStatus,
                 userId,
               },
             });
@@ -822,7 +822,7 @@ export class InspectionReportsService {
       });
 
       if (!batch) throw new NotFoundException('Batch not found');
-      if (batch.status !== InspectionApprovalBatchStatus.SUBMITTED) {
+      if (!isBatchOpen(batch.status)) {
         throw new BadRequestException(
           `Cannot approve batch in status ${batch.status}`,
         );
@@ -837,7 +837,7 @@ export class InspectionReportsService {
       });
 
       if (!report) throw new NotFoundException('Report not found');
-      if (!BATCH_REVIEW_STATUSES.includes(report.status)) {
+      if (!canReviewBatches(report.status)) {
         throw new BadRequestException(
           `A batch cannot be reviewed while the report is ${report.status}`,
         );
@@ -871,9 +871,7 @@ export class InspectionReportsService {
           },
         });
         for (const sn of crSns) {
-          if (
-            sn.approvalStatus === SerialApprovalStatus.SUBMITTED_FOR_APPROVAL
-          ) {
+          if (pipeCan(sn.approvalStatus, 'APPROVE')) {
             filteredTargetIds.push(sn.serialNumberId);
           }
         }
@@ -882,9 +880,7 @@ export class InspectionReportsService {
           where: { id: { in: targetSnIds } },
         });
         for (const sn of sns) {
-          if (
-            sn.approvalStatus === SerialApprovalStatus.SUBMITTED_FOR_APPROVAL
-          ) {
+          if (pipeCan(sn.approvalStatus, 'APPROVE')) {
             filteredTargetIds.push(sn.id);
           }
         }
@@ -898,12 +894,12 @@ export class InspectionReportsService {
               childReportId: batch.childReportId,
               serialNumberId: { in: filteredTargetIds },
             },
-            data: { approvalStatus: SerialApprovalStatus.APPROVED },
+            data: { approvalStatus: pipeStatusAfter('APPROVE') },
           });
         } else {
           await tx.serialNumber.updateMany({
             where: { id: { in: filteredTargetIds } },
-            data: { approvalStatus: SerialApprovalStatus.APPROVED },
+            data: { approvalStatus: pipeStatusAfter('APPROVE') },
           });
         }
 
@@ -925,21 +921,22 @@ export class InspectionReportsService {
           where: {
             childReportId: batch.childReportId,
             serialNumberId: { in: allBatchSnIds },
-            approvalStatus: SerialApprovalStatus.SUBMITTED_FOR_APPROVAL,
+            approvalStatus: { in: pipeStatesAllowing('APPROVE') },
           },
         });
       } else {
         remainingInBatch = await tx.serialNumber.count({
           where: {
             id: { in: allBatchSnIds },
-            approvalStatus: SerialApprovalStatus.SUBMITTED_FOR_APPROVAL,
+            approvalStatus: { in: pipeStatesAllowing('APPROVE') },
           },
         });
       }
 
       let updatedBatchStatus: InspectionApprovalBatchStatus = batch.status;
       if (remainingInBatch === 0) {
-        updatedBatchStatus = InspectionApprovalBatchStatus.APPROVED;
+        updatedBatchStatus =
+          nextBatchStatus(batch.status, 'FINISH_APPROVING') ?? batch.status;
       }
 
       // Update Batch
@@ -959,13 +956,13 @@ export class InspectionReportsService {
         ? (await tx.serialNumber.count({
             where: {
               inspectionReportId: report.id,
-              approvalStatus: { not: SerialApprovalStatus.APPROVED },
+              approvalStatus: { not: PIPE_APPROVED },
             },
           })) === 0 &&
           (await tx.inspectionApprovalBatch.count({
             where: {
               inspectionReportId: report.id,
-              status: InspectionApprovalBatchStatus.SUBMITTED,
+              status: BATCH_INITIAL,
             },
           })) === 0
         : false;
@@ -976,7 +973,7 @@ export class InspectionReportsService {
         data: {
           version: report.version + 1,
           status: shouldAutoApproveParent
-            ? InspectionReportStatus.APPROVED
+            ? REPORT_APPROVED_BY_BATCHES
             : undefined,
         },
       });
@@ -986,13 +983,13 @@ export class InspectionReportsService {
       // (guard against re-logging an already-approved parent).
       if (
         shouldAutoApproveParent &&
-        report.status !== InspectionReportStatus.APPROVED
+        report.status !== REPORT_APPROVED_BY_BATCHES
       ) {
         await tx.inspectionReportTransitionLog.create({
           data: {
             inspectionReportId: report.id,
             fromStatus: report.status,
-            toStatus: InspectionReportStatus.APPROVED,
+            toStatus: REPORT_APPROVED_BY_BATCHES,
             userId,
           },
         });
@@ -1034,13 +1031,13 @@ export class InspectionReportsService {
           (await tx.childReportSerialNumber.count({
             where: {
               childReportId: batch.childReportId,
-              approvalStatus: { not: SerialApprovalStatus.APPROVED },
+              approvalStatus: { not: PIPE_APPROVED },
             },
           })) === 0 &&
           (await tx.inspectionApprovalBatch.count({
             where: {
               childReportId: batch.childReportId,
-              status: InspectionApprovalBatchStatus.SUBMITTED,
+              status: BATCH_INITIAL,
             },
           })) === 0;
 
@@ -1050,25 +1047,20 @@ export class InspectionReportsService {
             select: { status: true },
           });
 
+          const approvedStatus =
+            currentChild &&
+            childStatusAfterBatch(currentChild.status, 'ALL_APPROVED');
           updatedChildReport = await tx.childReport.update({
             where: { id: batch.childReportId },
-            data: {
-              status:
-                currentChild?.status !== ChildReportStatus.APPROVED
-                  ? ChildReportStatus.APPROVED
-                  : undefined,
-            },
+            data: { status: approvedStatus ?? undefined },
           });
 
-          if (
-            currentChild &&
-            currentChild.status !== ChildReportStatus.APPROVED
-          ) {
+          if (currentChild && approvedStatus) {
             await tx.childReportTransitionLog.create({
               data: {
                 childReportId: batch.childReportId,
                 fromStatus: currentChild.status,
-                toStatus: ChildReportStatus.APPROVED,
+                toStatus: approvedStatus,
                 userId,
               },
             });
@@ -1126,7 +1118,7 @@ export class InspectionReportsService {
       });
 
       if (!batch) throw new NotFoundException('Batch not found');
-      if (batch.status !== InspectionApprovalBatchStatus.SUBMITTED) {
+      if (!isBatchOpen(batch.status)) {
         throw new BadRequestException(
           `Cannot return batch in status ${batch.status}`,
         );
@@ -1141,7 +1133,7 @@ export class InspectionReportsService {
       });
 
       if (!report) throw new NotFoundException('Report not found');
-      if (!BATCH_REVIEW_STATUSES.includes(report.status)) {
+      if (!canReviewBatches(report.status)) {
         throw new BadRequestException(
           `A batch cannot be reviewed while the report is ${report.status}`,
         );
@@ -1175,9 +1167,7 @@ export class InspectionReportsService {
           },
         });
         for (const sn of crSns) {
-          if (
-            sn.approvalStatus === SerialApprovalStatus.SUBMITTED_FOR_APPROVAL
-          ) {
+          if (pipeCan(sn.approvalStatus, 'RETURN')) {
             filteredTargetIds.push(sn.serialNumberId);
           }
         }
@@ -1186,9 +1176,7 @@ export class InspectionReportsService {
           where: { id: { in: targetSnIds } },
         });
         for (const sn of sns) {
-          if (
-            sn.approvalStatus === SerialApprovalStatus.SUBMITTED_FOR_APPROVAL
-          ) {
+          if (pipeCan(sn.approvalStatus, 'RETURN')) {
             filteredTargetIds.push(sn.id);
           }
         }
@@ -1202,12 +1190,12 @@ export class InspectionReportsService {
               childReportId: batch.childReportId,
               serialNumberId: { in: filteredTargetIds },
             },
-            data: { approvalStatus: SerialApprovalStatus.INSPECTED_DRAFT },
+            data: { approvalStatus: pipeStatusAfter('RETURN') },
           });
         } else {
           await tx.serialNumber.updateMany({
             where: { id: { in: filteredTargetIds } },
-            data: { approvalStatus: SerialApprovalStatus.INSPECTED_DRAFT },
+            data: { approvalStatus: pipeStatusAfter('RETURN') },
           });
         }
 
@@ -1227,14 +1215,14 @@ export class InspectionReportsService {
           where: {
             childReportId: batch.childReportId,
             serialNumberId: { in: allBatchSnIds },
-            approvalStatus: SerialApprovalStatus.SUBMITTED_FOR_APPROVAL,
+            approvalStatus: { in: pipeStatesAllowing('RETURN') },
           },
         });
       } else {
         remainingInBatch = await tx.serialNumber.count({
           where: {
             id: { in: allBatchSnIds },
-            approvalStatus: SerialApprovalStatus.SUBMITTED_FOR_APPROVAL,
+            approvalStatus: { in: pipeStatesAllowing('RETURN') },
           },
         });
       }
@@ -1242,7 +1230,8 @@ export class InspectionReportsService {
       if (remainingInBatch === 0) {
         // If everything is processed, we mark it as RETURNED if any were returned.
         // If we choose RETURNED, it signals to the user that this batch needs attention or is finished with corrections.
-        updatedBatchStatus = InspectionApprovalBatchStatus.RETURNED;
+        updatedBatchStatus =
+          nextBatchStatus(batch.status, 'FINISH_RETURNING') ?? batch.status;
       }
 
       // Update Batch
@@ -1263,16 +1252,19 @@ export class InspectionReportsService {
           where: { id: batch.childReportId },
           select: { status: true },
         });
-        if (currentChild?.status === ChildReportStatus.PENDING_APPROVAL) {
+        const reopenedStatus =
+          currentChild &&
+          childStatusAfterBatch(currentChild.status, 'SOME_RETURNED');
+        if (currentChild && reopenedStatus) {
           await tx.childReport.update({
             where: { id: batch.childReportId },
-            data: { status: ChildReportStatus.IN_INSPECTION },
+            data: { status: reopenedStatus },
           });
           await tx.childReportTransitionLog.create({
             data: {
               childReportId: batch.childReportId,
               fromStatus: currentChild.status,
-              toStatus: ChildReportStatus.IN_INSPECTION,
+              toStatus: reopenedStatus,
               userId,
             },
           });
@@ -1352,13 +1344,13 @@ export class InspectionReportsService {
 
     return {
       total: serials.length,
-      notInspected: serials.filter((s) => s.approvalStatus === 'NOT_INSPECTED')
+      notInspected: serials.filter((s) => s.approvalStatus === PIPE_INITIAL)
         .length,
       inspectedDraft: serials.filter(
-        (s) => s.approvalStatus === 'INSPECTED_DRAFT',
+        (s) => s.approvalStatus === pipeStatusAfter('RETURN'),
       ).length,
       submitted: serials.filter(
-        (s) => s.approvalStatus === 'SUBMITTED_FOR_APPROVAL',
+        (s) => s.approvalStatus === pipeStatusAfter('SUBMIT'),
       ).length,
       approved: serials.filter((s) => s.approvalStatus === 'APPROVED').length,
     };

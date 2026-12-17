@@ -11,8 +11,12 @@ import { ChildReportStatus, UserRole, ChildReport } from '@prisma/client';
 import {
   CHILD_REPORT_TRANSITIONS,
   isReasonRequiredForChild,
-} from './workflow.policy';
+} from '../common/machines/report.machine';
 import { RevisionService } from '../revision/revision.service';
+import {
+  pipeStatesAllowing,
+  pipeStatusAfter,
+} from '../common/machines/pipe-approval.machine';
 
 @Injectable()
 export class ChildReportWorkflowService {
@@ -167,8 +171,11 @@ export class ChildReportWorkflowService {
         // A reopened child is inspectable again: its approved serial rows return to
         // INSPECTED_DRAFT (after the snapshot, so the approved revision is untouched).
         await tx.childReportSerialNumber.updateMany({
-          where: { childReportId: reportId, approvalStatus: 'APPROVED' },
-          data: { approvalStatus: 'INSPECTED_DRAFT' },
+          where: {
+            childReportId: reportId,
+            approvalStatus: { in: pipeStatesAllowing('REOPEN') },
+          },
+          data: { approvalStatus: pipeStatusAfter('REOPEN') },
         });
       }
 

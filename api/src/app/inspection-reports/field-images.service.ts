@@ -4,7 +4,6 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InspectionReportStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { recordAudit } from '../common/audit';
 import {
@@ -12,6 +11,7 @@ import {
   AttachmentStorage,
   StorageObjectRef,
 } from '../storage/attachment-storage.types';
+import { isReportFinished } from '../common/machines/report.machine';
 
 export const MAX_FIELD_IMAGE_BYTES = 5 * 1024 * 1024;
 
@@ -144,10 +144,7 @@ export class FieldImagesService {
     if (!report) {
       throw new NotFoundException(`InspectionReport ${reportId} not found`);
     }
-    if (
-      report.status === InspectionReportStatus.APPROVED ||
-      report.status === InspectionReportStatus.CLOSED
-    ) {
+    if (isReportFinished(report.status)) {
       throw new BadRequestException(
         'Cannot change pictures: Inspection Report is locked.',
       );

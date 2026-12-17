@@ -4,7 +4,7 @@
  * (docker-compose.test.yml → ots_test on 5433). Real service, real persistence.
  *
  * BASELINE we are locking: the legal-transition matrix
- * (workflow.policy.ts → INSPECTION_REPORT_TRANSITIONS) must stay unchanged. Any
+ * (report.machine.ts → INSPECTION_REPORT_TRANSITIONS) must stay unchanged. Any
  * refactor that perturbs which transitions are legal should fail these tests.
  * Stable/untagged — not a known bug.
  *
@@ -142,7 +142,7 @@ describe('InspectionReport workflow state transitions (foundation baseline) [int
       const { tenant, report } = await newDraftReport();
       // Seed the APPROVED state directly to isolate the reopen edge from the
       // serial-validation gate that guards the normal path into APPROVED. This edge
-      // requires a reason (workflow.policy.ts:isReasonRequiredForInspection).
+      // requires a reason (report.machine.ts:isReasonRequiredForInspection).
       const approved = await prisma.inspectionReport.update({
         where: { id: report.id },
         data: { status: InspectionReportStatus.APPROVED, revisionNumber: 1 },

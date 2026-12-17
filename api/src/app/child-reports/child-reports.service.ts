@@ -15,6 +15,8 @@ import {
 } from '@prisma/client';
 import { InspectionData } from '../common/inspection-data.types';
 import { resolveDisposition } from '../common/approval-gate';
+import { nextPipeStatus } from '../common/machines/pipe-approval.machine';
+import { isChildInspectable } from '../common/machines/report.machine';
 
 @Injectable()
 export class ChildReportsService {
@@ -281,7 +283,7 @@ export class ChildReportsService {
 
     // Child workflow matrix: inspection data is only writable while the child is
     // IN_INSPECTION. DRAFT must first be started; PENDING_APPROVAL/APPROVED/CLOSED are locked.
-    if (crsn.childReport.status !== ChildReportStatus.IN_INSPECTION) {
+    if (!isChildInspectable(crsn.childReport.status)) {
       throw new BadRequestException(
         `Child report is ${crsn.childReport.status}: serials can only be inspected while it is ${ChildReportStatus.IN_INSPECTION}.`,
       );
@@ -337,8 +339,13 @@ export class ChildReportsService {
     }
 
     // Auto-transition to INSPECTED_DRAFT
-    if (crsn.approvalStatus === 'NOT_INSPECTED' && payload.inspectionData) {
-      dataToUpdate.approvalStatus = 'INSPECTED_DRAFT';
+    const savedStatus = nextPipeStatus(crsn.approvalStatus, 'SAVE');
+    if (
+      payload.inspectionData &&
+      savedStatus &&
+      savedStatus !== crsn.approvalStatus
+    ) {
+      dataToUpdate.approvalStatus = savedStatus;
     }
 
     await this.prisma.childReportSerialNumber.update({

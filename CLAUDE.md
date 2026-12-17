@@ -13,6 +13,7 @@ design is in [docs/architecture](docs/architecture/overview.md) and [docs/adr](d
 - **Tenancy:** filter every query by `tenantId`; `PrismaService` does not do it for you.
 - **Templates:** usable only when `ACTIVE`, `definitionJson != null` and `APPROVED`. Any new
   consumption path checks all three.
+- **Statuses:** only the machines in `api/src/app/common/machines/` decide a status move.
 - **Layers:** `architecture.spec.ts` in each app enforces module boundaries.
 - **Routes:** no global prefix, except `/api/files`.
 - **Portal and API types are duplicated**: change both sides.
