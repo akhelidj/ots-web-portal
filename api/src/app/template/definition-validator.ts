@@ -112,155 +112,161 @@ export function referencedTokens(def: CandidateDefinition): string[] {
   return tokens;
 }
 
-export function validateDefinition(
+type Check = (
   candidate: CandidateDefinition,
   extractedTokens: ReadonlySet<string>,
-): ValidationOutcome {
-  // 6 — zero or one repeating region. Flat templates carry `regions: []` (engine flat
-  // path); region templates carry exactly one (engine reads regions[0]). Two or more is
-  // still unsupported — the engine only ever consults the first.
+) => ValidationOutcome;
+
+const fail = (check: string, reason: string): ValidationOutcome => ({
+  ok: false,
+  check,
+  reason,
+});
+
+/** 6: zero or one repeating region. Flat templates carry `regions: []` (engine flat path);
+ *  region templates carry exactly one (the engine reads regions[0]). */
+const checkRegions: Check = (candidate) => {
   if (!Array.isArray(candidate.regions) || candidate.regions.length > 1) {
-    return {
-      ok: false,
-      check: 'single-region',
-      reason: `At most one repeating region is supported; got ${
+    return fail(
+      'single-region',
+      `At most one repeating region is supported; got ${
         candidate.regions?.length ?? 0
       }.`,
-    };
+    );
   }
 
   // singleSerial (one export file per serial) replaces chunking, so the two are exclusive.
   const region0 = candidate.regions[0];
   if (region0?.singleSerial && region0.chunkSize != null) {
-    return {
-      ok: false,
-      check: 'single-serial-chunk',
-      reason: 'A one-file-per-serial region cannot also set a chunk size.',
-    };
+    return fail(
+      'single-serial-chunk',
+      'A one-file-per-serial region cannot also set a chunk size.',
+    );
   }
+  return { ok: true };
+};
 
+/** 2, 3, 4: a field's type is renderable, "required" is a boolean, a select has options. */
+const checkFieldShapes: Check = (candidate) => {
   for (const f of candidate.fields) {
-    // 2 — type in the portal-renderable set (rejects list types and anything the form can't render).
     if (!RENDERABLE_TYPES.has(f.type)) {
-      return {
-        ok: false,
-        check: 'types-renderable',
-        reason: `Field "${f.key}" has unsupported type "${f.type}". Allowed: text, number, boolean, select, date, object-list, signature, statistic, image.`,
-      };
+      return fail(
+        'types-renderable',
+        `Field "${f.key}" has unsupported type "${f.type}". Allowed: text, number, boolean, select, date, object-list, signature, statistic, image.`,
+      );
     }
-    // 3 — required is a boolean.
     if (typeof f.required !== 'boolean') {
-      return {
-        ok: false,
-        check: 'required-boolean',
-        reason: `Field "${f.key}" has a non-boolean "required".`,
-      };
+      return fail(
+        'required-boolean',
+        `Field "${f.key}" has a non-boolean "required".`,
+      );
     }
-    // 4 — a select carries non-empty options.
     if (
       f.type === 'select' &&
       (!Array.isArray(f.options) || f.options.length === 0)
     ) {
-      return {
-        ok: false,
-        check: 'select-options',
-        reason: `Select field "${f.key}" must declare non-empty options.`,
-      };
+      return fail(
+        'select-options',
+        `Select field "${f.key}" must declare non-empty options.`,
+      );
     }
   }
+  return { ok: true };
+};
 
-  // 4b — field roles: a known role, on the scope that role requires, and each role at most
-  // once. Roles are OPTIONAL — a definition with none skips this entirely. The header roles
-  // derive their value from a computed token; the item role `serialNumber` marks the
-  // serial's own token (the builder wired each), never user-entered.
+/**
+ * 4b, 4c: field roles. A known role, on the scope that role requires, each at most once, and
+ * every role mapped. The header roles derive their value from a computed token; the item role
+ * `serialNumber` marks the serial's own token, never user-entered.
+ */
+const checkRoles: Check = (candidate) => {
   const seenRoles = new Set<string>();
   for (const f of candidate.fields) {
     const role: string | undefined = f.role;
     if (role === undefined) continue;
     if (!VALID_ROLES.has(role)) {
-      return {
-        ok: false,
-        check: 'role-known',
-        reason: `Field "${f.key}" has unknown role "${role}". Allowed: ${[...VALID_ROLES].join(', ')}.`,
-      };
+      return fail(
+        'role-known',
+        `Field "${f.key}" has unknown role "${role}". Allowed: ${[...VALID_ROLES].join(', ')}.`,
+      );
     }
-    // Scope rule splits by role: `serialNumber` is item-scope only; the header roles are
-    // header-scope only.
+    // `serialNumber` is item-scope only; the header roles are header-scope only.
     if (ITEM_ROLES.has(role) && f.scope !== 'item') {
-      return {
-        ok: false,
-        check: 'role-item-scope',
-        reason: `Field "${f.key}" carries role "${role}" on a header-scope field; that role is item-scope only.`,
-      };
+      return fail(
+        'role-item-scope',
+        `Field "${f.key}" carries role "${role}" on a header-scope field; that role is item-scope only.`,
+      );
     }
     if (!ITEM_ROLES.has(role) && f.scope !== 'header') {
-      return {
-        ok: false,
-        check: 'role-header-scope',
-        reason: `Field "${f.key}" carries role "${role}" on an item-scope field; that role is header-scope only.`,
-      };
+      return fail(
+        'role-header-scope',
+        `Field "${f.key}" carries role "${role}" on an item-scope field; that role is header-scope only.`,
+      );
     }
     if (seenRoles.has(role)) {
-      return {
-        ok: false,
-        check: 'role-unique',
-        reason: `Role "${role}" is used by more than one field; each role may appear at most once.`,
-      };
+      return fail(
+        'role-unique',
+        `Role "${role}" is used by more than one field; each role may appear at most once.`,
+      );
     }
     seenRoles.add(role);
   }
 
-  // 4c — every role must be mapped by exactly one field. Checked on save only.
   const missingRoles = [...VALID_ROLES].filter((r) => !seenRoles.has(r));
   if (missingRoles.length > 0) {
-    return {
-      ok: false,
-      check: 'roles-mandatory',
-      reason: `Every system role must be assigned to a field before saving. Unassigned: ${missingRoles.join(', ')}.`,
-    };
+    return fail(
+      'roles-mandatory',
+      `Every system role must be assigned to a field before saving. Unassigned: ${missingRoles.join(', ')}.`,
+    );
   }
+  return { ok: true };
+};
 
-  // 4e — signature fields: a `signature` field is a CUSTOMER signature (the supervisor's is the
-  // `supervisorSignature` system role, never an authored field), sits
-  // in header scope (it marks a picture's cell, never a per-serial value) and carries no
-  // system role (it is not derived); `signer` is meaningless on any other type.
+/**
+ * 4e: a `signature` field is a CUSTOMER signature (the supervisor's is the
+ * `supervisorSignature` system role, never an authored field), sits in header scope (it marks
+ * a picture's cell, never a per-serial value) and carries no system role. `signer` is
+ * meaningless on any other type.
+ */
+const checkSignatureFields: Check = (candidate) => {
   const signers = new Set<string>(AUTHORABLE_SIGNERS);
   for (const f of candidate.fields) {
     if (f.type !== 'signature') {
       if (f.signer !== undefined) {
-        return {
-          ok: false,
-          check: 'signer-type',
-          reason: `Field "${f.key}" declares a signer but is not a signature field.`,
-        };
+        return fail(
+          'signer-type',
+          `Field "${f.key}" declares a signer but is not a signature field.`,
+        );
       }
       continue;
     }
     if (f.signer === undefined || !signers.has(f.signer)) {
-      return {
-        ok: false,
-        check: 'signer-known',
-        reason: `Signature field "${f.key}" must be a customer signature (signer CUSTOMER); the supervisor's signature is the supervisorSignature role. Allowed: ${AUTHORABLE_SIGNERS.join(', ')}.`,
-      };
+      return fail(
+        'signer-known',
+        `Signature field "${f.key}" must be a customer signature (signer CUSTOMER); the supervisor's signature is the supervisorSignature role. Allowed: ${AUTHORABLE_SIGNERS.join(', ')}.`,
+      );
     }
     if (f.scope !== 'header') {
-      return {
-        ok: false,
-        check: 'signature-header-scope',
-        reason: `Signature field "${f.key}" must be a header field; a signature is per report, not per serial.`,
-      };
+      return fail(
+        'signature-header-scope',
+        `Signature field "${f.key}" must be a header field; a signature is per report, not per serial.`,
+      );
     }
     if (f.role !== undefined) {
-      return {
-        ok: false,
-        check: 'signature-no-role',
-        reason: `Signature field "${f.key}" cannot carry a system role.`,
-      };
+      return fail(
+        'signature-no-role',
+        `Signature field "${f.key}" cannot carry a system role.`,
+      );
     }
   }
+  return { ok: true };
+};
 
-  // 4e1 — a customer signature comes with two tags of its own, filled when the customer
-  // signs: the signer's name and the signing date. No field or other signature may use them.
+/**
+ * 4e1: a customer signature comes with two tags of its own, filled when the customer signs:
+ * the signer's name and the signing date. No field or other signature may use them.
+ */
+const checkSignatureDetails: Check = (candidate) => {
   const keyOf = (token: string): string =>
     token.replace(/^\{\{\s*/, '').replace(/\s*\}\}$/, '');
   const serialKeys = Object.values(candidate.export.regions)
@@ -271,89 +277,94 @@ export function validateDefinition(
     const tokens = [f.signerNameToken, f.signDateToken];
     if (f.type !== 'signature') {
       if (tokens.some((t) => t !== undefined)) {
-        return {
-          ok: false,
-          check: 'signature-details-type',
-          reason: `Field "${f.key}" names signer tags but is not a signature field.`,
-        };
+        return fail(
+          'signature-details-type',
+          `Field "${f.key}" names signer tags but is not a signature field.`,
+        );
       }
       continue;
     }
     for (const token of tokens) {
       if (typeof token !== 'string' || token.trim() === '') {
-        return {
-          ok: false,
-          check: 'signature-details-required',
-          reason: `Customer signature "${f.label}" needs a tag for the customer's name and a tag for the sign date.`,
-        };
+        return fail(
+          'signature-details-required',
+          `Customer signature "${f.label}" needs a tag for the customer's name and a tag for the sign date.`,
+        );
       }
       if (taken.has(keyOf(token))) {
-        return {
-          ok: false,
-          check: 'signature-details-unique',
-          reason: `Tag "${token}" is used more than once. The customer's name and sign date each need a tag of their own.`,
-        };
+        return fail(
+          'signature-details-unique',
+          `Tag "${token}" is used more than once. The customer's name and sign date each need a tag of their own.`,
+        );
       }
       taken.add(keyOf(token));
     }
   }
+  return { ok: true };
+};
 
-  // 4e2 — a bound equipment name (`tool`) belongs on an `object-list` field only, and must
-  // be a non-empty string. Binding is optional on the server: stored definitions without one
-  // keep working; the wizard is what asks every list of tools for its equipment.
+/**
+ * 4e2: a bound equipment name (`tool`) belongs on an `object-list` field only, and must be a
+ * non-empty string. Binding is optional on the server: stored definitions without one keep
+ * working; the wizard is what asks every list of tools for its equipment.
+ */
+const checkTools: Check = (candidate) => {
   for (const f of candidate.fields) {
     if (f.tool === undefined) continue;
     if (f.type !== 'object-list') {
-      return {
-        ok: false,
-        check: 'tool-type',
-        reason: `Field "${f.key}" names an equipment but is not a list of tools.`,
-      };
+      return fail(
+        'tool-type',
+        `Field "${f.key}" names an equipment but is not a list of tools.`,
+      );
     }
     if (typeof f.tool !== 'string' || f.tool.trim() === '') {
-      return {
-        ok: false,
-        check: 'tool-name',
-        reason: `List of tools "${f.key}" has an empty equipment name.`,
-      };
+      return fail(
+        'tool-name',
+        `List of tools "${f.key}" has an empty equipment name.`,
+      );
     }
   }
+  return { ok: true };
+};
 
-  // 4f — statistics: each `statistic` field has exactly one well-formed rule over fields the
-  // template really has (ADR-0015). Absent on a template with no statistic fields.
-  const statistics = validateStatistics(candidate);
-  if (!statistics.ok) return statistics;
+/** 4f: each `statistic` field has exactly one well-formed rule over fields the template has. */
+const checkStatistics: Check = (candidate) => validateStatistics(candidate);
 
-  // 5 — every computed export entry names one of the engine's implemented computed keys.
+/** 5: every computed export entry names one of the engine's implemented computed keys. */
+const checkComputed: Check = (candidate) => {
   const allowedComputed = new Set(COMPUTED_NAMES);
   for (const e of candidate.export.global) {
     if (e.computed !== undefined && !allowedComputed.has(e.computed)) {
-      return {
-        ok: false,
-        check: 'computed-allowlist',
-        reason: `Unknown computed "${e.computed}". Allowed: ${COMPUTED_NAMES.join(', ')}.`,
-      };
+      return fail(
+        'computed-allowlist',
+        `Unknown computed "${e.computed}". Allowed: ${COMPUTED_NAMES.join(', ')}.`,
+      );
     }
   }
+  return { ok: true };
+};
 
-  // 1 — every referenced token actually exists in the workbook's extracted set.
+/** 1: every referenced token actually exists in the workbook's extracted set. */
+const checkTokensExist: Check = (candidate, extractedTokens) => {
   const missing = referencedTokens(candidate).filter(
     (t) => !extractedTokens.has(t),
   );
   if (missing.length > 0) {
-    return {
-      ok: false,
-      check: 'tokens-exist',
-      reason: `These tokens are not present in the workbook: ${[...new Set(missing)].join(', ')}.`,
-    };
+    return fail(
+      'tokens-exist',
+      `These tokens are not present in the workbook: ${[...new Set(missing)].join(', ')}.`,
+    );
   }
+  return { ok: true };
+};
 
-  // 7 — engine dry-run: the same readers export + gate use at runtime. Any throw
-  // (unknown/unsupported transform, …) refuses the whole candidate. Both shapes are
-  // exercised: the region readers (no-ops on a flat candidate) AND the flat token
-  // resolver (engineFlatTokens — the exact path the flat export runs, threading the
-  // dry-run record so `source: 'record'` fields resolve). The engine is the oracle:
-  // a candidate the flat/region engine would reject here cannot be written.
+/**
+ * 7: engine dry-run, the same readers export + gate use at runtime. Any throw (unknown or
+ * unsupported transform, ...) refuses the whole candidate. Both shapes are exercised: the
+ * region readers (no-ops on a flat candidate) AND the flat token resolver, threading the
+ * dry-run record so `source: 'record'` fields resolve. The engine is the oracle.
+ */
+const checkEngineDryRun: Check = (candidate) => {
   try {
     const exportDef = candidate as unknown as ExportDefinition;
     engineGlobalTokens(exportDef, DRY_RUN_SNAPSHOT);
@@ -364,42 +375,68 @@ export function validateDefinition(
       { serial: DRY_RUN_SERIAL.serial, inspectionData: {} },
     ]);
   } catch (err) {
-    return {
-      ok: false,
-      check: 'engine-dry-run',
-      reason: `The engine rejected the definition: ${(err as Error).message}`,
-    };
+    return fail(
+      'engine-dry-run',
+      `The engine rejected the definition: ${(err as Error).message}`,
+    );
   }
+  return { ok: true };
+};
 
-  // 8 — rework-rules dry-run: feed the candidate's rules through the REAL interpreter
-  // selector (`selectUpsertRule`) — the very same pure parse the live
-  // ChildReportsService.syncReworkChildReport runs. Any malformed rule (unknown op or
-  // action, absent/empty when.field, missing when.value, unknown childType/membership, or
-  // 2+ upsert rules) throws and refuses the whole candidate at WRITE time, so a broken
-  // rework rule can never reach a live report and fail at rework-sync runtime. The
-  // interpreter is the oracle: this check cannot drift from what the live path accepts.
+/**
+ * 8: rework-rules dry-run. The candidate's rules go through the REAL interpreter selector
+ * (`selectUpsertRule`), the same pure parse the live ChildReportsService.syncReworkChildReport
+ * runs. A malformed rule (unknown op or action, absent or empty when.field, missing
+ * when.value, unknown childType or membership, or 2+ upsert rules) is refused at WRITE time, so
+ * it can never reach a live report. The interpreter is the oracle: this cannot drift from
+ * what the live path accepts.
+ */
+const checkReworkRules: Check = (candidate) => {
   let reworkRule: ReturnType<typeof selectUpsertRule>;
   try {
     reworkRule = selectUpsertRule(candidate.rules);
   } catch (err) {
-    return {
-      ok: false,
-      check: 'rework-rules',
-      reason: `The rework rule is invalid: ${(err as Error).message}`,
-    };
+    return fail(
+      'rework-rules',
+      `The rework rule is invalid: ${(err as Error).message}`,
+    );
   }
   // A condition-list trigger (ADR-0010) reads serial fields exactly like a statistic does,
   // so it is held to the same grammar: real serial fields, operators and values that fit.
   if (reworkRule?.when.kind === 'conditions') {
-    const conditions = validateConditions(
+    return validateConditions(
       candidate,
       'The follow-up report rule',
       'rework-rules',
       reworkRule.when.combinator,
       reworkRule.when.conditions,
     );
-    if (!conditions.ok) return conditions;
   }
+  return { ok: true };
+};
 
+/** The checks, in the order they run: the first one that fails refuses the definition. */
+const CHECKS: readonly Check[] = [
+  checkRegions,
+  checkFieldShapes,
+  checkRoles,
+  checkSignatureFields,
+  checkSignatureDetails,
+  checkTools,
+  checkStatistics,
+  checkComputed,
+  checkTokensExist,
+  checkEngineDryRun,
+  checkReworkRules,
+];
+
+export function validateDefinition(
+  candidate: CandidateDefinition,
+  extractedTokens: ReadonlySet<string>,
+): ValidationOutcome {
+  for (const check of CHECKS) {
+    const outcome = check(candidate, extractedTokens);
+    if (!outcome.ok) return outcome;
+  }
   return { ok: true };
 }
