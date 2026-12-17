@@ -88,7 +88,7 @@ test('a customer opens their approved report', async ({ page }) => {
   const id = await world.reportAt('IN_INSPECTION', ['SN-9']);
   await world.inspect(id);
   await world.move(id, 'PENDING_APPROVAL');
-  await world.move(id, 'APPROVED');
+  await world.approvePipes(id);
   const { reportNumber } = await world.report(id);
 
   await signInAs(page, world, 'CUSTOMER');
