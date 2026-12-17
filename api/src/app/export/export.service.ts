@@ -52,10 +52,7 @@ import {
   SignatureFieldSpec,
   signatureFieldsOf,
 } from '../signatures/signature-fields';
-import {
-  isChildFinished,
-  isReportFinished,
-} from '../common/machines/report.machine';
+import { ExportNames, exportNames, planExport } from './export-plan';
 
 /** When the report was last sent back from APPROVED or CLOSED, or null if it never was. */
 function lastReopenedAt(
@@ -93,7 +90,132 @@ export class ExportService {
     requestedRevision?: number,
     format: 'pdf' | 'xlsx' = 'xlsx',
   ): Promise<{ buffer: Buffer; filename: string; mimetype: string }> {
-    // 1. Fetch Report & Validate Approval
+    const report = await this.loadReportFor(user, reportId);
+    const revisionNumber = requestedRevision ?? report.revisionNumber;
+    const childReport = report.childReports.find(
+      (cr) => cr.type === ChildReportType.REWORK,
+    );
+    const plan = planExport({
+      isCustomer: user.role === UserRole.CUSTOMER,
+      parentStatus: report.status,
+      child: childReport,
+      revisionNumber,
+      currentRevision: report.revisionNumber,
+    });
+
+    const { snapshot, asOf } = await this.loadSnapshot(
+      reportId,
+      requestedRevision,
+      revisionNumber,
+    );
+    const { inspectorSigned } = await this.addSignOff(snapshot, {
+      report,
+      reportId,
+      tenantId: user.tenantId,
+      isDraft: plan.isDraft,
+      asOf,
+    });
+    const { templateBuffer, definition } = await this.loadVerifiedTemplate(
+      user.tenantId,
+      report,
+    );
+
+    // Normalize each snapshot serial's disposition through the shared resolver, keyed on
+    // this template's declared `disposition.source`. This is what makes the parent
+    // REWORK-last sort correct for BOTH live rev-0 exports AND historical persisted
+    // snapshots: the latter recorded `disposition: null` under the old phantom
+    // `final.disposition` read but embed the full inspectionData, so the true value is
+    // re-derivable at read time with zero migration. The Excel CELL value is unaffected
+    // (it comes from the `{{emi}}` token); only this sort key changes.
+    const dispositionView = definition as {
+      disposition?: { source?: string[] };
+    } | null;
+    for (const s of snapshot.serialNumbers ?? []) {
+      s.disposition = resolveDisposition(s.inspectionData, dispositionView);
+    }
+
+    // Only the CURRENT revision of an approved report adopts a missing approver signature or
+    // is gated on a required one: an older revision may have been reopened before anyone
+    // signed it, and must stay exportable with whatever was signed on it.
+    const approvedNow =
+      plan.isParentApproved && revisionNumber === report.revisionNumber;
+    const signatureImages = await this.loadSignatureImages(
+      user.tenantId,
+      reportId,
+      snapshot,
+      definition,
+      {
+        revisionNumber,
+        adoptApprover: approvedNow,
+        enforceRequired: approvedNow && plan.isCustomer,
+      },
+    );
+    if (!inspectorSigned) delete signatureImages[INSPECTOR_SIGNATURE_SLOT];
+    const pictures = await this.loadFieldPictures(
+      user.tenantId,
+      reportId,
+      snapshot,
+      definition,
+      plan.includeChild && childReport
+        ? childReport.serialNumbers.map((c) => c.inspectionData)
+        : [],
+    );
+    Object.assign(signatureImages, pictures);
+
+    const names = exportNames({
+      poNumber: report.poNumber,
+      reportNumber: report.reportNumber,
+      revisionNumber,
+      isDraft: plan.isDraft,
+      childIsDraft: plan.childIsDraft,
+      child: childReport,
+    });
+
+    const allFiles: { buffer: Buffer; filename: string }[] = [];
+    if (plan.includeParent) {
+      allFiles.push(
+        ...(await this.renderParent(
+          templateBuffer,
+          snapshot,
+          names.parentBase,
+          definition,
+          signatureImages,
+        )),
+      );
+    }
+    if (plan.includeChild && childReport) {
+      allFiles.push(
+        ...(await this.renderChild(
+          templateBuffer,
+          snapshot,
+          childReport,
+          names,
+          plan.childIsDraft,
+          definition,
+          plan.childIsDraft ? pictures : signatureImages,
+        )),
+      );
+    }
+
+    if (allFiles.length === 0) {
+      throw new InternalServerErrorException('No files generated for export');
+    }
+
+    if (format === 'pdf') await this.convertToPdf(allFiles);
+
+    return this.deliver(
+      allFiles,
+      await this.loadAttachmentFiles(report),
+      format,
+      names,
+    );
+  }
+
+  /** The report, once the caller is allowed to see it. */
+  private async loadReportFor(
+    user: { tenantId: string; role: UserRole; customerId?: string | null },
+    reportId: string,
+  ) {
     const report = await this.prisma.inspectionReport.findUnique({
       where: { id: reportId },
       include: {
@@ -123,45 +245,21 @@ export class ExportService {
         'Access denied: report does not belong to customer',
       );
     }
+    return report;
+  }
 
-    const isParentApproved = isReportFinished(report.status);
-
-    const childReport = report.childReports.find(
-      (cr) => cr.type === ChildReportType.REWORK,
-    );
-    const isChildApproved =
-      !!childReport && isChildFinished(childReport.status);
-
-    // A customer gets approved work only. Staff can download at any stage: what is not
-    // approved yet is marked DRAFT and carries no sign-off it has not received.
-    const isCustomer = user.role === UserRole.CUSTOMER;
-    if (isCustomer && !isParentApproved && !isChildApproved) {
-      throw new ForbiddenException(
-        `Export is only allowed when either the Parent or Child report is ${InspectionReportStatus.APPROVED} or ${InspectionReportStatus.CLOSED}`,
-      );
-    }
-    const includeParent = !isCustomer || isParentApproved;
-    const includeChild = isCustomer ? isChildApproved : !!childReport;
-
-    // 2. Resolve Revision
-    let revisionNumber = requestedRevision;
-    if (revisionNumber === undefined) {
-      revisionNumber = report.revisionNumber;
-    }
-
-    let snapshot: Snapshot;
-    // A persisted revision is exported "as of" when it was taken; the live build is now.
-    let asOf: Date | undefined;
-
-    // The default export (no revision asked for) is the report AS THE APP SHOWS IT NOW —
-    // built from live data — so what is exported can never lag behind what the user sees
-    // (inspector, serials, header, signatures). A snapshot is used only when a specific
-    // historical revision is requested.
-    // An older revision is history, not a draft of the current report.
-    const isDraft =
-      !isParentApproved && revisionNumber === report.revisionNumber;
+  /**
+   * The data the export is built from. The default export (no revision asked for) is the
+   * report AS THE APP SHOWS IT NOW, built from live data, so what is exported can never lag
+   * behind what the user sees. A stored snapshot is used only for a historical revision,
+   * which is exported "as of" when it was taken.
+   */
+  private async loadSnapshot(
+    reportId: string,
+    requestedRevision: number | undefined,
+    revisionNumber: number,
+  ): Promise<{ snapshot: Snapshot; asOf: Date | undefined }> {
     if (requestedRevision === undefined || revisionNumber === 0) {
-      // Build an equivalent snapshot on-the-fly from live data so export still works.
       const liveReport = await this.prisma.inspectionReport.findUnique({
         where: { id: reportId },
         include: {
@@ -176,7 +274,7 @@ export class ExportService {
       if (!liveReport) {
         throw new NotFoundException('Inspection report not found');
       }
-      snapshot = {
+      const snapshot = {
         // Same header assembler as the revision snapshot, so live and snapshot exports agree.
         header: assembleSnapshotHeader(liveReport),
         template: {
@@ -185,53 +283,64 @@ export class ExportService {
           hash: liveReport.templateHash,
           versionId: liveReport.templateVersionId,
         },
-        serialNumbers: liveReport.serialNumbers.map((sn) => {
-          return {
-            id: sn.id,
-            serial: sn.serial,
-            inspectionData: sn.inspectionData as InspectionData,
-            // Re-derived below once the template definition is loaded (the shared
-            // resolver needs disposition.source). Both this live rev-0 build and any
-            // historical persisted snapshot are normalized in the same pass, so both
-            // resolve disposition identically to the gate.
-            disposition: null,
-            updatedAt: sn.updatedAt,
-          };
-        }),
+        serialNumbers: liveReport.serialNumbers.map((sn) => ({
+          id: sn.id,
+          serial: sn.serial,
+          inspectionData: sn.inspectionData as InspectionData,
+          // Re-derived once the template definition is loaded (the shared resolver needs
+          // disposition.source), for live and stored snapshots alike.
+          disposition: null,
+          updatedAt: sn.updatedAt,
+        })),
         childReports: liveReport.childReports,
         transitionLogs: liveReport.transitionLogs,
       } satisfies Snapshot;
-    } else {
-      const revision = await this.prisma.inspectionReportRevision.findUnique({
-        where: {
-          inspectionReportId_revisionNumber: {
-            inspectionReportId: reportId,
-            revisionNumber: revisionNumber,
-          },
-        },
-      });
-
-      if (!revision) {
-        throw new NotFoundException(`Revision ${revisionNumber} not found`);
-      }
-
-      asOf = revision.revisedAt;
-      snapshot = revision.snapshotJson as unknown as Snapshot;
-      if (!snapshot) {
-        throw new InternalServerErrorException('Snapshot data is missing');
-      }
+      return { snapshot, asOf: undefined };
     }
 
-    // Inject User Data into Snapshot for the export mappers to compute "Inspected By" and "Approved By"
+    const revision = await this.prisma.inspectionReportRevision.findUnique({
+      where: {
+        inspectionReportId_revisionNumber: {
+          inspectionReportId: reportId,
+          revisionNumber,
+        },
+      },
+    });
+    if (!revision) {
+      throw new NotFoundException(`Revision ${revisionNumber} not found`);
+    }
+    const snapshot = revision.snapshotJson as unknown as Snapshot;
+    if (!snapshot) {
+      throw new InternalServerErrorException('Snapshot data is missing');
+    }
+    return { snapshot, asOf: revision.revisedAt };
+  }
+
+  /**
+   * Names the people on the document ("Inspected by", "Approved by"), dates the inspector's
+   * signature, and fills in the customer. Returns whether the inspector has signed this round.
+   */
+  private async addSignOff(
+    snapshot: Snapshot,
+    ctx: {
+      report: { tenantId: string; customer: { name: string } | null };
+      reportId: string;
+      tenantId: string;
+      isDraft: boolean;
+      asOf: Date | undefined;
+    },
+  ): Promise<{ inspectorSigned: boolean }> {
+    const { report, reportId, tenantId, isDraft, asOf } = ctx;
+
+    // The export mappers compute "Inspected By" and "Approved By" from these users.
     const transitionUserIds = (snapshot.transitionLogs || [])
       .map((l) => l.userId)
       .filter((id): id is string => Boolean(id));
     if (transitionUserIds.length > 0) {
-      const users = await this.prisma.user.findMany({
+      snapshot.users = await this.prisma.user.findMany({
         where: { id: { in: transitionUserIds } },
         select: { id: true, name: true, email: true },
       });
-      snapshot.users = users;
     }
 
     const liveTransitionLogs =
@@ -271,9 +380,7 @@ export class ExportService {
 
     const userIds = new Set<string>();
     for (const log of liveTransitionLogs) {
-      if (log.userId) {
-        userIds.add(log.userId);
-      }
+      if (log.userId) userIds.add(log.userId);
     }
     if (latestApprovedBatch?.reviewedByUserId) {
       userIds.add(latestApprovedBatch.reviewedByUserId);
@@ -289,30 +396,24 @@ export class ExportService {
         users.map((u) => [u.id, { name: u.name, email: u.email }]),
       );
     }
+    const nameOf = (id: string) =>
+      usersById.get(id)?.name || usersById.get(id)?.email || 'N/A';
 
     const latestApproveLog = pickApprovalLog(liveTransitionLogs);
-
-    const inspectedByName = inspector.name || 'N/A';
-
     let approvedByName = 'N/A';
     if (latestApproveLog?.userId) {
-      approvedByName =
-        usersById.get(latestApproveLog.userId)?.name ||
-        usersById.get(latestApproveLog.userId)?.email ||
-        'N/A';
+      approvedByName = nameOf(latestApproveLog.userId);
     } else if (latestApprovedBatch?.reviewedByUserId) {
-      approvedByName =
-        usersById.get(latestApprovedBatch.reviewedByUserId)?.name ||
-        usersById.get(latestApprovedBatch.reviewedByUserId)?.email ||
-        'N/A';
+      approvedByName = nameOf(latestApprovedBatch.reviewedByUserId);
     }
 
     snapshot.header = snapshot.header || ({} as Snapshot['header']);
-    snapshot.header.inspectedByName = inspectedByName;
+    snapshot.header.inspectedByName = inspector.name || 'N/A';
     snapshot.header.approvedByName = approvedByName;
+
     const inspectorSignature = await this.prisma.reportSignature.findFirst({
       where: {
-        tenantId: user.tenantId,
+        tenantId,
         inspectionReportId: reportId,
         slot: INSPECTOR_SIGNATURE_SLOT,
       },
@@ -335,16 +436,30 @@ export class ExportService {
         inspectorSignature.signedAt.toISOString();
     }
 
-    // Inject Customer Data
     if (!snapshot.header.customerName) {
       snapshot.header.customerName = report.customer?.name || 'N/A';
     }
+    return { inspectorSigned };
+  }
 
-    // 4. Fetch Template Bytes and verify
+  /**
+   * The report's template workbook and definition. The bytes live in the storage
+   * abstraction (local disk or S3), so they are re-hashed against the template's recorded
+   * sha256: a corrupted or wrong object surfaces as a server-side precondition, never as a
+   * bad export.
+   */
+  private async loadVerifiedTemplate(
+    tenantId: string,
+    report: {
+      templateKey: string;
+      templateVersion: number;
+      templateHash: string;
+    },
+  ): Promise<{ templateBuffer: Buffer; definition: ExportDefinition }> {
     const template = await this.prisma.template.findUnique({
       where: {
         tenantId_templateKey_templateVersion: {
-          tenantId: user.tenantId,
+          tenantId,
           templateKey: report.templateKey,
           templateVersion: report.templateVersion,
         },
@@ -356,18 +471,12 @@ export class ExportService {
         'Template file could not be loaded',
       );
     }
-
     if (template.hash !== report.templateHash) {
       throw new InternalServerErrorException(
         'Template hash verification failed',
       );
     }
 
-    // Fetch the workbook bytes from the storage abstraction by the row's stored
-    // key (local disk or S3 per STORAGE_DRIVER), then re-verify: the fetched bytes
-    // must hash to the template's recorded sha256. This preserves the original
-    // integrity guarantee now that the bytes live outside Postgres — a corrupted
-    // or wrong object surfaces as a server-side precondition, not a bad export.
     const templateBuffer = await this.storage.getTemplate(template.fileKey);
     if (!templateBuffer) {
       throw new InternalServerErrorException(
@@ -384,178 +493,133 @@ export class ExportService {
       );
     }
 
-    // The template's definition drives the export.
+    // The template's definition drives the export. A missing one is a server-side
+    // misconfiguration, not a bad request.
     const definition =
       (template.definitionJson as unknown as ExportDefinition | null) ?? null;
-
-    // A missing definition is a server-side misconfiguration, not a bad request.
     if (!definition) {
       throw new PreconditionFailedException(
         `Template ${report.templateKey}@${report.templateVersion} has no export definition`,
       );
     }
+    return { templateBuffer, definition };
+  }
 
-    // Normalize each snapshot serial's disposition through the shared resolver, keyed on
-    // this template's declared `disposition.source`. This is what makes the parent
-    // REWORK-last sort correct for BOTH live rev-0 exports AND historical persisted
-    // snapshots — the latter recorded `disposition: null` under the old phantom
-    // `final.disposition` read but embed the full inspectionData, so the true value is
-    // re-derivable at read time with zero migration. The Excel CELL value is unaffected
-    // (it comes from the `{{emi}}` token → body.emiResult); only this sort key changes.
-    const dispositionView = template.definitionJson as {
-      disposition?: { source?: string[] };
-    } | null;
-    if (snapshot.serialNumbers) {
-      for (const s of snapshot.serialNumbers) {
-        s.disposition = resolveDisposition(s.inspectionData, dispositionView);
-      }
-    }
+  /** The parent's sheets. Non-REWORK pipes first, REWORK last, then by serial: deterministic. */
+  private async renderParent(
+    templateBuffer: Buffer,
+    snapshot: Snapshot,
+    baseFilename: string,
+    definition: ExportDefinition,
+    signatureImages: Awaited<ReturnType<ExportService['loadSignatureImages']>>,
+  ) {
+    const parentSerials = [...(snapshot.serialNumbers || [])];
+    parentSerials.sort((a, b) => {
+      const aIsRework =
+        (a.disposition || '').toUpperCase() === SerialDisposition.REWORK
+          ? 1
+          : 0;
+      const bIsRework =
+        (b.disposition || '').toUpperCase() === SerialDisposition.REWORK
+          ? 1
+          : 0;
+      if (aIsRework !== bIsRework) return aIsRework - bIsRework;
+      return (a.serial || '').localeCompare(b.serial || '');
+    });
 
-    // Only the CURRENT revision of an approved report adopts a missing approver signature or
-    // is gated on a required one: an older revision may have been reopened before anyone
-    // signed it, and must stay exportable with whatever was signed on it.
-    const approvedNow =
-      isParentApproved && revisionNumber === report.revisionNumber;
-    const signatureImages = await this.loadSignatureImages(
-      user.tenantId,
-      reportId,
+    return this.generateExcelFiles(
+      templateBuffer,
       snapshot,
+      parentSerials,
+      baseFilename,
       definition,
-      {
-        revisionNumber,
-        adoptApprover: approvedNow,
-        enforceRequired: approvedNow && isCustomer,
-      },
+      signatureImages,
     );
-    if (!inspectorSigned) delete signatureImages[INSPECTOR_SIGNATURE_SLOT];
-    const pictures = await this.loadFieldPictures(
-      user.tenantId,
-      reportId,
-      snapshot,
-      definition,
-      includeChild && childReport
-        ? childReport.serialNumbers.map((c) => c.inspectionData)
-        : [],
-    );
-    Object.assign(signatureImages, pictures);
+  }
 
-    const allFiles: { buffer: Buffer; filename: string }[] = [];
-    const poStr =
-      report.poNumber && report.poNumber.trim().length > 0
-        ? report.poNumber.trim().replace(/\s+/g, '_').toUpperCase()
-        : 'NOPO';
-    const reportNum = report.reportNumber || 'UNKNOWN';
-    // Revision 0 (never snapshotted) carries no suffix; reopened revisions keep `_<n>` so
-    // their files stay distinguishable.
-    const revSuffix = revisionNumber > 0 ? `_${revisionNumber}` : '';
-    const parentDraft = isDraft ? '_DRAFT' : '';
-    // A rework still in progress is a draft even when its parent is approved.
-    const childIsDraft = !!childReport && !isChildApproved;
-    const childDraft = childIsDraft ? '_DRAFT' : '';
-    const baseParentFilename = `OTS_${poStr}_${reportNum}${revSuffix}${parentDraft}`;
-    // The child's own number (parent + the rule's suffix). A rule with no suffix would give
-    // the child the parent's bare number — fall back to `_<type>` so the files stay distinct.
-    const childNum =
-      childReport?.reportNumber && childReport.reportNumber !== reportNum
-        ? childReport.reportNumber
-        : `${reportNum}_${(childReport?.type ?? 'REWORK').toLowerCase()}`;
-    const baseChildFilename = `OTS_${poStr}_${childNum}${revSuffix}${childDraft}`;
-
-    if (includeParent) {
-      const parentSerials = [...(snapshot.serialNumbers || [])];
-
-      // Order Parent export deterministic: non-REWORK first, REWORK last, original ID/Sequence order preserved
-      parentSerials.sort((a, b) => {
-        const aDisp = (a.disposition || '').toUpperCase();
-        const bDisp = (b.disposition || '').toUpperCase();
-        const aIsRework = aDisp === SerialDisposition.REWORK ? 1 : 0;
-        const bIsRework = bDisp === SerialDisposition.REWORK ? 1 : 0;
-
-        if (aIsRework !== bIsRework) {
-          return aIsRework - bIsRework;
-        }
-
-        return (a.serial || '').localeCompare(b.serial || '');
-      });
-
-      const parentFiles = await this.generateExcelFiles(
-        templateBuffer,
-        snapshot,
-        parentSerials,
-        baseParentFilename,
-        definition,
-        signatureImages,
-      );
-      allFiles.push(...parentFiles);
-    }
-
-    if (includeChild && childReport) {
-      // Map child serials to the structure expected by applyMapping
-      const childSerials = childReport.serialNumbers.map((crsn) => {
-        const sn = crsn.serialNumber;
-        return {
-          id: sn.id,
-          serial: sn.serial,
-          inspectionData: crsn.inspectionData as InspectionData,
-          disposition: crsn.disposition,
-          updatedAt: sn.updatedAt,
-        };
-      });
-
-      // The child carries its own number (parent number + the rework rule's suffix); the
-      // sheet's {{reportNumber}} must show it, not the parent's bare number.
-      const childSnapshot: Snapshot = {
-        ...snapshot,
-        header: {
-          ...snapshot.header,
-          reportNumber: childNum,
-          // An unapproved rework sheet shows none of the parent's sign-off.
-          ...(childIsDraft
-            ? {
-                approvedByName: 'N/A',
-                inspectorSignedAt: undefined,
-                fieldSignatures: undefined,
-              }
-            : {}),
-        },
-        ...(childIsDraft ? { transitionLogs: [] } : {}),
+  /** The rework report's sheets, under its own number and, if unfinished, with no sign-off. */
+  private async renderChild(
+    templateBuffer: Buffer,
+    snapshot: Snapshot,
+    childReport: {
+      serialNumbers: {
+        inspectionData: unknown;
+        disposition: SerialDisposition | null;
+        serialNumber: { id: string; serial: string; updatedAt: Date };
+      }[];
+    },
+    names: ExportNames,
+    childIsDraft: boolean,
+    definition: ExportDefinition,
+    signatureImages: Awaited<ReturnType<ExportService['loadSignatureImages']>>,
+  ) {
+    // Map child serials to the structure expected by applyMapping
+    const childSerials = childReport.serialNumbers.map((crsn) => {
+      const sn = crsn.serialNumber;
+      return {
+        id: sn.id,
+        serial: sn.serial,
+        inspectionData: crsn.inspectionData as InspectionData,
+        disposition: crsn.disposition,
+        updatedAt: sn.updatedAt,
       };
+    });
 
-      const childFiles = await this.generateExcelFiles(
-        templateBuffer,
-        childSnapshot,
-        childSerials,
-        baseChildFilename,
-        definition,
-        childIsDraft ? pictures : signatureImages,
+    // The child carries its own number (parent number + the rework rule's suffix); the
+    // sheet's {{reportNumber}} must show it, not the parent's bare number.
+    const childSnapshot: Snapshot = {
+      ...snapshot,
+      header: {
+        ...snapshot.header,
+        reportNumber: names.childNum,
+        // An unapproved rework sheet shows none of the parent's sign-off.
+        ...(childIsDraft
+          ? {
+              approvedByName: 'N/A',
+              inspectorSignedAt: undefined,
+              fieldSignatures: undefined,
+            }
+          : {}),
+      },
+      ...(childIsDraft ? { transitionLogs: [] } : {}),
+    };
+
+    return this.generateExcelFiles(
+      templateBuffer,
+      childSnapshot,
+      childSerials,
+      names.childBase,
+      definition,
+      signatureImages,
+    );
+  }
+
+  /** PDF: converts each finished workbook; the file set (single / zip of parts) is unchanged. */
+  private async convertToPdf(
+    files: { buffer: Buffer; filename: string }[],
+  ): Promise<void> {
+    if (!this.pdfConverter) {
+      throw new InternalServerErrorException('PDF converter is not available');
+    }
+    for (const f of files) {
+      f.buffer = await this.pdfConverter.xlsxToPdf(
+        await this.prepareForPdf(f.buffer, f.filename),
+        f.filename,
       );
-      allFiles.push(...childFiles);
+      f.filename = f.filename.replace(/.xlsx$/i, '.pdf');
     }
+  }
 
-    if (allFiles.length === 0) {
-      throw new InternalServerErrorException('No files generated for export');
-    }
-
-    // PDF: convert each finished workbook; the file set (single / zip of parts) is unchanged.
-    if (format === 'pdf') {
-      if (!this.pdfConverter) {
-        throw new InternalServerErrorException(
-          'PDF converter is not available',
-        );
-      }
-      for (const f of allFiles) {
-        f.buffer = await this.pdfConverter.xlsxToPdf(
-          await this.prepareForPdf(f.buffer, f.filename),
-          f.filename,
-        );
-        f.filename = f.filename.replace(/.xlsx$/i, '.pdf');
-      }
-    }
-
-    // Uploaded files travel with the export: when the report has any, the download is always
-    // a zip — the export file(s) at the root, the originals untouched under attachments/.
-    const attachmentFiles = await this.loadAttachmentFiles(report);
-
+  /**
+   * Uploaded files travel with the export: when the report has any, the download is always a
+   * zip, with the export file(s) at the root and the originals untouched under attachments/.
+   */
+  private async deliver(
+    allFiles: { buffer: Buffer; filename: string }[],
+    attachmentFiles: { buffer: Buffer; filename: string }[],
+    format: 'pdf' | 'xlsx',
+    names: ExportNames,
+  ): Promise<{ buffer: Buffer; filename: string; mimetype: string }> {
     const single = allFiles[0];
     if (allFiles.length === 1 && single && attachmentFiles.length === 0) {
       return {
@@ -585,7 +649,7 @@ export class ExportService {
     const zipBuffer = await zip.generateAsync({ type: 'nodebuffer' });
     return {
       buffer: zipBuffer as unknown as Buffer,
-      filename: `OTS_${poStr}_${reportNum}${revSuffix}${
+      filename: `OTS_${names.poStr}_${names.reportNum}${names.revSuffix}${
         allFiles.some((f) => f.filename.includes('_DRAFT')) ? '_DRAFT' : ''
       }.zip`,
       mimetype: 'application/zip',
