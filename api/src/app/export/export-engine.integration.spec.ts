@@ -1,3 +1,4 @@
+import { approveAllPipes } from '../workflow/__testing__/approve-all-pipes';
 /**
  * Layer B — export engine STRUCTURAL behaviour (integration, real template).
  *
@@ -135,6 +136,7 @@ describe('Layer B — export engine structural behaviour + mutation guards [inte
       InspectionReportStatus.PENDING_APPROVAL,
       r.version,
     );
+    await approveAllPipes(prisma, created.id);
     await workflow.transition(
       a,
       created.id,

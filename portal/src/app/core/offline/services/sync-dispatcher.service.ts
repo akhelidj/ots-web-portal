@@ -255,17 +255,6 @@ export class SyncDispatcherService {
           return true;
         }
 
-        case 'INSPECTION_REPORT:UPDATE_STATUS': {
-          const updateRes = await firstValueFrom(
-            http.patch<LocalInspectionReport>(
-              `${environment.apiUrl}/inspection-reports/${item.entityId}`,
-              item.payload,
-            ),
-          );
-          await this.irRepo.upsert({ ...updateRes, syncState: 'SYNCED' });
-          return true;
-        }
-
         case 'INSPECTION_REPORT:TRANSITION': {
           const transitionRes = await firstValueFrom(
             http.post<LocalInspectionReport>(
@@ -511,10 +500,17 @@ export class SyncDispatcherService {
         }
 
         case 'CHILD_REPORT:TRANSITION': {
+          // An earlier queued change to this record (notes) has raised its version since
+          // this move was queued; send the version the device holds now.
+          const current = await this.crRepo.getById(item.entityId);
+          const queued = item.payload['version'] as number;
           const transitionRes = await firstValueFrom(
             http.post<LocalChildReport>(
               `${environment.apiUrl}/child-reports/${item.entityId}/transition`,
-              item.payload,
+              {
+                ...item.payload,
+                version: Math.max(queued, current?.version ?? 0),
+              },
             ),
           );
           const rep = await this.crRepo.getById(item.entityId);

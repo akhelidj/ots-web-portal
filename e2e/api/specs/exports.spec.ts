@@ -42,7 +42,7 @@ async function approved() {
   const id = await world.reportAt('IN_INSPECTION', ['SN-2', 'SN-1']);
   await world.inspect(id, ['PASS', 'SCRAP']);
   await world.move(id, 'PENDING_APPROVAL', 'inspector');
-  await world.move(id, 'APPROVED');
+  await world.approvePipes(id);
   return id;
 }
 

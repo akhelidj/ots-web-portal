@@ -1,3 +1,4 @@
+import { approveAllPipes } from '../workflow/__testing__/approve-all-pipes';
 /**
  * Integration test — the revision-snapshot engine (RevisionService), as driven by
  * the workflow transition path. Runs under the `test-integration` target against
@@ -143,6 +144,7 @@ describe('Revision-snapshot engine (foundation baseline) [integration]', () => {
       InspectionReportStatus.PENDING_APPROVAL,
       version,
     );
+    await approveAllPipes(prisma, reportId);
     const approved = await workflow.transition(
       a,
       reportId,

@@ -90,6 +90,11 @@ describe.each(ROLES)('%s', (role) => {
       const id = await world.reportAt(from);
       if (to === 'PENDING_APPROVAL') await world.inspect(id);
       const reply = await move(role, id, to, 'safety net');
+      // Approval needs every pipe approved; those moves are tested in report-status-rules.
+      if (from === 'PENDING_APPROVAL' && to === 'APPROVED') {
+        expect(reply.status).toBe(400);
+        return;
+      }
       expect(reply.status).toBe(201);
       expect((await world.report(id)).status).toBe(to);
     });

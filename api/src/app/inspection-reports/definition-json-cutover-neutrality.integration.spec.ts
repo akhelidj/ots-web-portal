@@ -1,3 +1,4 @@
+import { approveAllPipes } from '../workflow/__testing__/approve-all-pipes';
 /**
  * ENGINE-PATH CORRECTNESS — end-to-end across all three definition consumers + REWORK.
  *
@@ -339,6 +340,7 @@ describe('engine-path gate/export/form/rework correctness + mutation guard [inte
       InspectionReportStatus.PENDING_APPROVAL,
       version,
     );
+    await approveAllPipes(prisma, reportId);
     await workflow.transition(
       actor(tenantId),
       reportId,

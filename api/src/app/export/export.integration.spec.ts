@@ -1,3 +1,4 @@
+import { approveAllPipes } from '../workflow/__testing__/approve-all-pipes';
 /**
  * Integration test — the deterministic xlsx export path (ExportService +
  * the definition-driven engine mapper). Runs under the `test-integration` target against the
@@ -186,6 +187,7 @@ describe('Deterministic xlsx export (foundation baseline) [integration]', () => 
       InspectionReportStatus.PENDING_APPROVAL,
       r.version,
     );
+    await approveAllPipes(prisma, report.id);
     await workflow.transition(
       a,
       report.id,

@@ -1,3 +1,4 @@
+import { approveAllPipes } from '../workflow/__testing__/approve-all-pipes';
 /**
  * Integration test — the `supervisorSignature` SYSTEM role reaches the export.
  *
@@ -207,6 +208,7 @@ describe('supervisorSignature role in the export [integration]', () => {
   it('places the approver’s signature as a picture and never leaks the placeholder', async () => {
     const { tenant, reportId, version } = await seedPendingReport();
     const sup = await seedUser(tenant.id, UserRole.SUPERVISOR, true);
+    await approveAllPipes(prisma, reportId);
     await workflow.transition(
       { id: sup.id, tenantId: tenant.id, role: UserRole.SUPERVISOR },
       reportId,
@@ -232,6 +234,7 @@ describe('supervisorSignature role in the export [integration]', () => {
       role,
     });
 
+    await approveAllPipes(prisma, reportId);
     let r = await workflow.transition(
       as(supA, UserRole.SUPERVISOR),
       reportId,
@@ -251,6 +254,7 @@ describe('supervisorSignature role in the export [integration]', () => {
       S.PENDING_APPROVAL,
       r.version,
     );
+    await approveAllPipes(prisma, reportId);
     await workflow.transition(
       as(supB, UserRole.SUPERVISOR),
       reportId,

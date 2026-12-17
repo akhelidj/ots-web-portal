@@ -5,6 +5,7 @@ import { AuthenticatedRequest } from '../common/authenticated-request';
 
 interface TransitionRequestDto {
   toStatus: ChildReportStatus;
+  version: number;
   reason?: string;
 }
 
@@ -23,6 +24,7 @@ export class ChildReportWorkflowController {
       user,
       id,
       body.toStatus,
+      body.version,
       body.reason,
     );
   }

@@ -1,3 +1,4 @@
+import { approveAllPipes } from '../workflow/__testing__/approve-all-pipes';
 /**
  * Integration test — the inspector signature is frozen at SUBMISSION.
  *
@@ -197,6 +198,7 @@ describe('inspector signature freeze at submission [integration]', () => {
     const inspector = await seedInspector(tenant.id, true);
     const pending = await submit(inspector, report);
 
+    await approveAllPipes(prisma, report.id);
     await workflow.transition(
       { id: 'user-admin', tenantId: tenant.id, role: UserRole.ADMIN },
       report.id,
@@ -222,6 +224,7 @@ describe('inspector signature freeze at submission [integration]', () => {
     const inspector = await seedInspector(tenant.id, false);
     const pending = await submit(inspector, report);
 
+    await approveAllPipes(prisma, report.id);
     await workflow.transition(
       { id: 'user-admin', tenantId: tenant.id, role: UserRole.ADMIN },
       report.id,
