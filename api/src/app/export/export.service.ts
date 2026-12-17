@@ -30,7 +30,6 @@ import {
   ReportSignature,
   UserRole,
   InspectionReportStatus,
-  ChildReportStatus,
   ChildReportType,
   SerialDisposition,
 } from '@prisma/client';
@@ -53,6 +52,10 @@ import {
   SignatureFieldSpec,
   signatureFieldsOf,
 } from '../signatures/signature-fields';
+import {
+  isChildFinished,
+  isReportFinished,
+} from '../common/machines/report.machine';
 
 /** When the report was last sent back from APPROVED or CLOSED, or null if it never was. */
 function lastReopenedAt(
@@ -121,17 +124,13 @@ export class ExportService {
       );
     }
 
-    const isParentApproved =
-      report.status === InspectionReportStatus.APPROVED ||
-      report.status === InspectionReportStatus.CLOSED;
+    const isParentApproved = isReportFinished(report.status);
 
     const childReport = report.childReports.find(
       (cr) => cr.type === ChildReportType.REWORK,
     );
     const isChildApproved =
-      !!childReport &&
-      (childReport.status === ChildReportStatus.APPROVED ||
-        childReport.status === ChildReportStatus.CLOSED);
+      !!childReport && isChildFinished(childReport.status);
 
     // A customer gets approved work only. Staff can download at any stage: what is not
     // approved yet is marked DRAFT and carries no sign-off it has not received.

@@ -21,6 +21,12 @@ import {
   TemplateStatus,
   UserRole,
 } from '@prisma/client';
+import {
+  TEMPLATE_BIRTH_USE,
+  moveGate,
+  moveUse,
+  templateBirthGate,
+} from '../common/machines/template-version.machine';
 import 'multer';
 
 @Injectable()
@@ -49,10 +55,7 @@ export class TemplateService {
     // 1. Validate File
     await this.validationService.validateTemplate(file);
 
-    const approvalStatus =
-      uploaderRole === UserRole.ADMIN
-        ? TemplateApprovalStatus.APPROVED
-        : TemplateApprovalStatus.PENDING_APPROVAL;
+    const approvalStatus = templateBirthGate(uploaderRole);
 
     // 2. Compute Hash
     const hash = crypto.createHash('sha256').update(file.buffer).digest('hex');
@@ -99,7 +102,7 @@ export class TemplateService {
           tenantId,
           templateKey,
           templateVersion: nextVersion,
-          status: TemplateStatus.ACTIVE,
+          status: TEMPLATE_BIRTH_USE,
           approvalStatus,
           // An admin upload is self-validated at birth; a pending one has no approver yet.
           approvedById:
@@ -175,7 +178,7 @@ export class TemplateService {
 
     await tx.template.update({
       where: { id: previousActive.id },
-      data: { status: TemplateStatus.DEPRECATED },
+      data: { status: moveUse(previousActive.status, 'DEPRECATE') },
     });
 
     await recordAudit(tx, {
@@ -224,7 +227,7 @@ export class TemplateService {
       const updated = await tx.template.update({
         where: { id: templateId },
         data: {
-          approvalStatus: TemplateApprovalStatus.APPROVED,
+          approvalStatus: moveGate(template.approvalStatus, 'APPROVE'),
           approvedById: userId,
           approvedAt: new Date(),
           rejectionReason: null,
@@ -277,7 +280,7 @@ export class TemplateService {
       const updated = await tx.template.update({
         where: { id: templateId },
         data: {
-          approvalStatus: TemplateApprovalStatus.REJECTED,
+          approvalStatus: moveGate(template.approvalStatus, 'REJECT'),
           approvedById: userId,
           approvedAt: new Date(),
           rejectionReason: trimmedReason,
@@ -482,7 +485,7 @@ export class TemplateService {
             if (displaced) {
               await tx.template.update({
                 where: { id: displaced.id },
-                data: { status: TemplateStatus.ACTIVE },
+                data: { status: moveUse(displaced.status, 'REACTIVATE') },
               });
             }
           }
@@ -603,7 +606,7 @@ export class TemplateService {
 
       const updated = await tx.template.update({
         where: { id: templateId },
-        data: { status: TemplateStatus.DEPRECATED },
+        data: { status: moveUse(template.status, 'DEPRECATE') },
       });
 
       await recordAudit(tx, {

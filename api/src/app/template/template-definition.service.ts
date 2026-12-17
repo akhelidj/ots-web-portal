@@ -21,6 +21,7 @@ import {
   DefineTemplateDto,
   CandidateDefinition,
 } from './definition-authoring.types';
+import { moveGate } from '../common/machines/template-version.machine';
 
 /** Upper bound on a stored wizard draft (a large template is well under 100 KB). */
 const MAX_DRAFT_CHARS = 400_000;
@@ -350,7 +351,7 @@ export class TemplateDefinitionService {
           // admin review (the rejection reason is cleared; the old verdict is in the audit log).
           ...(template.approvalStatus === TemplateApprovalStatus.REJECTED
             ? {
-                approvalStatus: TemplateApprovalStatus.PENDING_APPROVAL,
+                approvalStatus: moveGate(template.approvalStatus, 'REDEFINE'),
                 rejectionReason: null,
                 approvedById: null,
                 approvedAt: null,

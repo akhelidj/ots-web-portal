@@ -6,7 +6,7 @@ import {
 import {
   CHILD_REPORT_TRANSITIONS,
   INSPECTION_REPORT_TRANSITIONS,
-} from './workflow.policy';
+} from './report.machine';
 
 describe('INSPECTION_REPORT_TRANSITIONS — supervisor', () => {
   const sup = INSPECTION_REPORT_TRANSITIONS[UserRole.SUPERVISOR];

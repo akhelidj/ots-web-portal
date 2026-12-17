@@ -10,7 +10,6 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import {
   InspectionReportStatus,
-  SerialApprovalStatus,
   UserRole,
   InspectionReport,
   Prisma,
@@ -18,7 +17,7 @@ import {
 import {
   INSPECTION_REPORT_TRANSITIONS,
   isReasonRequiredForInspection,
-} from './workflow.policy';
+} from '../common/machines/report.machine';
 import { RevisionService } from '../revision/revision.service';
 import { resolveInspectorUserId } from '../inspection-reports/last-inspector';
 import { ensureInspectorSignature } from '../inspection-reports/inspector-signature';
@@ -33,6 +32,11 @@ import {
   assertApproverCanSign,
   NO_APPROVAL_SIGNING,
 } from '../signatures/supervisor-signing';
+import {
+  PIPE_APPROVED,
+  pipeStatesAllowing,
+  pipeStatusAfter,
+} from '../common/machines/pipe-approval.machine';
 
 @Injectable()
 export class InspectionReportWorkflowService {
@@ -306,9 +310,7 @@ export class InspectionReportWorkflowService {
     if (
       toStatus === InspectionReportStatus.APPROVED &&
       (report.serialNumbers.length === 0 ||
-        report.serialNumbers.some(
-          (sn) => sn.approvalStatus !== SerialApprovalStatus.APPROVED,
-        ))
+        report.serialNumbers.some((sn) => sn.approvalStatus !== PIPE_APPROVED))
     ) {
       throw new BadRequestException(
         'Every pipe must be approved before the report can be approved',
@@ -436,10 +438,10 @@ export class InspectionReportWorkflowService {
             where: {
               inspectionReportId: reportId,
               tenantId: user.tenantId,
-              approvalStatus: SerialApprovalStatus.APPROVED,
+              approvalStatus: { in: pipeStatesAllowing('REOPEN') },
             },
             data: {
-              approvalStatus: SerialApprovalStatus.INSPECTED_DRAFT,
+              approvalStatus: pipeStatusAfter('REOPEN'),
               version: { increment: 1 },
             },
           });
