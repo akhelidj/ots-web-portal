@@ -1,0 +1,161 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`a customer signs an approved report, and only then 1`] = `
+{
+  "images": 3,
+  "name": "OTS_<po>_<report>_1.xlsx",
+  "rows": [
+    "Customer | Noble Corporation | ",
+    "Report | <report> | ",
+    "PO | <po> | ",
+    "Inspector | Sidi | ",
+    "Supervisor | Anis Khelidj | ",
+    "Inspection date | <date> | ",
+    "Inspector signature |  | ",
+    "Inspector date | <date> | ",
+    "Supervisor signature |  | ",
+    "Supervisor date | <date> | ",
+    "Customer signature |  | ",
+    "Signed by | Jerry Swann | ",
+    "Signed on | <date> | ",
+    "Serial | Wall | Result",
+    "SN-1 | 0.362 | PASS",
+    "SN-2 | 0.362 | SCRAP",
+  ],
+}
+`;
+
+exports[`a customer signs an approved report, and only then 2`] = `
+{
+  "images": 0,
+  "name": "OTS_<po>_<report>_2_DRAFT.xlsx",
+  "rows": [
+    "Customer | Noble Corporation | ",
+    "Report | <report> | ",
+    "PO | <po> | ",
+    "Inspector | Sidi | ",
+    "Supervisor | N/A | ",
+    "Inspection date | <date> | ",
+    "Inspector signature |  | ",
+    "Inspector date | N/A | ",
+    "Supervisor signature |  | ",
+    "Supervisor date | N/A | ",
+    "Customer signature |  | ",
+    "Signed by |  | ",
+    "Signed on |  | ",
+    "Serial | Wall | Result",
+    "SN-1 | 0.362 | PASS",
+    "SN-2 | 0.362 | SCRAP",
+  ],
+}
+`;
+
+exports[`a new report without pipes, for staff 1`] = `
+{
+  "images": 0,
+  "name": "OTS_<po>_<report>_DRAFT.xlsx",
+  "rows": [
+    "Customer | Noble Corporation | ",
+    "Report | <report> | ",
+    "PO | <po> | ",
+    "Inspector | N/A | ",
+    "Supervisor | N/A | ",
+    "Inspection date | <date> | ",
+    "Inspector signature |  | ",
+    "Inspector date | N/A | ",
+    "Supervisor signature |  | ",
+    "Supervisor date | N/A | ",
+    "Customer signature |  | ",
+    "Signed by |  | ",
+    "Signed on |  | ",
+    "Serial | Wall | Result",
+    " |  | ",
+  ],
+}
+`;
+
+exports[`a reopened report no longer shows its sign-off 1`] = `
+{
+  "images": 0,
+  "name": "OTS_<po>_<report>_2_DRAFT.xlsx",
+  "rows": [
+    "Customer | Noble Corporation | ",
+    "Report | <report> | ",
+    "PO | <po> | ",
+    "Inspector | Sidi | ",
+    "Supervisor | N/A | ",
+    "Inspection date | <date> | ",
+    "Inspector signature |  | ",
+    "Inspector date | N/A | ",
+    "Supervisor signature |  | ",
+    "Supervisor date | N/A | ",
+    "Customer signature |  | ",
+    "Signed by |  | ",
+    "Signed on |  | ",
+    "Serial | Wall | Result",
+    "SN-1 | 0.362 | PASS",
+    "SN-2 | 0.362 | SCRAP",
+  ],
+}
+`;
+
+exports[`a reopened report no longer shows its sign-off 2`] = `
+{
+  "status": 403,
+}
+`;
+
+exports[`a report in inspection, for staff and customer 1`] = `
+{
+  "images": 0,
+  "name": "OTS_<po>_<report>_DRAFT.xlsx",
+  "rows": [
+    "Customer | Noble Corporation | ",
+    "Report | <report> | ",
+    "PO | <po> | ",
+    "Inspector | Sidi | ",
+    "Supervisor | N/A | ",
+    "Inspection date | <date> | ",
+    "Inspector signature |  | ",
+    "Inspector date | N/A | ",
+    "Supervisor signature |  | ",
+    "Supervisor date | N/A | ",
+    "Customer signature |  | ",
+    "Signed by |  | ",
+    "Signed on |  | ",
+    "Serial | Wall | Result",
+    "SN-1 | 0.362 | PASS",
+  ],
+}
+`;
+
+exports[`a report in inspection, for staff and customer 2`] = `
+{
+  "status": 403,
+}
+`;
+
+exports[`an approved report 1`] = `
+{
+  "images": 2,
+  "name": "OTS_<po>_<report>_1.xlsx",
+  "rows": [
+    "Customer | Noble Corporation | ",
+    "Report | <report> | ",
+    "PO | <po> | ",
+    "Inspector | Sidi | ",
+    "Supervisor | Anis Khelidj | ",
+    "Inspection date | <date> | ",
+    "Inspector signature |  | ",
+    "Inspector date | <date> | ",
+    "Supervisor signature |  | ",
+    "Supervisor date | <date> | ",
+    "Customer signature |  | ",
+    "Signed by |  | ",
+    "Signed on |  | ",
+    "Serial | Wall | Result",
+    "SN-1 | 0.362 | PASS",
+    "SN-2 | 0.362 | SCRAP",
+  ],
+}
+`;
