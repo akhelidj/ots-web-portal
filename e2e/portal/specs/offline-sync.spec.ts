@@ -191,22 +191,33 @@ test('drops the pending label when a status change is refused', async ({
   ).toContainText('ERROR');
 });
 
-/**
- * Known defect, pinned as it is today: editing a pipe again after a conflict
- * sends this device's values over the other person's, without asking.
- */
-test('known defect: an edit after a conflict overwrites the other entry', async ({
+test('does not overwrite the other entry when edited after a conflict', async ({
   page,
   context,
 }) => {
-  const { id } = await offlineOnReport(page, context);
+  const { id, pipeId } = await offlineOnReport(page, context);
   await typeInCell(page, 'SN-1', 'wall', '0.500');
   await changeElsewhere(id);
   await context.setOffline(false);
   await expect(mark(page, 'Sync conflict')).toBeVisible();
 
+  const saves = countSaves(page, pipeId);
   await typeInCell(page, 'SN-1', 'result', 'SCRAP');
-  await expect
-    .poll(() => onServer(id))
-    .toMatchObject({ wall: '0.500', result: 'SCRAP' });
+  await page.waitForTimeout(3000);
+  expect(saves.count).toBe(0);
+  expect(await onServer(id)).toMatchObject({ wall: '0.111', result: 'PASS' });
+  await expect(mark(page, 'Sync conflict')).toBeVisible();
+
+  // Dropping the first edit must not send the later one unchecked.
+  await page.getByRole('link', { name: 'Resolve conflicts' }).click();
+  const card = page.getByTestId('conflict-card');
+  await expect(card).toContainText('waiting behind this one');
+  await page.getByRole('button', { name: "Use the server's version" }).click();
+  // It is refused as a new conflict, for the user to decide again.
+  await expect(syncButton(page, FAILED)).toBeVisible();
+  expect(await onServer(id)).toMatchObject({ wall: '0.111', result: 'PASS' });
+  // Leave and come back: the open page does not refresh its list.
+  await page.getByRole('link', { name: 'Help' }).click();
+  await page.getByRole('link', { name: 'Resolve conflicts' }).click();
+  await expect(card).toHaveCount(1);
 });

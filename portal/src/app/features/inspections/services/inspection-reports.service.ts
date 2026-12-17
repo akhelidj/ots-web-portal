@@ -123,6 +123,18 @@ export class InspectionReportsService implements DataHydrationSource {
     return this.connectivity.isOnline();
   }
 
+  /**
+   * A pipe with a change the server has not accepted carries a version this device made
+   * up. Sending it straight away could be accepted over someone else's entry, so such a
+   * save joins the outbox behind the earlier change instead.
+   */
+  private canSaveDirectly(sn: LocalSerialNumber): boolean {
+    const unsent = ['PENDING', 'CONFLICT', 'ERROR'].includes(
+      sn.syncState ?? '',
+    );
+    return this.canUseNetwork && !sn.id.startsWith('local-sn-') && !unsent;
+  }
+
   public canHydrate(context: DataHydrationContext): boolean {
     return context.isAuthenticated;
   }
@@ -836,7 +848,7 @@ export class InspectionReportsService implements DataHydrationSource {
       );
     }
 
-    if (this.canUseNetwork && !id.startsWith('local-sn-')) {
+    if (this.canSaveDirectly(sn)) {
       try {
         const updateRes = await firstValueFrom(
           this.http.patch<{ serialNumber: string; [key: string]: unknown }>(
@@ -861,7 +873,8 @@ export class InspectionReportsService implements DataHydrationSource {
       ...sn,
       value: trimmed,
       version: sn.version + 1,
-      syncState: 'PENDING',
+      // Only the Sync conflicts screen clears a conflict.
+      syncState: sn.syncState === 'CONFLICT' ? 'CONFLICT' : 'PENDING',
     };
 
     await this.snRepo.upsert(updatedSn);
@@ -887,7 +900,7 @@ export class InspectionReportsService implements DataHydrationSource {
     const sn = await this.snRepo.getById(id);
     if (!sn) throw new Error('Serial number not found locally');
 
-    if (this.canUseNetwork && !id.startsWith('local-sn-')) {
+    if (this.canSaveDirectly(sn)) {
       try {
         const updateRes = await firstValueFrom(
           this.http.patch<{ serialNumber: string; [key: string]: unknown }>(
@@ -914,7 +927,8 @@ export class InspectionReportsService implements DataHydrationSource {
       ...sn,
       inspectionJson,
       version: sn.version + 1,
-      syncState: 'PENDING',
+      // Only the Sync conflicts screen clears a conflict.
+      syncState: sn.syncState === 'CONFLICT' ? 'CONFLICT' : 'PENDING',
     };
 
     await this.snRepo.upsert(updatedSn);

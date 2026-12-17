@@ -32,6 +32,7 @@ import { HelpCardComponent } from '@portal/features/help/components/help-card/he
           <li>
             <strong>Sync conflicts:</strong> if someone else changed the same
             record, review it and choose which version to keep, or try again.
+            Later entries on that record wait until you do.
           </li>
           <li>
             <strong>Online only:</strong> first sign in, password, creating a
