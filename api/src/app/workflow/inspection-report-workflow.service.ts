@@ -301,6 +301,20 @@ export class InspectionReportWorkflowService {
       enforce(engineGate(definition, serials));
     }
 
+    // 4.1b Approval: a report is approved only with pipes, and only when every one is.
+    // (Approving the last pipe of a batch approves the report by itself.)
+    if (
+      toStatus === InspectionReportStatus.APPROVED &&
+      (report.serialNumbers.length === 0 ||
+        report.serialNumbers.some(
+          (sn) => sn.approvalStatus !== SerialApprovalStatus.APPROVED,
+        ))
+    ) {
+      throw new BadRequestException(
+        'Every pipe must be approved before the report can be approved',
+      );
+    }
+
     // 4.2 Approval: SUPERVISOR-signed template fields are filled from the approver's
     // account signature (applied below, inside the transaction). Restoring from ON_HOLD
     // keeps the signature already on the report, so only a real approval freezes one.

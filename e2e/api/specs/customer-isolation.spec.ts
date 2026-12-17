@@ -25,7 +25,7 @@ beforeAll(async () => {
   reportId = await world.reportAt('IN_INSPECTION');
   await world.inspect(reportId);
   await world.move(reportId, 'PENDING_APPROVAL');
-  await world.move(reportId, 'APPROVED');
+  await world.approvePipes(reportId);
 });
 
 const listed = async (token: string) => {

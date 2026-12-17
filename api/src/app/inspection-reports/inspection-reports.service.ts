@@ -45,6 +45,12 @@ function prettifyTemplateKey(templateKey: string): string {
     .join(' ');
 }
 
+/** A batch is reviewed only while the report is being inspected or waits for approval. */
+const BATCH_REVIEW_STATUSES: InspectionReportStatus[] = [
+  InspectionReportStatus.IN_INSPECTION,
+  InspectionReportStatus.PENDING_APPROVAL,
+];
+
 @Injectable()
 export class InspectionReportsService {
   constructor(
@@ -471,6 +477,13 @@ export class InspectionReportsService {
       );
     }
 
+    // The status moves only through the workflow (POST :id/transitions).
+    if (data.status !== undefined) {
+      throw new BadRequestException(
+        'The status cannot be edited. Use a transition.',
+      );
+    }
+
     if (
       existing.status === InspectionReportStatus.APPROVED ||
       existing.status === InspectionReportStatus.CLOSED
@@ -542,10 +555,6 @@ export class InspectionReportsService {
               ) as unknown as Prisma.InputJsonValue);
       }
 
-      if (data.status !== undefined) {
-        updateData.status = data.status;
-      }
-
       const updateResult = await tx.inspectionReport.updateMany({
         where: {
           id,
@@ -564,22 +573,6 @@ export class InspectionReportsService {
       const updated = await tx.inspectionReport.findUniqueOrThrow({
         where: { id },
       });
-
-      const nextStatus =
-        typeof data.status === 'string'
-          ? (data.status as InspectionReportStatus)
-          : undefined;
-
-      if (nextStatus && nextStatus !== existing.status) {
-        await tx.inspectionReportTransitionLog.create({
-          data: {
-            inspectionReportId: id,
-            fromStatus: existing.status,
-            toStatus: nextStatus,
-            userId,
-          },
-        });
-      }
 
       await recordAudit(tx, {
         action: 'UPDATE',
@@ -844,6 +837,12 @@ export class InspectionReportsService {
       });
 
       if (!report) throw new NotFoundException('Report not found');
+      if (!BATCH_REVIEW_STATUSES.includes(report.status)) {
+        throw new BadRequestException(
+          `A batch cannot be reviewed while the report is ${report.status}`,
+        );
+      }
+
       if (report.version !== data.reportVersion)
         throw new ConflictException(
           `Report version mismatch. Expected ${report.version}, got ${data.reportVersion}`,
@@ -1142,6 +1141,12 @@ export class InspectionReportsService {
       });
 
       if (!report) throw new NotFoundException('Report not found');
+      if (!BATCH_REVIEW_STATUSES.includes(report.status)) {
+        throw new BadRequestException(
+          `A batch cannot be reviewed while the report is ${report.status}`,
+        );
+      }
+
       if (report.version !== data.reportVersion)
         throw new ConflictException(
           `Report version mismatch. Expected ${report.version}, got ${data.reportVersion}`,

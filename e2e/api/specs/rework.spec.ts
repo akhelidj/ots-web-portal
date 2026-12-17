@@ -42,10 +42,16 @@ const sync = (reportId: string) =>
     `/inspection-reports/${reportId}/child-reports/sync-rework`,
   );
 const child = (id: string) => ok(world.as.admin, 'GET', `/child-reports/${id}`);
-const move = (role: Role, id: string, toStatus: string, reason?: string) =>
+const move = async (
+  role: Role,
+  id: string,
+  toStatus: string,
+  reason?: string,
+) =>
   send(world.as[role], 'POST', `/child-reports/${id}/transition`, {
     toStatus,
     reason,
+    version: (await child(id)).version,
   });
 const pipeStatus = async (id: string) =>
   (await child(id)).serialNumbers[0].approvalStatus;
@@ -152,4 +158,46 @@ it('does not approve the parent while a rework batch waits', async () => {
     },
   );
   expect((await world.report(parent)).status).toBe('IN_INSPECTION');
+});
+
+describe('a change checks the version', () => {
+  const send1 = (id: string, body: Record<string, unknown>) =>
+    send(world.as.inspector, 'POST', `/child-reports/${id}/transition`, body);
+
+  it('refuses a move made on an outdated version', async () => {
+    const { id } = await reworkAt('DRAFT');
+    const { version } = await child(id);
+    const reply = await send1(id, {
+      toStatus: 'IN_INSPECTION',
+      version: version + 5,
+    });
+    expect(reply.status).toBe(409);
+    expect((await child(id)).status).toBe('DRAFT');
+  });
+
+  it('refuses a move that sends no version', async () => {
+    const { id } = await reworkAt('DRAFT');
+    expect((await send1(id, { toStatus: 'IN_INSPECTION' })).status).toBe(400);
+  });
+
+  it('counts each move as a new version', async () => {
+    const { id } = await reworkAt('DRAFT');
+    const { version } = await child(id);
+    expect(
+      (await send1(id, { toStatus: 'IN_INSPECTION', version })).status,
+    ).toBe(201);
+    expect((await child(id)).version).toBe(version + 1);
+    const again = await send1(id, { toStatus: 'PENDING_APPROVAL', version });
+    expect(again.status).toBe(409);
+  });
+});
+
+it('a plain edit never changes the status', async () => {
+  const { id } = await reworkAt('DRAFT');
+  const reply = await send(world.as.admin, 'PATCH', `/child-reports/${id}`, {
+    version: (await child(id)).version,
+    status: 'APPROVED',
+  });
+  expect(reply.status).toBe(400);
+  expect((await child(id)).status).toBe('DRAFT');
 });

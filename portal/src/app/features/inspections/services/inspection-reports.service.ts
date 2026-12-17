@@ -1458,57 +1458,9 @@ export class InspectionReportsService implements DataHydrationSource {
     }
   }
 
+  /** Publishes a report whose pipes are all approved, through the normal workflow. */
   public async publishReport(reportId: string): Promise<void> {
-    const rep = await this.irRepo.getById(reportId);
-    if (!rep) throw new Error('Report not found');
-
-    if (this.canUseNetwork && !reportId.startsWith('local-ir-')) {
-      try {
-        const updatedReport = await firstValueFrom(
-          this.http.patch<LocalInspectionReport>(
-            `${environment.apiUrl}/inspection-reports/${reportId}`,
-            {
-              status: REPORT_STATUSES.APPROVED,
-              version: rep.version,
-            },
-          ),
-        );
-
-        this.connectivity.markApiReachable();
-        await this.irRepo.upsert({ ...updatedReport, syncState: 'SYNCED' });
-        await this.refreshLocalCache();
-        return;
-      } catch (error) {
-        if (!this.isOfflineError(error)) {
-          throw error;
-        }
-
-        this.connectivity.markApiUnreachable();
-      }
-    }
-
-    await this.outbox.enqueue({
-      id: crypto.randomUUID(),
-      idempotencyKey: crypto.randomUUID(),
-      createdAt: new Date().toISOString(),
-      entityType: ENTITY_TYPES.INSPECTION_REPORT,
-      entityId: reportId,
-      operation: 'UPDATE_STATUS',
-      payload: {
-        status: REPORT_STATUSES.APPROVED,
-        version: rep.version,
-      },
-      status: 'PENDING',
-      attemptCount: 0,
-      lastError: null,
-    });
-
-    rep.status = REPORT_STATUSES.APPROVED;
-    rep.syncState = 'PENDING';
-    rep.updatedAt = new Date().toISOString();
-    await this.irRepo.upsert(rep);
-
-    await this.refreshLocalCache();
+    await this.transitionReport(reportId, REPORT_STATUSES.APPROVED);
   }
 
   private async checkAndAutoApproveReport(reportId: string): Promise<void> {

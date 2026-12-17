@@ -1,7 +1,7 @@
 /** Builds what a test needs (templates, reports, pipes) through the public API only. */
 import { deflateSync } from 'node:zlib';
 import ExcelJS from 'exceljs';
-import { ok, tokens } from './api';
+import { ok, send, tokens } from './api';
 import type { Role } from './config';
 
 export type World = Awaited<ReturnType<typeof createWorld>>;
@@ -178,6 +178,21 @@ export async function createWorld() {
     });
   }
 
+  /** Like `move`, but returns the reply instead of failing on a refusal. */
+  async function tryMove(
+    reportId: string,
+    toStatus: string,
+    by: Role = 'admin',
+    reason = 'safety net',
+  ) {
+    const { version } = await report(reportId);
+    return send(as[by], 'POST', `/inspection-reports/${reportId}/transitions`, {
+      toStatus,
+      version,
+      reason,
+    });
+  }
+
   async function newReport(serials: string[] = ['SN-1']) {
     const created = await ok(as.admin, 'POST', '/inspection-reports', {
       customerId,
@@ -221,13 +236,32 @@ export async function createWorld() {
     'CLOSED',
   ];
 
+  /** Sends every pipe for approval and approves the batch: the report becomes Approved. */
+  async function approvePipes(reportId: string) {
+    const ids: string[] = (await pipes(reportId)).map(
+      (p: { id: string }) => p.id,
+    );
+    const submitted = await submit(reportId, ids);
+    return ok(
+      as.admin,
+      'POST',
+      `/inspection-reports/${reportId}/approval-batches/${submitted.batch.id}/approve`,
+      {
+        batchVersion: submitted.batch.version,
+        reportVersion: submitted.updatedReport.version,
+      },
+    );
+  }
+
   /** A new report walked to `status` by the legal moves. */
   async function reportAt(status: string, serials: string[] = ['SN-1']) {
     const id = await newReport(serials);
     const target = status === 'ON_HOLD' ? 'IN_INSPECTION' : status;
     for (const next of PATH.slice(1, PATH.indexOf(target) + 1)) {
       if (next === 'PENDING_APPROVAL') await inspect(id);
-      await move(id, next);
+      // Pipes must all be approved first, which approves the report with them.
+      if (next === 'APPROVED') await approvePipes(id);
+      else await move(id, next);
     }
     if (status === 'ON_HOLD') await move(id, 'ON_HOLD');
     return id;
@@ -258,6 +292,8 @@ export async function createWorld() {
     report,
     pipes,
     move,
+    tryMove,
+    approvePipes,
     newReport,
     inspect,
     reportAt,

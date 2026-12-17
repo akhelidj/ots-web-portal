@@ -192,11 +192,18 @@ export class ChildReportsService {
   async updateChildReport(
     tenantId: string,
     id: string,
-    payload: { status?: ChildReportStatus; notes?: string },
+    payload: { status?: unknown; notes?: string },
     version: number,
   ) {
     if (version === undefined || version === null) {
       throw new BadRequestException('version is required');
+    }
+
+    // The status moves only through the workflow (POST :id/transition).
+    if (payload.status !== undefined) {
+      throw new BadRequestException(
+        'The status cannot be edited. Use a transition.',
+      );
     }
 
     const childToUpdate = await this.prisma.childReport.findFirst({
@@ -211,7 +218,6 @@ export class ChildReportsService {
       const updated = await this.prisma.childReport.update({
         where: { id, tenantId, version },
         data: {
-          status: payload.status !== undefined ? payload.status : undefined,
           notes: payload.notes !== undefined ? payload.notes : undefined,
           version: { increment: 1 },
         },
