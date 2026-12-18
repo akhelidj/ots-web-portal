@@ -64,3 +64,56 @@ jobs:
       - name: Write the test env
         run: echo "TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5433/ots_test" > api/.env.test
       - run: npx nx run api:test-integration
+
+  e2e-api:
+    name: API end-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ots_e2e_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+        env:
+          SKIP_GIT_HOOKS: '1'
+      - run: npx prisma generate --schema api/prisma/schema.prisma
+      - run: npm run test:e2e:api
+
+  # A refactor changes structure, never behaviour: the end-to-end tests are the contract, so a
+  # branch named refactor/... may not touch them. A real behaviour change goes in a fix/ or
+  # feat/ branch, where the tests change with it.
+  frozen-tests:
+    name: Refactors leave the end-to-end tests alone
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'refactor/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Fail if e2e files changed
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          changed=$(git diff --name-only "origin/$BASE...HEAD" -- e2e/)
+          if [ -n "$changed" ]; then
+            echo "A refactor/ branch changed the end-to-end tests:"
+            echo "$changed"
+            exit 1
+          fi
