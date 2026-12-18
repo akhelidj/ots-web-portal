@@ -75,4 +75,17 @@ export default [
       'no-useless-assignment': 'off',
     },
   },
+  // Size guardrails. Warnings, so they show up in review without blocking: a long or tangled
+  // function is split before it grows, not after (see docs/refactor/assessment-and-plan.md).
+  {
+    files: ['**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/*.test.ts', 'e2e/**', '**/__testing__/**'],
+    rules: {
+      complexity: ['warn', 20],
+      'max-lines-per-function': [
+        'warn',
+        { max: 120, skipBlankLines: true, skipComments: true },
+      ],
+    },
+  },
 ];

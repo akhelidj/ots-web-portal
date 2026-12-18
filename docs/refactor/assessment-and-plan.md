@@ -1,6 +1,6 @@
 # Refactor: assessment and plan
 
-Draft for review. Nothing in the code has been changed. Measured on `develop` at `8e3ffb3`.
+The assessment below was measured on `develop` at `8e3ffb3`, before any change. See section 7 for where the work stands.
 
 ## 1. Can we refactor and be sure nothing broke?
 
@@ -203,7 +203,33 @@ Rules during phases 2 to 5:
 3. **Shared code:** may the API and the app share one small library for the tables? Today the
    project forbids shared libraries, so types and rules are duplicated by hand.
 
-## Sources
+## 7. Where the work stands
+
+| Phase               | Status | Notes                                                                                                                             |
+| ------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Safety net       | Done   | 332 API end-to-end tests, 16 browser tests, golden export files                                                                   |
+| 1. Defects          | Done   | Section 2c: all fixed except one that needs a ruling, see below                                                                   |
+| 2. API machines     | Done   | `api/src/app/common/machines/`, see [state machines](../architecture/state-machines.md)                                           |
+| 3. API long methods | Done   | Batch approval and return, export, definition validation                                                                          |
+| 4. Offline          | Done   | Dispatcher is a handler table, outbox outcome is a machine; a spec pins every dispatched request                                  |
+| 5. Screens          | Partly | Report and rework screen rules are tables; report screen refresh is split. Left: rework screen refresh, `pullAllAndCache`, wizard |
+| 6. Guardrails       | Done   | Complexity and size warnings in lint; CI runs the API end-to-end tests and refuses edits to `e2e/` from a `refactor/` branch      |
+
+Section 2c, after phase 1: fixed are the overwrite after a conflict, both `PATCH` status
+holes, approval with pipes not approved, batch approval on a report in the wrong status, the
+rework version check and failed offline changes. Not changed: "Draft, Closed, Approved skips
+the inspection", which still needs a ruling on whether it is intended.
+
+Still open:
+
+- The long functions the lint now warns about (run `npx nx run-many -t lint`): that list is
+  the remaining backlog, mostly the wizard, `pullAllAndCache`, `generateExcelFiles`,
+  `submitForApproval` and the rework workflow `transition`.
+- The browser tests are not run in CI yet (they need a built portal and a browser).
+- Rework report pipe saves have no version check.
+- The Sync conflicts page does not refresh while open.
+
+## Sources/
 
 - [Tidy First? (Kent Beck)](https://henrikwarne.com/2024/01/10/tidy-first/): separate structure changes from behaviour changes
 - [Characterization tests](https://en.wikipedia.org/wiki/Characterization_test): pin current behaviour before changing structure
