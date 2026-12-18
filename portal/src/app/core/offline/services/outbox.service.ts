@@ -3,9 +3,15 @@ import { OutboxLocalRepo } from '@portal/core/offline/repos/outbox-local.repo';
 import { SyncDispatcherService } from './sync-dispatcher.service';
 import { SessionService } from '@portal/core/auth/services/session.service';
 import { OutboxItem } from '@portal/core/offline/models/types';
+import {
+  DEPENDENCY_MARKER,
+  afterDispatch,
+  afterFailure,
+  heldBehindConflict,
+  TryOutcome,
+} from './outbox.machine';
 
-/** Why an item is held behind another record's conflict. */
-export const DEPENDENCY_MARKER = 'Dependency is in CONFLICT';
+export { DEPENDENCY_MARKER };
 
 /** A change to a conflicted record, or to something inside a conflicted report. */
 function dependsOn(item: OutboxItem, conflicted: ReadonlySet<string>): boolean {
@@ -13,6 +19,12 @@ function dependsOn(item: OutboxItem, conflicted: ReadonlySet<string>): boolean {
   return (
     conflicted.has(item.entityId) || (!!reportId && conflicted.has(reportId))
   );
+}
+
+/** Writes what happened onto the item. */
+function record(item: OutboxItem, outcome: TryOutcome): void {
+  item.status = outcome.status;
+  item.lastError = outcome.lastError;
 }
 
 @Injectable({
@@ -73,8 +85,7 @@ export class OutboxService {
 
     const conflicts = await this.repo.getConflictItems();
     if (dependsOn(item, new Set(conflicts.map((c) => c.entityId)))) {
-      item.status = 'CONFLICT';
-      item.lastError = DEPENDENCY_MARKER;
+      record(item, heldBehindConflict());
     }
 
     await this.repo.upsert(item);
@@ -109,40 +120,21 @@ export class OutboxService {
         if (!item || item.status !== 'PENDING') continue;
 
         if (dependsOn(item, skipEntities)) {
-          item.status = 'CONFLICT';
-          item.lastError = DEPENDENCY_MARKER;
+          record(item, heldBehindConflict());
           await this.repo.upsert(item);
           await this.rehydrateCount();
           continue;
         }
 
         item.attemptCount += 1;
+        let outcome: TryOutcome;
         try {
-          const success = await this.dispatcher.dispatch(item);
-          if (success) {
-            item.status = 'SYNCED';
-            item.lastError = null;
-          } else {
-            item.status = 'PENDING';
-            item.lastError =
-              'Dispatcher returned false without throwing conflict.';
-          }
+          outcome = afterDispatch(await this.dispatcher.dispatch(item));
         } catch (e: unknown) {
-          const err = e as { name?: string; status?: number; message?: string };
-          if (err?.name === 'ConflictError' || err?.status === 409) {
-            item.status = 'CONFLICT';
-            item.lastError = err?.message || 'Conflict detected during sync.';
-            skipEntities.add(item.entityId);
-          } else {
-            if (err?.status && err.status >= 400 && err.status < 500) {
-              item.status = 'FAILED';
-            } else {
-              item.status = 'PENDING';
-            }
-            item.lastError = err?.message || 'Unknown error during dispatch.';
-            skipEntities.add(item.entityId);
-          }
+          outcome = afterFailure(e);
         }
+        record(item, outcome);
+        if (outcome.holdsRecord) skipEntities.add(item.entityId);
 
         await this.repo.upsert(item);
         await this.rehydrateCount();
