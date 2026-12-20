@@ -10,7 +10,7 @@ async function render(sheetId: number): Promise<string> {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('Report');
   sheet.getCell('A1').value = '{{customer}}';
-  sheet.id = sheetId;
+  (sheet as { id: number }).id = sheetId;
 
   await expandRegionAndSubstitute(workbook, [], {
     rowTokenKeys: [],
