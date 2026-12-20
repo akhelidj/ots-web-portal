@@ -328,3 +328,66 @@ export async function reopenChildAfterReturn(
     },
   });
 }
+
+/** The pipes offered for a batch belong to the report (or rework report) and may be submitted. */
+export async function assertSubmittable(
+  tx: Tx,
+  where: { tenantId: string; reportId: string },
+  data: { serialNumberIds: string[]; childReportId?: string },
+): Promise<void> {
+  const { tenantId, reportId } = where;
+  if (data.childReportId) {
+    const childReport = await tx.childReport.findFirst({
+      where: {
+        id: data.childReportId,
+        tenantId,
+        inspectionReportId: reportId,
+      },
+    });
+
+    if (!childReport) {
+      throw new NotFoundException(
+        'Child report not found for this inspection report',
+      );
+    }
+
+    const crSns = await tx.childReportSerialNumber.findMany({
+      where: {
+        childReportId: data.childReportId,
+        serialNumberId: { in: data.serialNumberIds },
+      },
+    });
+    if (crSns.length !== data.serialNumberIds.length) {
+      throw new BadRequestException(
+        'One or more serial numbers are not part of this child report',
+      );
+    }
+    for (const sn of crSns) {
+      if (!pipeCan(sn.approvalStatus, 'SUBMIT')) {
+        throw new BadRequestException(
+          `Serial number ${sn.serialNumberId} is in status ${sn.approvalStatus} and cannot be submitted`,
+        );
+      }
+    }
+  } else {
+    const sns = await tx.serialNumber.findMany({
+      where: {
+        inspectionReportId: reportId,
+        tenantId,
+        id: { in: data.serialNumberIds },
+      },
+    });
+    if (sns.length !== data.serialNumberIds.length) {
+      throw new BadRequestException(
+        'One or more serial numbers are not part of this report',
+      );
+    }
+    for (const sn of sns) {
+      if (!pipeCan(sn.approvalStatus, 'SUBMIT')) {
+        throw new BadRequestException(
+          `Serial number ${sn.serial} is in status ${sn.approvalStatus} and cannot be submitted`,
+        );
+      }
+    }
+  }
+}
