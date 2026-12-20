@@ -53,7 +53,8 @@ import { HelpCardComponent } from '@portal/features/help/components/help-card/he
         </li>
         <li>
           <strong>Field types:</strong> text, number, yes / no, choice list,
-          date, picture. Report fields only: list of tools, customer signature,
+          date, picture. A yes / no value prints as Yes or No in the Excel and
+          PDF export. Report fields only: list of tools, customer signature,
           statistic. Fields can be required.
         </li>
         <li>

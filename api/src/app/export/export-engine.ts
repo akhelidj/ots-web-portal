@@ -258,9 +258,21 @@ function resolveValue(
     raw = raw ? signatureMarker(imageSlot(String(raw))) : '';
   }
 
-  const whenEmpty = entry.whenEmpty ?? '';
-  const out = raw || whenEmpty;
-  return String(out ?? '');
+  return cellText(raw, entry.whenEmpty ?? '');
+}
+
+/**
+ * The text a resolved value prints as, for every export path (header, single record and
+ * each row). Only a missing value takes the fallback: a measured 0 prints as 0, and a
+ * yes/no prints as Yes or No, the words the inspection form shows (stored as a boolean,
+ * or older rows as the text 'true' / 'false'). Never an empty cell for a No.
+ */
+export function cellText(raw: unknown, whenEmpty: string): string {
+  if (raw === undefined || raw === null || raw === '') return whenEmpty;
+  if (typeof raw === 'number' && Number.isNaN(raw)) return whenEmpty;
+  if (raw === true || raw === 'true') return 'Yes';
+  if (raw === false || raw === 'false') return 'No';
+  return String(raw);
 }
 
 /** Resolve the global (header-scope) token map. */
