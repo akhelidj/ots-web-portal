@@ -1,9 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  OnInit,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import {
   ConflictComparison,
@@ -15,6 +16,7 @@ import {
   Side,
   pathLabel,
 } from '@portal/core/offline/conflicts/conflict-merge';
+import { OutboxService } from '@portal/core/offline/services/outbox.service';
 import { SyncOrchestratorService } from '@portal/core/offline/services/sync-orchestrator.service';
 
 interface GroupView {
@@ -28,9 +30,10 @@ interface GroupView {
   templateUrl: './sync-conflicts.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SyncConflictsComponent implements OnInit {
+export class SyncConflictsComponent {
   private resolver = inject(ConflictResolutionService);
   private orchestrator = inject(SyncOrchestratorService);
+  private outbox = inject(OutboxService);
 
   public readonly views = signal<GroupView[]>([]);
   public readonly loading = signal(true);
@@ -44,8 +47,14 @@ export class SyncConflictsComponent implements OnInit {
   public readonly busyId = signal<string | null>(null);
   public readonly actionError = signal<string | null>(null);
 
-  public async ngOnInit(): Promise<void> {
-    await this.reload();
+  constructor() {
+    // Read again whenever the queue changes (a sync finished, a change was refused, the
+    // local database opened), so the list never goes stale while the page is open.
+    effect(() => {
+      this.outbox.pendingCount();
+      this.outbox.hasConflict();
+      untracked(() => void this.reload());
+    });
   }
 
   public async reload(): Promise<void> {

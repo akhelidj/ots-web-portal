@@ -11,12 +11,12 @@ import { FilesService } from '../files/files.service';
 import { BATCH_INITIAL } from '../common/machines/batch.machine';
 import {
   PIPE_INITIAL,
-  pipeCan,
   pipeStatusAfter,
 } from '../common/machines/pipe-approval.machine';
 import { RevisionService } from '../revision/revision.service';
 import {
   approveChildIfComplete,
+  assertSubmittable,
   decidePipes,
   isParentComplete,
   loadBatchForReview,
@@ -632,60 +632,7 @@ export class InspectionReportsService {
         );
 
       // 2. Validate Serial Numbers
-      if (data.childReportId) {
-        const childReport = await tx.childReport.findFirst({
-          where: {
-            id: data.childReportId,
-            tenantId,
-            inspectionReportId: reportId,
-          },
-        });
-
-        if (!childReport) {
-          throw new NotFoundException(
-            'Child report not found for this inspection report',
-          );
-        }
-
-        const crSns = await tx.childReportSerialNumber.findMany({
-          where: {
-            childReportId: data.childReportId,
-            serialNumberId: { in: data.serialNumberIds },
-          },
-        });
-        if (crSns.length !== data.serialNumberIds.length) {
-          throw new BadRequestException(
-            'One or more serial numbers are not part of this child report',
-          );
-        }
-        for (const sn of crSns) {
-          if (!pipeCan(sn.approvalStatus, 'SUBMIT')) {
-            throw new BadRequestException(
-              `Serial number ${sn.serialNumberId} is in status ${sn.approvalStatus} and cannot be submitted`,
-            );
-          }
-        }
-      } else {
-        const sns = await tx.serialNumber.findMany({
-          where: {
-            inspectionReportId: reportId,
-            tenantId,
-            id: { in: data.serialNumberIds },
-          },
-        });
-        if (sns.length !== data.serialNumberIds.length) {
-          throw new BadRequestException(
-            'One or more serial numbers are not part of this report',
-          );
-        }
-        for (const sn of sns) {
-          if (!pipeCan(sn.approvalStatus, 'SUBMIT')) {
-            throw new BadRequestException(
-              `Serial number ${sn.serial} is in status ${sn.approvalStatus} and cannot be submitted`,
-            );
-          }
-        }
-      }
+      await assertSubmittable(tx, { tenantId, reportId }, data);
 
       // 3. Create Batch
       const batch = await tx.inspectionApprovalBatch.create({

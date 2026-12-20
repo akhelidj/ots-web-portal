@@ -1,9 +1,11 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   ConflictComparison,
   ConflictGroup,
   ConflictResolutionService,
 } from '@portal/core/offline/conflicts/conflict-resolution.service';
+import { OutboxService } from '@portal/core/offline/services/outbox.service';
 import { SyncOrchestratorService } from '@portal/core/offline/services/sync-orchestrator.service';
 import { OutboxItem } from '@portal/core/offline/models/types';
 import { SyncConflictsComponent } from './sync-conflicts.component';
@@ -43,6 +45,7 @@ describe('SyncConflictsComponent', () => {
     retry: jest.Mock;
   };
   let syncNow: jest.Mock;
+  let pendingCount: ReturnType<typeof signal<number>>;
 
   function create(): { el: HTMLElement; cmp: SyncConflictsComponent } {
     const fixture = TestBed.createComponent(SyncConflictsComponent);
@@ -67,12 +70,28 @@ describe('SyncConflictsComponent', () => {
       retry: jest.fn(() => Promise.resolve()),
     };
     syncNow = jest.fn(() => Promise.resolve());
+    pendingCount = signal(0);
     TestBed.configureTestingModule({
       providers: [
         { provide: ConflictResolutionService, useValue: resolver },
         { provide: SyncOrchestratorService, useValue: { syncNow } },
+        {
+          provide: OutboxService,
+          useValue: { pendingCount, hasConflict: signal(false) },
+        },
       ],
     });
+  });
+
+  it('reads the list again when the queue changes', async () => {
+    const { cmp } = create();
+    await settle();
+    expect(cmp.views()).toHaveLength(1);
+    groups = [];
+    pendingCount.set(1);
+    TestBed.tick();
+    await settle();
+    expect(cmp.views()).toHaveLength(0);
   });
 
   it('lists conflicts with the record label and queued-behind note', async () => {
