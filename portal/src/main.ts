@@ -1,6 +1,9 @@
 import { bootstrapApplication } from '@angular/platform-browser';
 import { appConfig } from './app/app.config';
 import { App } from './app/app';
+import { installMobileViewport } from './app/core/ui/mobile-viewport';
+
+installMobileViewport();
 
 /** The launch splash stays up at least this long (measured from page start), so it reads as
  *  a deliberate screen and not a flash. Keep in step with the bar animation in index.html. */
