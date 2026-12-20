@@ -7,6 +7,7 @@ import {
 import { environment } from '@app-env/environment';
 import { ReportSignaturesService } from './report-signatures.service';
 import {
+  readErrorMessage,
   describeSignaturePending,
   readSignaturePending,
 } from './signature-pending.util';
@@ -120,5 +121,25 @@ describe('signature-pending util', () => {
       'Export blocked, waiting for signature: Customer approval (customer), QA (supervisor).',
     );
     expect(describeSignaturePending([])).toMatch(/still missing/);
+  });
+});
+
+describe('readErrorMessage', () => {
+  const failure = (error: unknown) =>
+    new HttpErrorResponse({ status: 400, error });
+
+  it("reads the server's message from a Blob body", async () => {
+    const blob = new Blob([
+      JSON.stringify({ message: 'Unknown transform: x' }),
+    ]);
+    expect(await readErrorMessage(failure(blob))).toBe('Unknown transform: x');
+  });
+
+  it('joins a list of messages and ignores a body without one', async () => {
+    expect(await readErrorMessage(failure({ message: ['a', 'b'] }))).toBe(
+      'a b',
+    );
+    expect(await readErrorMessage(failure({}))).toBeNull();
+    expect(await readErrorMessage(failure(new Blob(['not json'])))).toBeNull();
   });
 });

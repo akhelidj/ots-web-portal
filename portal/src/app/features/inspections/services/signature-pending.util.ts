@@ -57,3 +57,23 @@ export function describeSignaturePending(pending: PendingSigner[]): string {
   );
   return `Export blocked, waiting for signature: ${parts.join(', ')}.`;
 }
+
+/**
+ * The server's own message for a failed download. The body arrives as a Blob, so without this
+ * the screen can only say that something failed, never what.
+ */
+export async function readErrorMessage(
+  error: HttpErrorResponse,
+): Promise<string | null> {
+  let body: unknown = error.error;
+  if (typeof Blob !== 'undefined' && body instanceof Blob) {
+    try {
+      body = JSON.parse(await blobText(body));
+    } catch {
+      return null;
+    }
+  }
+  const message = (body as { message?: unknown } | null)?.message;
+  if (Array.isArray(message)) return message.join(' ');
+  return typeof message === 'string' && message.trim() ? message : null;
+}

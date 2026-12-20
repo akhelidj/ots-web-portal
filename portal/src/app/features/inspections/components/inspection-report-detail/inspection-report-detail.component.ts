@@ -66,6 +66,7 @@ import {
 import { ReportSignaturesPanelComponent } from '@portal/features/inspections/components/report-signatures-panel/report-signatures-panel.component';
 import {
   describeSignaturePending,
+  readErrorMessage,
   readSignaturePending,
 } from '@portal/features/inspections/services/signature-pending.util';
 import { environment } from '@app-env/environment';
@@ -1906,8 +1907,10 @@ export class InspectionReportDetailComponent
       if (error.status === 0) {
         this.formError = 'Export requires internet connection.';
       } else if (error.status === 400) {
-        this.formError =
-          'Report mapping validation failed or template mismatch.';
+        const reason = await readErrorMessage(error);
+        this.formError = reason
+          ? `Export failed: ${reason}`
+          : 'Report mapping validation failed or template mismatch.';
       } else if (error.status === 403) {
         this.formError = 'Not allowed.';
       } else if (error.status === 404) {
