@@ -293,7 +293,7 @@
                     type="text"
                     [ngModel]="editingSnValue"
                     (ngModelChange)="editingSnValueChange.emit($event)"
-                    class="field-control px-2 py-1 text-xs code-text"
+                    class="field-control min-w-0 flex-1 px-2 py-1 text-xs code-text"
                     (keyup.enter)="saveEdit.emit(sn)"
                   />
                   <button

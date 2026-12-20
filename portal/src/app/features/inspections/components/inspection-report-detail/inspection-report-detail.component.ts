@@ -623,6 +623,21 @@ export class InspectionReportDetailComponent
   public signatureStates = signal<ReportSignatureStates | null>(null);
   /** Customer view: sections render only when there is something to show. */
   public hasSpecs = signal(false);
+
+  /** A text field has focus: on a phone the keyboard is up, so the fixed tab bar steps aside
+   *  instead of sitting on top of it and the page. */
+  protected readonly typing = signal(false);
+
+  @HostListener('focusin', ['$event'])
+  protected onFocusIn(event: FocusEvent): void {
+    const el = event.target as HTMLElement | null;
+    this.typing.set(!!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+  }
+
+  @HostListener('focusout')
+  protected onFocusOut(): void {
+    this.typing.set(false);
+  }
   public attachmentCount = signal(0);
 
   /** Required signature fields still unsigned on a report that is approved/closed. */

@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import * as ExcelJS from 'exceljs';
 import { Snapshot } from '../../common/inspection-data.types';
+import { firstSheetPath } from '../../common/xlsx-first-sheet';
 
 /**
  * Template-agnostic OOXML row expansion and token substitution. The token keys and maps are all
@@ -184,12 +185,8 @@ export async function expandRegionAndSubstitute(
     rawBuffer as unknown as Parameters<typeof JSZip.loadAsync>[0],
   );
 
-  // ExcelJS names each sheet file after the sheet's id, not its position, so a template whose
-  // first tab was deleted or re-created in Excel has no sheet1.xml once re-serialized.
-  const firstId = workbook.worksheets[0]?.id ?? 1;
-  const sheetPath = zip.file(`xl/worksheets/sheet${firstId}.xml`)
-    ? `xl/worksheets/sheet${firstId}.xml`
-    : 'xl/worksheets/sheet1.xml';
+  const sheetPath = await firstSheetPath(zip);
+  if (!sheetPath) throw new Error('Could not read worksheet XML from template');
   const ssPath = 'xl/sharedStrings.xml';
 
   let sheetXml = (await zip.file(sheetPath)?.async('string')) ?? '';

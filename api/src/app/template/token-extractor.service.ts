@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import JSZip from 'jszip';
+import { firstSheetPath } from '../common/xlsx-first-sheet';
 import {
   parseSharedStrings,
   getSharedStringIndicesForRow,
@@ -25,7 +26,7 @@ import {
  *
  * Scope (header vs. item/repeating-region) is DELIBERATELY not inferred here — this
  * step only reports what token sits in which cell. Consistent with the export
- * engine, only the primary worksheet (`xl/worksheets/sheet1.xml`) is scanned.
+ * engine, only the first worksheet (found by `firstSheetPath`, whatever its file is called) is scanned.
  */
 
 export interface ExtractedToken {
@@ -47,8 +48,10 @@ export class TokenExtractorService {
       xlsxBuffer as unknown as Parameters<typeof JSZip.loadAsync>[0],
     );
 
-    const sheetXml =
-      (await zip.file('xl/worksheets/sheet1.xml')?.async('string')) ?? '';
+    const sheetPath = await firstSheetPath(zip);
+    const sheetXml = sheetPath
+      ? ((await zip.file(sheetPath)?.async('string')) ?? '')
+      : '';
     const ssXml =
       (await zip.file('xl/sharedStrings.xml')?.async('string')) ?? '';
 
