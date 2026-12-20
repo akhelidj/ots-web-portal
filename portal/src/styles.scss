@@ -332,6 +332,11 @@ html[data-theme] h4 {
   html,
   body {
     height: 100%;
+    /* Native feel: a double tap never zooms, text never inflates on rotation, no grey flash. */
+    touch-action: manipulation;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
     overflow: hidden;
     overflow-x: hidden;
     overscroll-behavior-y: none;
@@ -2749,5 +2754,26 @@ html[data-theme] h4 {
   select,
   textarea {
     font-size: 16px !important;
+  }
+}
+
+/* Native feel on touch screens. iOS zooms the page when a field under 16px takes focus, which
+   leaves the fixed layout panned (menu gone). Fields stay 16px so it never zooms. Unlayered so
+   it beats the text-xs / text-sm utilities. */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  a,
+  button,
+  nav {
+    -webkit-touch-callout: none;
+  }
+  button,
+  nav {
+    -webkit-user-select: none;
+    user-select: none;
   }
 }
