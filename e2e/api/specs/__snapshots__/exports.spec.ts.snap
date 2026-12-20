@@ -19,8 +19,8 @@ exports[`a customer signs an approved report, and only then 1`] = `
     "Signed by | Jerry Swann | ",
     "Signed on | <date> | ",
     "Serial | Wall | Result",
-    "SN-1 | 0.362 | PASS",
-    "SN-2 | 0.362 | SCRAP",
+    "SN-2 | 0.362 | PASS",
+    "SN-1 | 0.362 | SCRAP",
   ],
 }
 `;
@@ -44,8 +44,8 @@ exports[`a customer signs an approved report, and only then 2`] = `
     "Signed by |  | ",
     "Signed on |  | ",
     "Serial | Wall | Result",
-    "SN-1 | 0.362 | PASS",
-    "SN-2 | 0.362 | SCRAP",
+    "SN-2 | 0.362 | PASS",
+    "SN-1 | 0.362 | SCRAP",
   ],
 }
 `;
@@ -93,8 +93,8 @@ exports[`a reopened report no longer shows its sign-off 1`] = `
     "Signed by |  | ",
     "Signed on |  | ",
     "Serial | Wall | Result",
-    "SN-1 | 0.362 | PASS",
-    "SN-2 | 0.362 | SCRAP",
+    "SN-2 | 0.362 | PASS",
+    "SN-1 | 0.362 | SCRAP",
   ],
 }
 `;
@@ -154,8 +154,8 @@ exports[`an approved report 1`] = `
     "Signed by |  | ",
     "Signed on |  | ",
     "Serial | Wall | Result",
-    "SN-1 | 0.362 | PASS",
-    "SN-2 | 0.362 | SCRAP",
+    "SN-2 | 0.362 | PASS",
+    "SN-1 | 0.362 | SCRAP",
   ],
 }
 `;

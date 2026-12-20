@@ -34,7 +34,7 @@ export class RevisionService {
       where: { id: reportId },
       include: {
         serialNumbers: {
-          orderBy: { serial: 'asc' }, // Deterministic ordering
+          orderBy: [{ createdAt: 'asc' }, { serial: 'asc' }], // Deterministic: entry order
         },
         childReports: {
           orderBy: { reportNumber: 'asc' }, // Deterministic ordering
@@ -179,7 +179,10 @@ export class RevisionService {
           include: {
             serialNumber: true, // Get the actual serial value
           },
-          orderBy: { serialNumber: { serial: 'asc' } }, // Deterministic
+          orderBy: [
+            { serialNumber: { createdAt: 'asc' } },
+            { serialNumber: { serial: 'asc' } },
+          ], // Deterministic: entry order
         },
         inspectionReport: {
           select: {

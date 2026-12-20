@@ -224,7 +224,10 @@ export class ExportService {
           include: {
             serialNumbers: {
               include: { serialNumber: true },
-              orderBy: { serialNumber: { serial: 'asc' } },
+              orderBy: [
+                { serialNumber: { createdAt: 'asc' } },
+                { serialNumber: { serial: 'asc' } },
+              ],
             },
           },
         },
@@ -263,7 +266,7 @@ export class ExportService {
       const liveReport = await this.prisma.inspectionReport.findUnique({
         where: { id: reportId },
         include: {
-          serialNumbers: { orderBy: { serial: 'asc' } },
+          serialNumbers: { orderBy: [{ createdAt: 'asc' }, { serial: 'asc' }] },
           childReports: {
             orderBy: { reportNumber: 'asc' },
             select: { id: true, reportNumber: true, status: true },
@@ -505,7 +508,7 @@ export class ExportService {
     return { templateBuffer, definition };
   }
 
-  /** The parent's sheets. Non-REWORK pipes first, REWORK last, then by serial: deterministic. */
+  /** The parent's sheets. Non-REWORK pipes first, REWORK last, each in entry order. */
   private async renderParent(
     templateBuffer: Buffer,
     snapshot: Snapshot,
@@ -524,7 +527,8 @@ export class ExportService {
           ? 1
           : 0;
       if (aIsRework !== bIsRework) return aIsRework - bIsRework;
-      return (a.serial || '').localeCompare(b.serial || '');
+      // Same group: keep the order the pipes were written in.
+      return 0;
     });
 
     return this.generateExcelFiles(

@@ -43,7 +43,7 @@ export class SerialNumbersService {
 
     const serials = await this.prisma.serialNumber.findMany({
       where: { tenantId: user.tenantId, inspectionReportId: reportId },
-      orderBy: { serial: 'asc' },
+      orderBy: [{ createdAt: 'asc' }, { serial: 'asc' }], // the order they were written in
     });
 
     return serials.map((s) => {
@@ -51,6 +51,7 @@ export class SerialNumbersService {
         id: s.id,
         serialNumber: s.serial,
         version: s.version,
+        createdAt: s.createdAt,
         inspectionData: s.inspectionData,
         disposition: s.disposition,
         approvalStatus: s.approvalStatus,
@@ -137,13 +138,17 @@ export class SerialNumbersService {
 
     return await this.prisma.$transaction(async (tx) => {
       const createdRecords = [];
-      for (const item of processedItems) {
+      // One millisecond apart, so the order they were written in is kept (a shared
+      // timestamp would tie).
+      const start = Date.now();
+      for (const [index, item] of processedItems.entries()) {
         const created = await tx.serialNumber.create({
           data: {
             tenantId,
             inspectionReportId: reportId,
             serial: item.serial,
             version: 1,
+            createdAt: new Date(start + index),
           },
         });
         createdRecords.push({ clientRef: item.clientRef, ...created });
