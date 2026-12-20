@@ -85,13 +85,23 @@ export class ChildReportsService {
     return {
       ...cr,
       serialNumbers: cr.serialNumbers
-        ? cr.serialNumbers.map((sn) => ({
-            id: sn.serialNumberId,
-            serial: sn.serialNumber?.serial || '',
-            inspectionData: sn.inspectionData as InspectionData | null,
-            disposition: sn.disposition,
-            approvalStatus: sn.approvalStatus,
-          }))
+        ? [...cr.serialNumbers]
+            // The order the pipes were written in on the report.
+            .sort(
+              (a, b) =>
+                (a.serialNumber?.createdAt?.getTime() ?? 0) -
+                  (b.serialNumber?.createdAt?.getTime() ?? 0) ||
+                (a.serialNumber?.serial ?? '').localeCompare(
+                  b.serialNumber?.serial ?? '',
+                ),
+            )
+            .map((sn) => ({
+              id: sn.serialNumberId,
+              serial: sn.serialNumber?.serial || '',
+              inspectionData: sn.inspectionData as InspectionData | null,
+              disposition: sn.disposition,
+              approvalStatus: sn.approvalStatus,
+            }))
         : [],
     };
   }

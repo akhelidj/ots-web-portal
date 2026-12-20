@@ -317,7 +317,7 @@ describe('Deterministic xlsx export (foundation baseline) [integration]', () => 
     expect(res.mimetype).toBe(XLSX_MIME);
   });
 
-  it('orders parent serials REWORK-last, others serial-ascending (:296-307)', async () => {
+  it('orders parent serials REWORK-last, each group in the order they were written', async () => {
     const { tenant, reportId } = await approveWithSerials([
       { serial: 'SN-003', opts: { disposition: 'ACCEPT' } },
       { serial: 'SN-001', opts: { disposition: 'ACCEPT' } },
@@ -330,8 +330,8 @@ describe('Deterministic xlsx export (foundation baseline) [integration]', () => 
     );
     const order = await serialRowOrder(res.buffer);
 
-    // Non-REWORK first (ascending): SN-001, SN-003; then REWORK last: SN-002.
-    expect(order).toEqual(['SN-001', 'SN-003', 'SN-002']);
+    // Non-REWORK first, as written: SN-003, SN-001; then REWORK last: SN-002.
+    expect(order).toEqual(['SN-003', 'SN-001', 'SN-002']);
   });
 
   it('chunks at 10: 10 serials → single .xlsx; 11 → a .zip of _part1of2/_part2of2', async () => {

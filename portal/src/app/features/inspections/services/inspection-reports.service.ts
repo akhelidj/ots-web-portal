@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { signal } from '@angular/core';
 import { environment } from '@app-env/environment';
 import { InspectionReportLocalRepo } from '@portal/core/offline/repos/inspection-report-local.repo';
+import { inEntryOrder } from './serial-order';
 import { SerialNumberLocalRepo } from '@portal/core/offline/repos/serial-number-local.repo';
 import {
   Attachment,
@@ -209,7 +210,7 @@ export class InspectionReportsService implements DataHydrationSource {
   }
 
   public async getSnForReport(reportId: string): Promise<LocalSerialNumber[]> {
-    return this.snRepo.listByReportId(reportId);
+    return inEntryOrder(await this.snRepo.listByReportId(reportId));
   }
 
   public async getTransitionLogsLocally(
@@ -799,7 +800,9 @@ export class InspectionReportsService implements DataHydrationSource {
 
     const itemsPayload: { clientRef: string; serialNumber: string }[] = [];
 
-    for (const serial of newSerials) {
+    // One millisecond apart, so they keep the order they were typed in.
+    const typedAt = Date.now();
+    for (const [index, serial] of newSerials.entries()) {
       const tempId = 'local-sn-' + crypto.randomUUID();
       const sn: LocalSerialNumber = {
         id: tempId,
@@ -807,6 +810,7 @@ export class InspectionReportsService implements DataHydrationSource {
         value: serial,
         version: 1,
         syncState: 'PENDING',
+        createdAt: new Date(typedAt + index).toISOString(),
       };
 
       await this.snRepo.upsert(sn);
