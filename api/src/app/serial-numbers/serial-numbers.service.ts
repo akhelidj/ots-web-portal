@@ -5,15 +5,19 @@ import {
   ConflictException,
   BadRequestException,
 } from '@nestjs/common';
-import {
-  UserRole,
-  InspectionReportStatus,
-  SerialDisposition,
-  Prisma,
-} from '@prisma/client';
+import { UserRole, SerialDisposition, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { InspectionData } from '../common/inspection-data.types';
 import { resolveDisposition } from '../common/approval-gate';
+import {
+  PIPE_INITIAL,
+  isPipeEditable,
+  nextPipeStatus,
+} from '../common/machines/pipe-approval.machine';
+import {
+  canRemovePipes,
+  isReportFinished,
+} from '../common/machines/report.machine';
 
 @Injectable()
 export class SerialNumbersService {
@@ -39,7 +43,7 @@ export class SerialNumbersService {
 
     const serials = await this.prisma.serialNumber.findMany({
       where: { tenantId: user.tenantId, inspectionReportId: reportId },
-      orderBy: { serial: 'asc' },
+      orderBy: [{ createdAt: 'asc' }, { serial: 'asc' }], // the order they were written in
     });
 
     return serials.map((s) => {
@@ -47,6 +51,7 @@ export class SerialNumbersService {
         id: s.id,
         serialNumber: s.serial,
         version: s.version,
+        createdAt: s.createdAt,
         inspectionData: s.inspectionData,
         disposition: s.disposition,
         approvalStatus: s.approvalStatus,
@@ -75,10 +80,7 @@ export class SerialNumbersService {
       );
     }
 
-    if (
-      report.status === InspectionReportStatus.APPROVED ||
-      report.status === InspectionReportStatus.CLOSED
-    ) {
+    if (isReportFinished(report.status)) {
       throw new BadRequestException(
         'Cannot add serial numbers to an Approved or Closed report.',
       );
@@ -136,13 +138,17 @@ export class SerialNumbersService {
 
     return await this.prisma.$transaction(async (tx) => {
       const createdRecords = [];
-      for (const item of processedItems) {
+      // One millisecond apart, so the order they were written in is kept (a shared
+      // timestamp would tie).
+      const start = Date.now();
+      for (const [index, item] of processedItems.entries()) {
         const created = await tx.serialNumber.create({
           data: {
             tenantId,
             inspectionReportId: reportId,
             serial: item.serial,
             version: 1,
+            createdAt: new Date(start + index),
           },
         });
         createdRecords.push({ clientRef: item.clientRef, ...created });
@@ -164,7 +170,7 @@ export class SerialNumbersService {
           id: r.id,
           serialNumber: r.serial,
           version: r.version,
-          approvalStatus: 'NOT_INSPECTED',
+          approvalStatus: PIPE_INITIAL,
         })),
       };
     });
@@ -194,20 +200,14 @@ export class SerialNumbersService {
     }
 
     const reportStatus = serialToUpdate.inspectionReport.status;
-    if (
-      reportStatus === InspectionReportStatus.APPROVED ||
-      reportStatus === InspectionReportStatus.CLOSED
-    ) {
+    if (isReportFinished(reportStatus)) {
       throw new BadRequestException(
         'Inspection data is locked by report status.',
       );
     }
 
     // 2. Serial Number Approval Status lock check
-    if (
-      serialToUpdate.approvalStatus === 'SUBMITTED_FOR_APPROVAL' ||
-      serialToUpdate.approvalStatus === 'APPROVED'
-    ) {
+    if (!isPipeEditable(serialToUpdate.approvalStatus)) {
       throw new BadRequestException(
         `Cannot edit serial numbers that are ${serialToUpdate.approvalStatus}`,
       );
@@ -296,8 +296,9 @@ export class SerialNumbersService {
       // Auto-transition to INSPECTED_DRAFT if meaningful data provided and not currently submitted/approved
       // (Lock check above ensures we aren't submitted or approved)
 
-      if (serialToUpdate.approvalStatus === 'NOT_INSPECTED') {
-        dataToUpdate.approvalStatus = 'INSPECTED_DRAFT';
+      const savedStatus = nextPipeStatus(serialToUpdate.approvalStatus, 'SAVE');
+      if (savedStatus && savedStatus !== serialToUpdate.approvalStatus) {
+        dataToUpdate.approvalStatus = savedStatus;
       }
 
       const detail = reason
@@ -378,13 +379,7 @@ export class SerialNumbersService {
     }
 
     const reportStatus = serialToDelete.inspectionReport.status;
-    const allowedStatuses: string[] = [
-      InspectionReportStatus.DRAFT,
-      InspectionReportStatus.RECEIVED,
-      InspectionReportStatus.READY_FOR_CLEANING,
-    ];
-
-    if (!allowedStatuses.includes(reportStatus)) {
+    if (!canRemovePipes(reportStatus)) {
       throw new BadRequestException(
         'Serial numbers can only be removed before the inspection stage (DRAFT, RECEIVED, READY_FOR_CLEANING).',
       );

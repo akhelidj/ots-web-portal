@@ -25,7 +25,8 @@ import { HelpCardComponent } from '@portal/features/help/components/help-card/he
         @if (role === 'SUPERVISOR' || role === 'ADMIN') {
           <li>
             <strong>Review:</strong> in the Approvals tab, approve or return all
-            or part of a batch. A return needs a reason.
+            or part of a batch while the report is In Inspection or Pending
+            Approval. A return needs a reason.
           </li>
           <li>
             <strong>Your signature:</strong> approving applies your saved
@@ -38,7 +39,8 @@ import { HelpCardComponent } from '@portal/features/help/components/help-card/he
         }
         <li>
           <strong>Automatic approval:</strong> when every pipe and batch is
-          approved, the report becomes Approved.
+          approved, the report becomes Approved. A report cannot be approved any
+          other way while a pipe is not approved.
         </li>
         <li>
           <strong>Names on the document:</strong> Inspected by is the last

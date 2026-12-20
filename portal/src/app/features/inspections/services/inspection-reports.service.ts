@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { signal } from '@angular/core';
 import { environment } from '@app-env/environment';
 import { InspectionReportLocalRepo } from '@portal/core/offline/repos/inspection-report-local.repo';
+import { inEntryOrder } from './serial-order';
 import { SerialNumberLocalRepo } from '@portal/core/offline/repos/serial-number-local.repo';
 import {
   Attachment,
@@ -123,6 +124,18 @@ export class InspectionReportsService implements DataHydrationSource {
     return this.connectivity.isOnline();
   }
 
+  /**
+   * A pipe with a change the server has not accepted carries a version this device made
+   * up. Sending it straight away could be accepted over someone else's entry, so such a
+   * save joins the outbox behind the earlier change instead.
+   */
+  private canSaveDirectly(sn: LocalSerialNumber): boolean {
+    const unsent = ['PENDING', 'CONFLICT', 'ERROR'].includes(
+      sn.syncState ?? '',
+    );
+    return this.canUseNetwork && !sn.id.startsWith('local-sn-') && !unsent;
+  }
+
   public canHydrate(context: DataHydrationContext): boolean {
     return context.isAuthenticated;
   }
@@ -197,7 +210,7 @@ export class InspectionReportsService implements DataHydrationSource {
   }
 
   public async getSnForReport(reportId: string): Promise<LocalSerialNumber[]> {
-    return this.snRepo.listByReportId(reportId);
+    return inEntryOrder(await this.snRepo.listByReportId(reportId));
   }
 
   public async getTransitionLogsLocally(
@@ -787,7 +800,9 @@ export class InspectionReportsService implements DataHydrationSource {
 
     const itemsPayload: { clientRef: string; serialNumber: string }[] = [];
 
-    for (const serial of newSerials) {
+    // One millisecond apart, so they keep the order they were typed in.
+    const typedAt = Date.now();
+    for (const [index, serial] of newSerials.entries()) {
       const tempId = 'local-sn-' + crypto.randomUUID();
       const sn: LocalSerialNumber = {
         id: tempId,
@@ -795,6 +810,7 @@ export class InspectionReportsService implements DataHydrationSource {
         value: serial,
         version: 1,
         syncState: 'PENDING',
+        createdAt: new Date(typedAt + index).toISOString(),
       };
 
       await this.snRepo.upsert(sn);
@@ -836,7 +852,7 @@ export class InspectionReportsService implements DataHydrationSource {
       );
     }
 
-    if (this.canUseNetwork && !id.startsWith('local-sn-')) {
+    if (this.canSaveDirectly(sn)) {
       try {
         const updateRes = await firstValueFrom(
           this.http.patch<{ serialNumber: string; [key: string]: unknown }>(
@@ -861,7 +877,8 @@ export class InspectionReportsService implements DataHydrationSource {
       ...sn,
       value: trimmed,
       version: sn.version + 1,
-      syncState: 'PENDING',
+      // Only the Sync conflicts screen clears a conflict.
+      syncState: sn.syncState === 'CONFLICT' ? 'CONFLICT' : 'PENDING',
     };
 
     await this.snRepo.upsert(updatedSn);
@@ -887,7 +904,7 @@ export class InspectionReportsService implements DataHydrationSource {
     const sn = await this.snRepo.getById(id);
     if (!sn) throw new Error('Serial number not found locally');
 
-    if (this.canUseNetwork && !id.startsWith('local-sn-')) {
+    if (this.canSaveDirectly(sn)) {
       try {
         const updateRes = await firstValueFrom(
           this.http.patch<{ serialNumber: string; [key: string]: unknown }>(
@@ -914,7 +931,8 @@ export class InspectionReportsService implements DataHydrationSource {
       ...sn,
       inspectionJson,
       version: sn.version + 1,
-      syncState: 'PENDING',
+      // Only the Sync conflicts screen clears a conflict.
+      syncState: sn.syncState === 'CONFLICT' ? 'CONFLICT' : 'PENDING',
     };
 
     await this.snRepo.upsert(updatedSn);
@@ -1444,57 +1462,9 @@ export class InspectionReportsService implements DataHydrationSource {
     }
   }
 
+  /** Publishes a report whose pipes are all approved, through the normal workflow. */
   public async publishReport(reportId: string): Promise<void> {
-    const rep = await this.irRepo.getById(reportId);
-    if (!rep) throw new Error('Report not found');
-
-    if (this.canUseNetwork && !reportId.startsWith('local-ir-')) {
-      try {
-        const updatedReport = await firstValueFrom(
-          this.http.patch<LocalInspectionReport>(
-            `${environment.apiUrl}/inspection-reports/${reportId}`,
-            {
-              status: REPORT_STATUSES.APPROVED,
-              version: rep.version,
-            },
-          ),
-        );
-
-        this.connectivity.markApiReachable();
-        await this.irRepo.upsert({ ...updatedReport, syncState: 'SYNCED' });
-        await this.refreshLocalCache();
-        return;
-      } catch (error) {
-        if (!this.isOfflineError(error)) {
-          throw error;
-        }
-
-        this.connectivity.markApiUnreachable();
-      }
-    }
-
-    await this.outbox.enqueue({
-      id: crypto.randomUUID(),
-      idempotencyKey: crypto.randomUUID(),
-      createdAt: new Date().toISOString(),
-      entityType: ENTITY_TYPES.INSPECTION_REPORT,
-      entityId: reportId,
-      operation: 'UPDATE_STATUS',
-      payload: {
-        status: REPORT_STATUSES.APPROVED,
-        version: rep.version,
-      },
-      status: 'PENDING',
-      attemptCount: 0,
-      lastError: null,
-    });
-
-    rep.status = REPORT_STATUSES.APPROVED;
-    rep.syncState = 'PENDING';
-    rep.updatedAt = new Date().toISOString();
-    await this.irRepo.upsert(rep);
-
-    await this.refreshLocalCache();
+    await this.transitionReport(reportId, REPORT_STATUSES.APPROVED);
   }
 
   private async checkAndAutoApproveReport(reportId: string): Promise<void> {

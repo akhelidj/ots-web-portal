@@ -14,6 +14,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { CHILD_INITIAL } from '../common/machines/report.machine';
 import { ChildReportStatus, ChildReportType, Prisma } from '@prisma/client';
 import { InspectionData } from '../common/inspection-data.types';
 import {
@@ -317,7 +318,7 @@ export class ReworkRulesInterpreter {
           inspectionReportId,
           reportNumber: generatedChildReportNumber,
           type: rule.childType,
-          status: ChildReportStatus.DRAFT,
+          status: CHILD_INITIAL,
           version: 1,
         },
       });

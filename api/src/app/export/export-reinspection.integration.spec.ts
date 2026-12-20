@@ -1,3 +1,4 @@
+import { approveAllPipes } from '../workflow/__testing__/approve-all-pipes';
 /**
  * Integration test — the export mirrors the app after a reopen + reinspection by a
  * DIFFERENT inspector. Runs under the `test-integration` target against the dedicated
@@ -138,6 +139,7 @@ describe('Export mirrors the app inspector after reinspection [integration]', ()
     v = (
       await workflow.transition(actor(alice), reportId, S.PENDING_APPROVAL, v)
     ).version;
+    await approveAllPipes(prisma, reportId);
     v = (await workflow.transition(actor(alice), reportId, S.APPROVED, v))
       .version;
 
@@ -171,6 +173,7 @@ describe('Export mirrors the app inspector after reinspection [integration]', ()
     await tick();
     v = (await workflow.transition(actor(bob), reportId, S.PENDING_APPROVAL, v))
       .version;
+    await approveAllPipes(prisma, reportId);
     await workflow.transition(actor(bob), reportId, S.APPROVED, v);
 
     // What the app shows.

@@ -65,6 +65,8 @@ export interface LocalSerialNumber {
   inspectionJson?: Record<string, unknown>;
   approvalStatus?: SerialApprovalStatus;
   syncState?: 'PENDING' | 'SYNCED' | 'CONFLICT' | 'ERROR';
+  /** When it was written. Lists show pipes in this order, whatever they are renamed to. */
+  createdAt?: string;
   updatedAt?: string;
 }
 

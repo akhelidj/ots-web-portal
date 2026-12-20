@@ -1,3 +1,4 @@
+import { approveAllPipes } from '../workflow/__testing__/approve-all-pipes';
 /**
  * Integration test: end-to-end workflow SCENARIOS, checked at the export.
  *
@@ -293,6 +294,7 @@ describe('workflow scenarios, checked at the export [integration]', () => {
 
       async step(p: Person, to: S, reason?: string) {
         const cur = await report();
+        if (to === S.APPROVED) await approveAllPipes(prisma, reportId);
         return workflow.transition(as(p), reportId, to, cur.version, reason);
       },
       /** DRAFT through READY_FOR_INSPECTION (intake), then `p` starts the inspection. */

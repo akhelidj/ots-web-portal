@@ -74,3 +74,4 @@ Thumbs.db
 .nx/polygraph
 .nx/self-healing
 .nx/migrate-runs
+e2e/api/support/.server.pid

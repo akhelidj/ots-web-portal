@@ -15,6 +15,8 @@ import {
 } from '@prisma/client';
 import { InspectionData } from '../common/inspection-data.types';
 import { resolveDisposition } from '../common/approval-gate';
+import { nextPipeStatus } from '../common/machines/pipe-approval.machine';
+import { isChildInspectable } from '../common/machines/report.machine';
 
 @Injectable()
 export class ChildReportsService {
@@ -83,13 +85,23 @@ export class ChildReportsService {
     return {
       ...cr,
       serialNumbers: cr.serialNumbers
-        ? cr.serialNumbers.map((sn) => ({
-            id: sn.serialNumberId,
-            serial: sn.serialNumber?.serial || '',
-            inspectionData: sn.inspectionData as InspectionData | null,
-            disposition: sn.disposition,
-            approvalStatus: sn.approvalStatus,
-          }))
+        ? [...cr.serialNumbers]
+            // The order the pipes were written in on the report.
+            .sort(
+              (a, b) =>
+                (a.serialNumber?.createdAt?.getTime() ?? 0) -
+                  (b.serialNumber?.createdAt?.getTime() ?? 0) ||
+                (a.serialNumber?.serial ?? '').localeCompare(
+                  b.serialNumber?.serial ?? '',
+                ),
+            )
+            .map((sn) => ({
+              id: sn.serialNumberId,
+              serial: sn.serialNumber?.serial || '',
+              inspectionData: sn.inspectionData as InspectionData | null,
+              disposition: sn.disposition,
+              approvalStatus: sn.approvalStatus,
+            }))
         : [],
     };
   }
@@ -192,11 +204,18 @@ export class ChildReportsService {
   async updateChildReport(
     tenantId: string,
     id: string,
-    payload: { status?: ChildReportStatus; notes?: string },
+    payload: { status?: unknown; notes?: string },
     version: number,
   ) {
     if (version === undefined || version === null) {
       throw new BadRequestException('version is required');
+    }
+
+    // The status moves only through the workflow (POST :id/transition).
+    if (payload.status !== undefined) {
+      throw new BadRequestException(
+        'The status cannot be edited. Use a transition.',
+      );
     }
 
     const childToUpdate = await this.prisma.childReport.findFirst({
@@ -211,7 +230,6 @@ export class ChildReportsService {
       const updated = await this.prisma.childReport.update({
         where: { id, tenantId, version },
         data: {
-          status: payload.status !== undefined ? payload.status : undefined,
           notes: payload.notes !== undefined ? payload.notes : undefined,
           version: { increment: 1 },
         },
@@ -275,7 +293,7 @@ export class ChildReportsService {
 
     // Child workflow matrix: inspection data is only writable while the child is
     // IN_INSPECTION. DRAFT must first be started; PENDING_APPROVAL/APPROVED/CLOSED are locked.
-    if (crsn.childReport.status !== ChildReportStatus.IN_INSPECTION) {
+    if (!isChildInspectable(crsn.childReport.status)) {
       throw new BadRequestException(
         `Child report is ${crsn.childReport.status}: serials can only be inspected while it is ${ChildReportStatus.IN_INSPECTION}.`,
       );
@@ -331,8 +349,13 @@ export class ChildReportsService {
     }
 
     // Auto-transition to INSPECTED_DRAFT
-    if (crsn.approvalStatus === 'NOT_INSPECTED' && payload.inspectionData) {
-      dataToUpdate.approvalStatus = 'INSPECTED_DRAFT';
+    const savedStatus = nextPipeStatus(crsn.approvalStatus, 'SAVE');
+    if (
+      payload.inspectionData &&
+      savedStatus &&
+      savedStatus !== crsn.approvalStatus
+    ) {
+      dataToUpdate.approvalStatus = savedStatus;
     }
 
     await this.prisma.childReportSerialNumber.update({

@@ -4,6 +4,11 @@ import {
 } from './sections/report-summary-status/report-summary-status.component';
 import { standsApproved } from './report-approval';
 import {
+  buildSystemRoleValues,
+  holdDetails,
+  sortedByTime,
+} from './report-derivations';
+import {
   buildSummaryStatistics,
   StatisticsDefinitionView,
 } from './summary-statistics';
@@ -24,7 +29,7 @@ import {
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
-import { CommonModule, formatDate } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 
@@ -61,6 +66,7 @@ import {
 import { ReportSignaturesPanelComponent } from '@portal/features/inspections/components/report-signatures-panel/report-signatures-panel.component';
 import {
   describeSignaturePending,
+  readErrorMessage,
   readSignaturePending,
 } from '@portal/features/inspections/services/signature-pending.util';
 import { environment } from '@app-env/environment';
@@ -150,6 +156,14 @@ const PRE_INSPECTION_STATUSES: readonly string[] = [
   REPORT_STATUSES.READY_FOR_CLEANING,
   REPORT_STATUSES.READY_FOR_INSPECTION,
 ];
+
+/** A batch with its serials and the names of who submitted and reviewed it. */
+type EnrichedBatch = {
+  batch: LocalInspectionApprovalBatch;
+  serials: (LocalSerialNumber & { batchStatus?: string })[];
+  submittedByName?: string;
+  reviewedByName?: string;
+};
 
 @Component({
   selector: 'app-inspection-report-detail',
@@ -249,14 +263,7 @@ export class InspectionReportDetailComponent
   /** The Activity tab: status changes plus the batch submits and reviews between them. */
   public historyEntries = signal<HistoryEntry[]>([]);
   public childReports = signal<LocalChildReport[]>([]);
-  public approvalBatches = signal<
-    {
-      batch: LocalInspectionApprovalBatch;
-      serials: (LocalSerialNumber & { batchStatus?: string })[];
-      submittedByName?: string;
-      reviewedByName?: string;
-    }[]
-  >([]);
+  public approvalBatches = signal<EnrichedBatch[]>([]);
 
   public formBulkSerials = '';
   public formReason = '';
@@ -1142,19 +1149,66 @@ export class InspectionReportDetailComponent
     }
   }
 
+  /**
+   * Reads everything the screen shows, then applies it in one go at the end, so the screen
+   * never renders half of a refresh.
+   */
   private async refreshData() {
-    // 1. Fetch all data asynchronously without mutating component state yet
     const list = await this.irService.irRepo.list();
     const r =
       list.find((x: LocalInspectionReport) => x.id === this.reportId) || null;
 
     const snList = await this.irService.getSnForReport(this.reportId);
     const logs = await this.irService.getTransitionLogsLocally(this.reportId);
+    const enrichedLogs = await this.enrichLogs(logs);
+    const childReports = await this.crService.getChildReportsForInspection(
+      this.reportId,
+    );
+    const enrichedBatches = await this.enrichBatches(snList);
 
-    // Enrich logs with user names
+    const loaded = r
+      ? await this.describeReport(r, snList, logs, enrichedBatches)
+      : null;
+
+    // --- APPLY ALL STATE SYNCHRONOUSLY AT THE END ---
+    this.report.set(r);
+    this.serials.set(snList);
+    this.transitionLogs.set(logs);
+    this.enrichedTransitionLogs.set(enrichedLogs);
+    this.historyEntries.set(
+      this.isCustomer()
+        ? enrichedLogs
+        : mergeBatchEvents(enrichedLogs, enrichedBatches),
+    );
+    this.childReports.set(childReports);
+    this.approvalBatches.set(enrichedBatches);
+
+    if (loaded) {
+      this.validationResult = loaded.validation;
+      this.validationTick.update((n) => n + 1);
+      this.uiState = loaded.uiState;
+      this.allowedTransitions = loaded.uiState.transitionChoices;
+      this.customerAddress = loaded.customerAddress;
+      this.customerName = loaded.customerName;
+      this.inspectedByName = loaded.inspectedByName;
+      this.approvedByName = loaded.approvedByName;
+      this.approverLabel = loaded.approverLabel;
+      this.systemRoleValues = loaded.systemRoleValues;
+      this.openDefaultTab();
+    } else {
+      this.validationResult = null;
+      this.validationTick.update((n) => n + 1);
+      this.uiState = null;
+      this.allowedTransitions = [];
+    }
+
+    setTimeout(() => this.setupShellScrollTracking(), 0);
+  }
+
+  /** The history with who did each step, newest first. A customer sees stages only. */
+  private async enrichLogs(logs: LocalTransitionLog[]) {
     const enrichedLogs = [];
     for (const log of logs) {
-      // A customer sees stages only, never who handled them.
       if (this.isCustomer()) {
         enrichedLogs.push({ ...log, userName: '' });
         continue;
@@ -1172,17 +1226,15 @@ export class InspectionReportDetailComponent
       userName ||= 'Unknown';
       enrichedLogs.push({ ...log, userName });
     }
-    // Sort by timestamp desc for timeline feel (newest first)
     enrichedLogs.sort(
       (a, b) =>
         new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
     );
+    return enrichedLogs;
+  }
 
-    const childReports = await this.crService.getChildReportsForInspection(
-      this.reportId,
-    );
-
-    // Load batches
+  /** The approval batches with their serials and who submitted and reviewed them. */
+  private async enrichBatches(snList: LocalSerialNumber[]) {
     const batches = await this.approvalBatchRepo.listByReportId(this.reportId);
     const enrichedBatches = [];
     for (const batch of batches) {
@@ -1197,21 +1249,12 @@ export class InspectionReportDetailComponent
           batchStatus: snMap.get(sn.id),
         }));
 
-      let submittedByName = batch.submittedByName || '';
-      if (!submittedByName && batch.submittedByUserId) {
-        const u = await this.userRepo.getById(batch.submittedByUserId);
-        if (u) submittedByName = u.name || u.email;
-      }
-
-      let reviewedByName = batch.reviewedByName || '';
-      if (!reviewedByName && batch.reviewedByUserId) {
-        const reviewer = await this.userRepo.getById(batch.reviewedByUserId);
-        if (reviewer) {
-          reviewedByName = reviewer.name || reviewer.email;
-        }
-      }
-      submittedByName ||= 'Unknown';
-      reviewedByName ||= 'Unknown';
+      const submittedByName =
+        (await this.nameOf(batch.submittedByName, batch.submittedByUserId)) ||
+        'Unknown';
+      const reviewedByName =
+        (await this.nameOf(batch.reviewedByName, batch.reviewedByUserId)) ||
+        'Unknown';
 
       enrichedBatches.push({
         batch,
@@ -1220,296 +1263,200 @@ export class InspectionReportDetailComponent
         reviewedByName,
       });
     }
-    // Sort batches by submittedAt desc
+    // Newest submission first
     enrichedBatches.sort(
       (a, b) =>
         new Date(b.batch.submittedAt).getTime() -
         new Date(a.batch.submittedAt).getTime(),
     );
+    return enrichedBatches;
+  }
 
-    let vResult = null;
-    let previousStatus: string | null = null;
-    let onHoldReason: string | null = null;
-    let newUiState = null;
-    let newCustomerAddress = 'N/A';
-    let newCustomerName = 'N/A';
-    let newInspectedByName = 'N/A';
-    let newApprovedByName = 'N/A';
-    let newApproverLabel = 'Approved by';
+  /** The name stored with the record, else the cached user's name or email. */
+  private async nameOf(
+    stored: string | undefined | null,
+    userId: string | undefined | null,
+  ): Promise<string> {
+    if (stored) return stored;
+    if (!userId) return '';
+    const u = await this.userRepo.getById(userId);
+    return u ? u.name || u.email : '';
+  }
 
-    if (r) {
-      vResult = this.validationService.validate(r, snList);
-      if (this.isReceiver()) {
-        vResult = this.validationService.scopeToReceiver(vResult);
-      }
+  /** Everything the screen derives from the report itself. */
+  private async describeReport(
+    r: LocalInspectionReport,
+    snList: LocalSerialNumber[],
+    logs: LocalTransitionLog[],
+    enrichedBatches: EnrichedBatch[],
+  ) {
+    const validation = await this.validateReport(r, snList);
+    const hold = holdDetails(r, logs);
+    const uiState = getInspectionReportUiState({
+      role: this.userRole() as AppRole,
+      reportStatus: r.status as ReportStatus,
+      isOffline: !this.isOnline,
+      hasValidationIssues: !validation.isReady,
+      syncState: r.syncState as SyncState,
+      previousStatus: hold.previousStatus,
+      onHoldReason: hold.onHoldReason,
+      version: r.version,
+    });
 
-      const pending = await this.outboxRepo.getPendingItems();
-      const conflicts = await this.outboxRepo.getConflictItems();
-      const transitionOutbox = [...pending, ...conflicts].filter(
-        (i) =>
-          i.entityType === ENTITY_TYPES.INSPECTION_REPORT &&
-          i.entityId === this.reportId &&
-          i.operation === 'TRANSITION' &&
-          i.lastError,
-      );
+    const customer = await this.customerCard(r);
+    const inspectedByName = await this.inspectorName(r, logs);
+    const approval = await this.approvalDetails(r, logs, enrichedBatches);
 
-      for (const t of transitionOutbox) {
-        vResult.issues.push({
-          code: 'BACKEND_REJECTION',
-          level: 'BLOCKER',
-          message: `Server Rejected Transition: ${t.lastError}`,
-          scope: 'REPORT',
-        });
-        vResult.isReady = false;
-      }
+    return {
+      validation,
+      uiState,
+      customerName: customer.name,
+      customerAddress: customer.address,
+      inspectedByName,
+      approvedByName: approval.name,
+      approverLabel: approval.label,
+      systemRoleValues: buildSystemRoleValues({
+        report: r,
+        logs,
+        customerName: customer.name,
+        inspectedByName,
+        approvedByName: approval.name,
+      }),
+    };
+  }
 
-      if (r.status === REPORT_STATUSES.ON_HOLD && logs.length > 0) {
-        const sortedLogs = [...logs].sort(
-          (a, b) =>
-            new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
-        );
-        const toHold = sortedLogs.find(
-          (l) => l.toStatus === REPORT_STATUSES.ON_HOLD,
-        );
-        if (toHold) {
-          previousStatus = toHold.fromStatus;
-          onHoldReason = toHold.reason || null;
-        }
-      }
-
-      newUiState = getInspectionReportUiState({
-        role: this.userRole() as AppRole,
-        reportStatus: r.status as ReportStatus,
-        isOffline: !this.isOnline,
-        hasValidationIssues: !vResult.isReady,
-        syncState: r.syncState as SyncState,
-        previousStatus: previousStatus,
-        onHoldReason: onHoldReason,
-        version: r.version,
-      });
-
-      // Meta Card Calcs
-      if (r.customerId) {
-        const cust = await this.customerRepo.getById(r.customerId);
-        if (cust) {
-          newCustomerName = cust.name?.trim() || 'N/A';
-          const parts = [
-            cust.addressLine1,
-            cust.addressLine2,
-            cust.city,
-            cust.country,
-          ].filter((x) => x && x.trim().length > 0);
-          newCustomerAddress = parts.length > 0 ? parts.join(', ') : 'N/A';
-        }
-      }
-
-      if (logs.length > 0) {
-        const sortedAsc = [...logs].sort(
-          (a, b) =>
-            new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
-        );
-        // Inspected By: whoever last acted on the inspection (server-derived and
-        // name-resolved, so a reopen with nothing new done keeps the earlier inspector
-        // and every role sees it). Reports not yet pulled with detail fall back to who
-        // first started the inspection, via the local user cache.
-        if (r.inspectorName) {
-          newInspectedByName = r.inspectorName;
-        } else {
-          const starter = sortedAsc.find(
-            (l) => l.toStatus === REPORT_STATUSES.IN_INSPECTION,
-          )?.userId;
-          if (starter) {
-            const u = await this.userRepo.getById(starter);
-            newInspectedByName = u?.name || u?.email || 'N/A';
-          }
-        }
-
-        // Approved By: last user who transitioned to APPROVED (or closed it). Only while
-        // the report still stands approved or closed: a report reopened back into
-        // inspection has no approver until it is approved again.
-        const stillApproved = standsApproved(r.status);
-        const newestFirst = stillApproved ? [...sortedAsc].reverse() : [];
-        const approvedLog = newestFirst.find(
-          (l) => l.toStatus === REPORT_STATUSES.APPROVED,
-        );
-        // Closed without ever being approved (an early close): name who closed it, and
-        // label it as such rather than as an approval.
-        const closedLog = approvedLog
-          ? undefined
-          : newestFirst.find((l) => l.toStatus === REPORT_STATUSES.CLOSED);
-        const approveLog = approvedLog ?? closedLog;
-        if (approveLog && approveLog.userId) {
-          // The server-resolved name on the log entry (what the Activity tab shows) wins
-          // over the local user cache, which can be stale or missing for another role.
-          const u = approveLog.userName
-            ? undefined
-            : await this.userRepo.getById(approveLog.userId);
-          newApprovedByName =
-            approveLog.userName || u?.name || u?.email || 'N/A';
-          newApproverLabel = closedLog ? 'Closed by' : 'Approved by';
-        } else if (stillApproved) {
-          const latestApprovedBatch = enrichedBatches
-            .filter((b) => b.batch.status === BATCH_STATUSES.APPROVED)
-            .sort(
-              (a, b) =>
-                new Date(b.batch.reviewedAt || b.batch.submittedAt).getTime() -
-                new Date(a.batch.reviewedAt || a.batch.submittedAt).getTime(),
-            )[0];
-
-          if (latestApprovedBatch?.reviewedByName) {
-            newApprovedByName = latestApprovedBatch.reviewedByName;
-          }
-        }
-      }
+  /** The checks on the report, plus the server's refusals of moves still queued. */
+  private async validateReport(
+    r: LocalInspectionReport,
+    snList: LocalSerialNumber[],
+  ) {
+    let result = this.validationService.validate(r, snList);
+    if (this.isReceiver()) {
+      result = this.validationService.scopeToReceiver(result);
     }
 
-    // System-owned (roled) header values — assembled from the SAME derivation just
-    // computed (inspector/approver names) plus the report's updatedAt for the date. No
-    // second derivation: a roled field's row reads straight from this map. 'N/A' (the
-    // no-actor sentinel above) → a neutral pending state naming what it waits on.
-    const latestTransitionDate = (statuses: string[]): string => {
-      let best = -Infinity;
-      for (const l of logs) {
-        if (!statuses.includes(String(l.toStatus)) || !l.timestamp) continue;
-        const t = new Date(l.timestamp).getTime();
-        if (!Number.isNaN(t) && t > best) best = t;
-      }
-      return Number.isFinite(best)
-        ? formatDate(best, 'mediumDate', 'en-US')
-        : '';
-    };
-    const inspectorSignedOn = latestTransitionDate([
-      REPORT_STATUSES.PENDING_APPROVAL,
-    ]);
-    // A report reopened into inspection is no longer signed off by a supervisor.
-    const supervisorSignedOn = standsApproved(r?.status)
-      ? latestTransitionDate([REPORT_STATUSES.APPROVED, REPORT_STATUSES.CLOSED])
-      : '';
-    const dateValue = r?.updatedAt
-      ? formatDate(r.updatedAt, 'mediumDate', 'en-US')
-      : '';
-    const reportNumberValue = r?.reportNumber?.trim() || '';
-    const poNumberValue = r?.poNumber?.trim() || '';
-    const newSystemRoleValues: SystemRoleValues = {
-      // Set-at-creation roles: the report already carries these once it exists, so they are
-      // never pending in practice — but keep the neutral pending fallback for a not-yet-
-      // assigned value rather than showing a blank cell.
-      customer: {
-        value: newCustomerName,
-        pending: newCustomerName === 'N/A',
-        pendingLabel: 'Awaiting customer',
-        source: 'Set at creation',
-      },
-      reportNumber: {
-        value: reportNumberValue,
-        pending: !reportNumberValue,
-        pendingLabel: 'Assigned on first sync',
-        source: 'Set at creation',
-      },
-      poNumber: {
-        value: poNumberValue,
-        pending: !poNumberValue,
-        pendingLabel: 'Awaiting PO number',
-        source: 'Set at creation',
-      },
-      inspector: {
-        value: newInspectedByName,
-        pending: newInspectedByName === 'N/A',
-        pendingLabel: 'Awaiting inspection',
-        source: 'Set at inspection',
-      },
-      supervisor: {
-        value: newApprovedByName,
-        pending: newApprovedByName === 'N/A',
-        pendingLabel: 'Awaiting approval',
-        source: 'Set at approval',
-      },
-      inspectionDate: {
-        value: dateValue,
-        pending: !dateValue,
-        pendingLabel: 'Set on first save',
-        source: 'Set automatically',
-      },
-      // Not entered anywhere: the inspector's account signature is frozen at submission
-      // and placed on the exported workbook. Always shown as a neutral pending state.
-      inspectorSignature: {
-        value: '',
-        pending: true,
-        pendingLabel: 'Applied at export',
-        source: "From the inspector's account signature",
-      },
-      // Same: the approving supervisor's account signature is frozen at approval.
-      supervisorSignature: {
-        value: '',
-        pending: true,
-        pendingLabel: 'Applied at export',
-        source: "From the approver's account signature",
-      },
-      // Dates beside the two signatures: read from the transition log, never typed.
-      inspectorSignatureDate: {
-        value: inspectorSignedOn,
-        pending: !inspectorSignedOn,
-        pendingLabel: 'Set when submitted',
-        source: 'Set at submission',
-      },
-      supervisorSignatureDate: {
-        value: supervisorSignedOn,
-        pending: !supervisorSignedOn,
-        pendingLabel: 'Set when approved',
-        source: 'Set at approval',
-      },
-    };
-
-    // --- APPLY ALL STATE SYNCHRONOUSLY AT THE END ---
-    this.report.set(r);
-    this.serials.set(snList);
-    this.transitionLogs.set(logs);
-    this.enrichedTransitionLogs.set(enrichedLogs);
-    this.historyEntries.set(
-      this.isCustomer()
-        ? enrichedLogs
-        : mergeBatchEvents(enrichedLogs, enrichedBatches),
+    const pending = await this.outboxRepo.getPendingItems();
+    const conflicts = await this.outboxRepo.getConflictItems();
+    const refusedMoves = [...pending, ...conflicts].filter(
+      (i) =>
+        i.entityType === ENTITY_TYPES.INSPECTION_REPORT &&
+        i.entityId === this.reportId &&
+        i.operation === 'TRANSITION' &&
+        i.lastError,
     );
-    this.childReports.set(childReports);
-    this.approvalBatches.set(enrichedBatches);
-
-    if (r) {
-      this.validationResult = vResult;
-      this.validationTick.update((n) => n + 1);
-      this.uiState = newUiState;
-      this.allowedTransitions = newUiState ? newUiState.transitionChoices : [];
-      this.customerAddress = newCustomerAddress;
-      this.customerName = newCustomerName;
-      this.inspectedByName = newInspectedByName;
-      this.approvedByName = newApprovedByName;
-      this.approverLabel = newApproverLabel;
-      this.systemRoleValues = newSystemRoleValues;
-
-      // Set default tab if not set
-      if (this.activeTab() === 'summary') {
-        const hasRedirectedTab = sessionStorage.getItem('hasRedirectedTab');
-
-        if (!hasRedirectedTab) {
-          const role = this.userRole().toUpperCase();
-          if (role === APP_ROLES.INSPECTOR) {
-            this.activeTab.set('serials');
-            sessionStorage.setItem('hasRedirectedTab', 'true');
-          } else if (role === APP_ROLES.SUPERVISOR) {
-            this.activeTab.set(
-              this.hasPendingApprovals() ? 'approvals' : 'serials',
-            );
-            sessionStorage.setItem('hasRedirectedTab', 'true');
-          }
-        }
-      }
-    } else {
-      this.validationResult = null;
-      this.validationTick.update((n) => n + 1);
-      this.uiState = null;
-      this.allowedTransitions = [];
+    for (const t of refusedMoves) {
+      result.issues.push({
+        code: 'BACKEND_REJECTION',
+        level: 'BLOCKER',
+        message: `Server Rejected Transition: ${t.lastError}`,
+        scope: 'REPORT',
+      });
+      result.isReady = false;
     }
+    return result;
+  }
 
-    setTimeout(() => this.setupShellScrollTracking(), 0);
+  private async customerCard(r: LocalInspectionReport) {
+    let name = 'N/A';
+    let address = 'N/A';
+    if (r.customerId) {
+      const cust = await this.customerRepo.getById(r.customerId);
+      if (cust) {
+        name = cust.name?.trim() || 'N/A';
+        const parts = [
+          cust.addressLine1,
+          cust.addressLine2,
+          cust.city,
+          cust.country,
+        ].filter((x) => x && x.trim().length > 0);
+        address = parts.length > 0 ? parts.join(', ') : 'N/A';
+      }
+    }
+    return { name, address };
+  }
+
+  /**
+   * Inspected by: whoever last acted on the inspection (server-derived and name-resolved,
+   * so a reopen with nothing new done keeps the earlier inspector and every role sees it).
+   * Reports not yet pulled with detail fall back to who first started the inspection, via
+   * the local user cache.
+   */
+  private async inspectorName(
+    r: LocalInspectionReport,
+    logs: LocalTransitionLog[],
+  ): Promise<string> {
+    if (logs.length === 0) return 'N/A';
+    if (r.inspectorName) return r.inspectorName;
+    const starter = sortedByTime(logs).find(
+      (l) => l.toStatus === REPORT_STATUSES.IN_INSPECTION,
+    )?.userId;
+    if (!starter) return 'N/A';
+    const u = await this.userRepo.getById(starter);
+    return u?.name || u?.email || 'N/A';
+  }
+
+  /**
+   * Approved by: last user who moved the report to APPROVED (or closed it). Only while the
+   * report still stands approved or closed: a report reopened back into inspection has no
+   * approver until it is approved again.
+   */
+  private async approvalDetails(
+    r: LocalInspectionReport,
+    logs: LocalTransitionLog[],
+    enrichedBatches: EnrichedBatch[],
+  ): Promise<{ name: string; label: string }> {
+    let name = 'N/A';
+    let label = 'Approved by';
+    if (logs.length === 0) return { name, label };
+
+    const stillApproved = standsApproved(r.status);
+    const newestFirst = stillApproved ? [...sortedByTime(logs)].reverse() : [];
+    const approvedLog = newestFirst.find(
+      (l) => l.toStatus === REPORT_STATUSES.APPROVED,
+    );
+    // Closed without ever being approved (an early close): name who closed it, and label it
+    // as such rather than as an approval.
+    const closedLog = approvedLog
+      ? undefined
+      : newestFirst.find((l) => l.toStatus === REPORT_STATUSES.CLOSED);
+    const approveLog = approvedLog ?? closedLog;
+
+    if (approveLog && approveLog.userId) {
+      // The server-resolved name on the log entry (what the Activity tab shows) wins over
+      // the local user cache, which can be stale or missing for another role.
+      const u = approveLog.userName
+        ? undefined
+        : await this.userRepo.getById(approveLog.userId);
+      name = approveLog.userName || u?.name || u?.email || 'N/A';
+      label = closedLog ? 'Closed by' : 'Approved by';
+    } else if (stillApproved) {
+      const latestApprovedBatch = enrichedBatches
+        .filter((b) => b.batch.status === BATCH_STATUSES.APPROVED)
+        .sort(
+          (a, b) =>
+            new Date(b.batch.reviewedAt || b.batch.submittedAt).getTime() -
+            new Date(a.batch.reviewedAt || a.batch.submittedAt).getTime(),
+        )[0];
+      if (latestApprovedBatch?.reviewedByName) {
+        name = latestApprovedBatch.reviewedByName;
+      }
+    }
+    return { name, label };
+  }
+
+  /** Opens the tab a role starts on, once per browser session. */
+  private openDefaultTab() {
+    if (this.activeTab() !== 'summary') return;
+    if (sessionStorage.getItem('hasRedirectedTab')) return;
+
+    const role = this.userRole().toUpperCase();
+    if (role === APP_ROLES.INSPECTOR) {
+      this.activeTab.set('serials');
+      sessionStorage.setItem('hasRedirectedTab', 'true');
+    } else if (role === APP_ROLES.SUPERVISOR) {
+      this.activeTab.set(this.hasPendingApprovals() ? 'approvals' : 'serials');
+      sessionStorage.setItem('hasRedirectedTab', 'true');
+    }
   }
 
   public async onAddSerials() {
@@ -1960,8 +1907,10 @@ export class InspectionReportDetailComponent
       if (error.status === 0) {
         this.formError = 'Export requires internet connection.';
       } else if (error.status === 400) {
-        this.formError =
-          'Report mapping validation failed or template mismatch.';
+        const reason = await readErrorMessage(error);
+        this.formError = reason
+          ? `Export failed: ${reason}`
+          : 'Report mapping validation failed or template mismatch.';
       } else if (error.status === 403) {
         this.formError = 'Not allowed.';
       } else if (error.status === 404) {

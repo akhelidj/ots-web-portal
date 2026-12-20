@@ -99,8 +99,9 @@ The Admin can do every step.
 - The inspector submits pipes in batches, all at once or a few at a time.
 - To submit and approve, every required field and the decision must be filled.
 - A submitted or approved pipe is locked.
-- The supervisor approves or returns all or part of a batch. A return needs a reason, and the pipe becomes editable again.
-- When every pipe and batch is approved, the report becomes Approved automatically.
+- The supervisor approves or returns all or part of a batch, while the report is In Inspection or Pending Approval. A return needs a reason, and the pipe becomes editable again.
+- When every pipe and batch is approved, the report becomes Approved automatically. A report with no pipes, or with a pipe that is not approved, cannot be approved by any other route.
+- The status of a report or rework report changes only through its workflow steps, never by editing the record.
 - "Inspected by" is the last person who worked on the report while it was In Inspection. "Approved by" is the person who approved it.
 
 ## 9. Follow-up (rework) report

@@ -11,7 +11,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ChildReportsService } from './child-reports.service';
-import { ChildReportStatus, SerialDisposition, UserRole } from '@prisma/client';
+import { SerialDisposition, UserRole } from '@prisma/client';
 import { InspectionData } from '../common/inspection-data.types';
 import { AuthenticatedRequest } from '../common/authenticated-request';
 import { RolesGuard } from '../auth/roles.guard';
@@ -100,7 +100,7 @@ export class ChildReportsController {
       req.user.tenantId,
       id,
       {
-        status: body['status'] as ChildReportStatus,
+        status: body['status'],
         notes: body['notes'] as string,
       },
       body['version'] as number,

@@ -4,14 +4,19 @@ import {
   BadRequestException,
   ForbiddenException,
   NotFoundException,
+  ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { ChildReportStatus, UserRole, ChildReport } from '@prisma/client';
 import {
   CHILD_REPORT_TRANSITIONS,
   isReasonRequiredForChild,
-} from './workflow.policy';
+} from '../common/machines/report.machine';
 import { RevisionService } from '../revision/revision.service';
+import {
+  pipeStatesAllowing,
+  pipeStatusAfter,
+} from '../common/machines/pipe-approval.machine';
 
 @Injectable()
 export class ChildReportWorkflowService {
@@ -53,8 +58,13 @@ export class ChildReportWorkflowService {
     user: { id: string; tenantId: string; role: UserRole },
     reportId: string,
     toStatus: ChildReportStatus,
+    version: number,
     reason?: string,
   ): Promise<ChildReport> {
+    if (typeof version !== 'number') {
+      throw new BadRequestException('version is required');
+    }
+
     // 1. Validate Tenant & Existence via Parent - 9) Tenant Query Hygiene
     const report = await this.prisma.childReport.findFirst({
       where: {
@@ -82,6 +92,12 @@ export class ChildReportWorkflowService {
     // 2. Validate Role & Matrix
     if (user.role === UserRole.CUSTOMER) {
       throw new ForbiddenException('Customers cannot perform transitions');
+    }
+
+    if (report.version !== version) {
+      throw new ConflictException(
+        `Version mismatch. Expected ${report.version}, got ${version}`,
+      );
     }
 
     const currentStatus = report.status;
@@ -112,11 +128,17 @@ export class ChildReportWorkflowService {
     // 6. Execute Transaction
     return await this.prisma.$transaction(async (tx) => {
       // Update Entity
-      const updatedReport = await tx.childReport.update({
+      const guarded = await tx.childReport.updateMany({
+        where: { id: reportId, version },
+        data: { status: toStatus, version: version + 1 },
+      });
+      if (guarded.count === 0) {
+        throw new ConflictException(
+          `Version mismatch. Expected ${report.version}, got ${version}`,
+        );
+      }
+      const updatedReport = await tx.childReport.findUniqueOrThrow({
         where: { id: reportId },
-        data: {
-          status: toStatus,
-        },
       });
 
       if (isFirstApproval) {
@@ -149,8 +171,11 @@ export class ChildReportWorkflowService {
         // A reopened child is inspectable again: its approved serial rows return to
         // INSPECTED_DRAFT (after the snapshot, so the approved revision is untouched).
         await tx.childReportSerialNumber.updateMany({
-          where: { childReportId: reportId, approvalStatus: 'APPROVED' },
-          data: { approvalStatus: 'INSPECTED_DRAFT' },
+          where: {
+            childReportId: reportId,
+            approvalStatus: { in: pipeStatesAllowing('REOPEN') },
+          },
+          data: { approvalStatus: pipeStatusAfter('REOPEN') },
         });
       }
 

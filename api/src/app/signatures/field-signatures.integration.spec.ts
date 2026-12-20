@@ -1,3 +1,4 @@
+import { approveAllPipes } from '../workflow/__testing__/approve-all-pipes';
 /**
  * Integration test — per-report template signature FIELDS (`type: 'signature'`).
  *
@@ -221,6 +222,7 @@ describe('template signature fields [integration]', () => {
     const current = await prisma.inspectionReport.findUniqueOrThrow({
       where: { id: reportId },
     });
+    if (to === S.APPROVED) await approveAllPipes(prisma, reportId);
     return workflow.transition(
       { id: u.id, tenantId: u.tenantId, role: u.role },
       reportId,

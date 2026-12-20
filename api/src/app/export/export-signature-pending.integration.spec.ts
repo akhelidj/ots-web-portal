@@ -1,3 +1,4 @@
+import { approveAllPipes } from '../workflow/__testing__/approve-all-pipes';
 /**
  * Integration test: who can download a report, and what an optional customer signature
  * prints.
@@ -246,6 +247,7 @@ describe('export access and customer signature [integration]', () => {
         S.PENDING_APPROVAL,
         current.version,
       );
+      await approveAllPipes(prisma, created.id);
       await workflow.transition(
         actor(supervisor),
         created.id,
@@ -502,6 +504,7 @@ describe('export access and customer signature [integration]', () => {
         S.PENDING_APPROVAL,
         r.version,
       );
+      await approveAllPipes(prisma, created.id);
       await workflow.transition(
         { id: supervisor.id, tenantId: tenant.id, role: UserRole.SUPERVISOR },
         created.id,

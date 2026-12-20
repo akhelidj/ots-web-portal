@@ -1,3 +1,4 @@
+import { approveAllPipes } from '../workflow/__testing__/approve-all-pipes';
 /**
  * Integration test — the `supervisorSignature` SYSTEM role is applied at APPROVAL.
  *
@@ -151,6 +152,7 @@ describe('supervisorSignature system role at approval [integration]', () => {
       `${tenant.id}/sup/1`,
     );
 
+    await approveAllPipes(prisma, report.id);
     await workflow.transition(
       actor(sup, UserRole.SUPERVISOR),
       report.id,
@@ -173,6 +175,7 @@ describe('supervisorSignature system role at approval [integration]', () => {
     const { tenant, report } = await seedPending(withRole());
     const sup = await seedUser(tenant.id, UserRole.SUPERVISOR);
 
+    await approveAllPipes(prisma, report.id);
     const err = await workflow
       .transition(
         actor(sup, UserRole.SUPERVISOR),
@@ -211,6 +214,7 @@ describe('supervisorSignature system role at approval [integration]', () => {
       `${tenant.id}/i/1`,
     );
 
+    await approveAllPipes(prisma, report.id);
     let r = await workflow.transition(
       actor(supA, UserRole.SUPERVISOR),
       report.id,
@@ -230,6 +234,7 @@ describe('supervisorSignature system role at approval [integration]', () => {
       InspectionReportStatus.PENDING_APPROVAL,
       r.version,
     );
+    await approveAllPipes(prisma, report.id);
     await workflow.transition(
       actor(supB, UserRole.SUPERVISOR),
       report.id,
@@ -249,6 +254,7 @@ describe('supervisorSignature system role at approval [integration]', () => {
     const { tenant, report } = await seedPending(BASE);
     const sup = await seedUser(tenant.id, UserRole.SUPERVISOR);
 
+    await approveAllPipes(prisma, report.id);
     const res = await workflow.transition(
       actor(sup, UserRole.SUPERVISOR),
       report.id,

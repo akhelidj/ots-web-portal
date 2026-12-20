@@ -178,15 +178,11 @@ function getFieldTextByKey(sn: LocalSerialNumber, key: string): string {
     : String(value);
 }
 
-function getBooleanLabelByKey(
-  sn: LocalSerialNumber,
-  key: string,
-  trueLabel = 'X',
-  falseLabel = '-',
-): string {
+/** Yes or No, as the editable grid shows it, so a value reads the same in every status. */
+function getBooleanLabelByKey(sn: LocalSerialNumber, key: string): string {
   const value = valueByKey(sn, key);
-  if (value === undefined) return '-';
-  return value ? trueLabel : falseLabel;
+  if (value === undefined || value === null || value === '') return '-';
+  return value === true || value === 'true' ? 'Yes' : 'No';
 }
 
 function getRangeByKey(
